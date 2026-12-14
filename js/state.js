@@ -452,6 +452,67 @@ QF.FIGHTERS = [
     stats: { hp: 92, atk: 88, spd: 78 }
   },
   {
+    id: 'mrbeast',
+    name: 'MRBEAST',
+    short: 'MRBEAST',
+    seal: 'MB',
+    element: 'CHALLENGE',
+    archetype: 'defense',
+    hpMult: 1.22,
+    atkMult: 0.95,
+    spdBonusMult: 0.95,
+    chakraMult: 1.0,
+    superDmg: 28,
+    lockoutMult: 1.0,
+    passiveIcon: '💵',
+    passiveName: 'LAST TO LEAVE',
+    passiveDesc: 'Starts with 35% Guard; every 3rd right hit heals +6 HP & 40% Guard',
+    title: 'King of Mega Challenges',
+    color: '#0284c7',
+    glow: '#38bdf8',
+    accent: '#fde047',
+    facePos: '56% 11%',
+    faceSize: '235%',
+    faceX: '55.5%',
+    faceY: '10.5%',
+    faceZoom: '415%',
+    sprites: {
+      idle: 'assets/characters/mrbeast_idle.png',
+      attack: 'assets/characters/mrbeast_idle.png',
+      skill: 'assets/characters/mrbeast_idle.png',
+      hit: 'assets/characters/mrbeast_idle.png',
+      awakened: 'assets/characters/mrbeast_awakened.png'
+    },
+    awaken: {
+      name: 'DOMAIN: $1,000,000 DOME',
+      short: '$1M DOME',
+      kind: 'domain_beast',
+      type: 'domain',
+      duration: 14,
+      callout: 'LAST TO LEAVE WINS $1,000,000!!',
+      desc: '+6 HP Heal/Hit • 45% Dome Guard • +6 Jackpot DMG',
+      color: '#0284c7',
+      glow: '#fde047',
+      badge: '💵 DOMAIN'
+    },
+    attackName: 'GOLDEN CASE STRIKE',
+    attackDesc: 'Flying golden cash briefcase & panther shockwave',
+    skillName: '$100,000 VAULT',
+    skillIcon: '💰',
+    skillShort: '$100K VAULT',
+    skillDesc: '+14 HP Heal + 65% Guard + Cleanses Sabotage',
+    skillType: 'beast_vault',
+    superName: 'MILLION DOLLAR DROP',
+    superIcon: '💸',
+    superShort: '$1M DROP',
+    superDesc: 'Emerald-gold vault slam & prize storm!',
+    quote: 'Last player standing in this challenge wins everything!',
+    winQuote: 'Challenge complete — enjoy the grand prize!',
+    callouts: ['Hold the circle!', '$100,000 challenge!', 'Grand prize drop!'],
+    skillCallout: 'Opening the $100K prize vault!',
+    stats: { hp: 96, atk: 86, spd: 82 }
+  },
+  {
     id: 'einstein',
     name: 'ALBERT EINSTEIN',
     short: 'EINSTEIN',
@@ -816,6 +877,67 @@ QF.FIGHTERS = [
     callouts: ['Words fly true!', 'O brave new strike!', 'Draw thy quill!'],
     skillCallout: 'Let tragedy strike thy pen!',
     stats: { hp: 84, atk: 91, spd: 86 }
+  },
+  {
+    id: 'ishowspeed',
+    name: 'ISHOWSPEED',
+    short: 'ISHOWSPEED',
+    seal: 'SP',
+    element: 'HYPER STREAM',
+    archetype: 'trick',
+    hpMult: 0.92,
+    atkMult: 1.04,
+    spdBonusMult: 1.45,
+    chakraMult: 1.05,
+    superDmg: 31,
+    lockoutMult: 0.95,
+    passiveIcon: '⚡',
+    passiveName: 'HYPER STREAM',
+    passiveDesc: 'Fast hits (<4s) grant +15% extra Chakra & boost hype!',
+    title: 'Lightning Speed Streamer',
+    color: '#ef4444',
+    glow: '#fbbf24',
+    accent: '#fde047',
+    facePos: '56% 12%',
+    faceSize: '235%',
+    faceX: '56%',
+    faceY: '11.5%',
+    faceZoom: '405%',
+    sprites: {
+      idle: 'assets/characters/ishowspeed_idle.png',
+      attack: 'assets/characters/ishowspeed_idle.png',
+      skill: 'assets/characters/ishowspeed_idle.png',
+      hit: 'assets/characters/ishowspeed_idle.png',
+      awakened: 'assets/characters/ishowspeed_awakened.png'
+    },
+    awaken: {
+      name: 'BACKFLIP OVERDRIVE',
+      short: 'SPEED MODE',
+      kind: 'mecha_speed',
+      type: 'mecha',
+      duration: 14,
+      callout: 'BACKFLIP OVERDRIVE — SIUUUUU!!',
+      desc: '+7 Hype DMG • <4.5s 1.35× Crit • Steals 10% ⚡/Hit',
+      color: '#dc2626',
+      glow: '#fde047',
+      badge: '⚡ FORM'
+    },
+    attackName: 'HYPE COMET KICK',
+    attackDesc: 'Blazing crimson-gold soccer comet strike',
+    skillName: 'BARK SHOCKWAVE',
+    skillIcon: '🐶',
+    skillShort: 'BARK SWAP',
+    skillDesc: 'Scrambles Rival A/B/C/D + -25% Timer + +15% ⚡',
+    skillType: 'speed_bark',
+    superName: 'SIUUU! BICYCLE KICK',
+    superIcon: '⚽',
+    superShort: 'SIUUU KICK',
+    superDesc: 'Soaring solar-flare soccer comet supernova!',
+    quote: 'Yo chat, watch this backflip — nobody answers faster than me!',
+    winQuote: 'SIUUUUU!! W Speed in the chat!!',
+    callouts: ['SIUUUUU!!', 'Are you serious right now?!', 'W Speed!'],
+    skillCallout: 'RUFF! RUFF! RUFF! Catch this swap!',
+    stats: { hp: 78, atk: 95, spd: 99 }
   }
 ];
 
@@ -878,6 +1000,106 @@ QF.ARENA_EVENTS = [
   { id: 'combo_fever',  icon: '🔥', name: 'COMBO FEVER',     rule: '+4 BONUS DMG PER STREAK HIT!',              color: '#f59e0b', duration: 10 }
 ];
 
+QF.SCHOOL_CLASSES = {
+  original:  ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+  streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+};
+
+QF.BOSSES = [
+  {
+    id: 'tense_rex',
+    tier: 1,
+    icon: '🦖',
+    name: 'TYRANNOSAURUS TENSE',
+    short: 'TENSE REX',
+    subject: 'ENGLISH GRAMMAR',
+    soloHp: 220,
+    coopHp: 360,
+    attackInterval: 10.5,
+    atkDmg: 14,
+    special: 'fog',
+    color: '#f59e0b',
+    glow: '#fde047',
+    sprite: 'assets/bosses/tense_rex.png',
+    quotes: [
+      'Always keep "did + base verb" — ROAR!',
+      'Future plans? "Be going to" crushes errors!',
+      'Every time word reveals the true tense!'
+    ],
+    factTitle: 'Grammar Secret: Time Markers Unlock Tenses!',
+    factBody: 'Always scan for clues like "yesterday" (Past Simple), "right now" (Present Continuous), "every day" (Simple Present), and "tomorrow" (Future). Also remember: after "did / didn\'t", the main verb ALWAYS stays in its base form!'
+  },
+  {
+    id: 'cleopatra',
+    tier: 2,
+    icon: '👑',
+    name: 'CLEOPATRA VII',
+    short: 'CLEOPATRA',
+    subject: 'WORLD HISTORY • EGYPT',
+    soloHp: 250,
+    coopHp: 400,
+    attackInterval: 9.8,
+    atkDmg: 16,
+    special: 'shield_fog',
+    color: '#eab308',
+    glow: '#22d3ee',
+    sprite: 'assets/bosses/cleopatra.png',
+    quotes: [
+      'I mastered nine languages — show me your English!',
+      'The Library of Alexandria guards wisdom!',
+      'Feel the golden sands of the Nile!'
+    ],
+    factTitle: 'History Fact: Cleopatra VII (69–30 BCE)',
+    factBody: 'Cleopatra VII was the last active ruler of Egypt’s Ptolemaic Kingdom and the first in her dynasty to actually learn the native Egyptian language—speaking at least 9 languages, studying astronomy and medicine, and famously living closer in time to smartphones than to when the Great Pyramid of Giza was built!'
+  },
+  {
+    id: 'tesla',
+    tier: 3,
+    icon: '⚡',
+    name: 'NIKOLA TESLA',
+    short: 'TESLA',
+    subject: 'SCIENCE • PHYSICS',
+    soloHp: 270,
+    coopHp: 430,
+    attackInterval: 9.0,
+    atkDmg: 18,
+    special: 'overclock',
+    color: '#38bdf8',
+    glow: '#a78bfa',
+    sprite: 'assets/bosses/tesla.png',
+    quotes: [
+      'My Alternating Current lights the whole world!',
+      'Can your brain outrun 60 Hz lightning?!',
+      'Energy flows where focus goes!'
+    ],
+    factTitle: 'Science Fact: Nikola Tesla (1856–1943)',
+    factBody: 'Nikola Tesla pioneered the modern Alternating Current (AC) electrical supply system that powers nearly every home and school today, invented the induction motor and Tesla coil, and held around 300 patents worldwide—the SI unit of magnetic flux density (1 Tesla = T) is named in his honor!'
+  },
+  {
+    id: 'equation_hydra',
+    tier: 4,
+    icon: '📐',
+    name: 'THE EQUATION HYDRA',
+    short: 'MATH HYDRA',
+    subject: 'MATHEMATICS • FINAL BOSS',
+    soloHp: 290,
+    coopHp: 460,
+    attackInterval: 8.5,
+    atkDmg: 20,
+    special: 'hydra_beam',
+    color: '#8b5cf6',
+    glow: '#f472b6',
+    sprite: 'assets/bosses/equation_hydra.png',
+    quotes: [
+      'Three heads: Arithmetic, Algebra, Geometry!',
+      'Pi never ends — 3.1415926535...!',
+      'Balance every side of the equation!'
+    ],
+    factTitle: 'Math Fact: The Golden Number Pi (π) & Three Pillars',
+    factBody: 'Pi (π ≈ 3.14159…) is the ratio of any circle’s circumference to its diameter—it goes on forever without ever repeating! Together, Arithmetic (numbers), Algebra (patterns & x), and Geometry (shapes) form the 3 core heads of secondary mathematics.'
+  }
+];
+
 QF.getTeamSize = function (settings) {
   const mode = (settings && settings.teamMode) || (QF.STATE && QF.STATE.settings && QF.STATE.settings.teamMode) || '1v1';
   if (mode === '3v3') return 3;
@@ -910,6 +1132,10 @@ QF.STATE = {
     aiDiff: 'normal',
     phoneView: 'auto',
     teamMode: '1v1',
+    bossMode: false,
+    bossIndex: 0,
+    studentClass: (typeof localStorage !== 'undefined' && localStorage.getItem('qf_class')) || 'Junior 1A',
+    studentName: (typeof localStorage !== 'undefined' && localStorage.getItem('qf_name')) || '',
     powerDraft: true,
     arenaEvents: true,
     hp: 100,

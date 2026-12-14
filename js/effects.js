@@ -1422,6 +1422,63 @@ QF.Effects = (() => {
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#dc2626';
         ctx.fillText('A+ ONLY!', 0, -2);
+      } else if (inv.kind === 'speed_comet' || inv.kind === 'speed_siuuu') {
+        const k = Math.min(1, t / inv.hitAt);
+        const px = inv.fromX + (inv.toX - inv.fromX) * k;
+        const py = inv.fromY + (inv.toY - inv.fromY) * k - Math.sin(k * Math.PI) * (inv.kind === 'speed_siuuu' ? 48 : 20);
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = inv.kind === 'speed_siuuu' ? 14 : 8;
+        ctx.beginPath();
+        ctx.moveTo(inv.fromX, inv.fromY);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.restore();
+        const rad = inv.kind === 'speed_siuuu' ? 24 : 16;
+        ctx.translate(px, py);
+        ctx.rotate(t * 22);
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (inv.kind === 'beast_cash' || inv.kind === 'beast_vault_drop') {
+        const k = Math.min(1, t / inv.hitAt);
+        const isSuper = inv.kind === 'beast_vault_drop';
+        const px = isSuper ? inv.toX : inv.fromX + (inv.toX - inv.fromX) * k;
+        const py = isSuper ? (inv.toY - 140 + 140 * Math.min(1, k * 1.15)) : inv.fromY;
+        ctx.translate(px, py);
+        ctx.fillStyle = isSuper ? '#0284c7' : '#eab308';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.5;
+        const wBox = isSuper ? 68 : 40;
+        const hBox = isSuper ? 48 : 28;
+        ctx.fillRect(-wBox * 0.5, -hBox * 0.5, wBox, hBox);
+        ctx.strokeRect(-wBox * 0.5, -hBox * 0.5, wBox, hBox);
+        ctx.font = `900 ${isSuper ? 22 : 16}px Impact, Arial Black, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#fff';
+        ctx.fillText(isSuper ? '$1M' : '$', 0, 1);
+      } else if (inv.kind === 'boss_beam' || inv.kind === 'boss_quake') {
+        const bx = inv.toX;
+        const by = inv.toY;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const rad = 42 + Math.sin(Math.min(1, t * 1.5) * Math.PI) * 65;
+        const g = ctx.createRadialGradient(bx, by, 6, bx, by, rad * 1.4);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.4, inv.accent || '#fde047');
+        g.addColorStop(0.75, inv.color || '#ef4444');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(bx, by, rad * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }

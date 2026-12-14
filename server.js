@@ -2,12 +2,24 @@
 'use strict';
 
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
 
 const ROOT_DIR = __dirname;
+const DATA_DIR = path.join(ROOT_DIR, 'data');
+const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const REDIS_KEY = 'qf_hall_of_fame_v1';
+
+const SCHOOL_CLASSES = {
+  original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+  streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+};
+const ALL_CLASSES = [...SCHOOL_CLASSES.original, ...SCHOOL_CLASSES.streaming];
 const PORT = Number(process.env.PORT) || 8766;
 const HOST = process.env.HOST || '0.0.0.0';
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -31,6 +43,214 @@ const MIME_TYPES = {
 const clients = new Set();
 const rooms = new Map();
 const quickQueue = [];
+let leaderboardState = { players: {}, totalMatches: 0, updatedAt: Date.now() };
+
+function clampInt(val, min, max) {
+  const n = Math.round(Number(val) || 0);
+  return Math.max(min, Math.min(max, n));
+}
+
+function upstashRequest(pathname, bodyStr, cb) {
+  if (!REDIS_URL || !REDIS_TOKEN) return;
+  try {
+    const u = new URL(REDIS_URL + pathname);
+    const req = https.request(u, {
+      method: bodyStr ? 'POST' : 'GET',
+      headers: {
+        Authorization: `Bearer ${REDIS_TOKEN}`,
+        ...(bodyStr ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } : {})
+      },
+      timeout: 5000
+    }, res => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => { if (cb) cb(null, data); });
+    });
+    req.on('error', err => { if (cb) cb(err); });
+    if (bodyStr) req.write(bodyStr);
+    req.end();
+  } catch (err) {
+    if (cb) cb(err);
+  }
+}
+
+function loadLeaderboard() {
+  try {
+    if (fs.existsSync(LEADERBOARD_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(LEADERBOARD_FILE, 'utf8'));
+      if (parsed && parsed.players && typeof parsed.players === 'object') {
+        leaderboardState = {
+          players: parsed.players,
+          totalMatches: Number(parsed.totalMatches) || 0,
+          updatedAt: Number(parsed.updatedAt) || Date.now()
+        };
+      }
+    }
+  } catch (_) {}
+
+  if (REDIS_URL && REDIS_TOKEN) {
+    upstashRequest('/get/' + encodeURIComponent(REDIS_KEY), null, (err, raw) => {
+      if (err || !raw) return;
+      try {
+        const resObj = JSON.parse(raw);
+        if (resObj && typeof resObj.result === 'string' && resObj.result) {
+          const remote = JSON.parse(resObj.result);
+          if (remote && remote.players && (Number(remote.totalMatches) || 0) >= leaderboardState.totalMatches) {
+            leaderboardState = {
+              players: remote.players,
+              totalMatches: Number(remote.totalMatches) || 0,
+              updatedAt: Number(remote.updatedAt) || Date.now()
+            };
+            try {
+              fs.mkdirSync(DATA_DIR, { recursive: true });
+              fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    });
+  }
+}
+
+function saveLeaderboard() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
+  } catch (_) {}
+  if (REDIS_URL && REDIS_TOKEN) {
+    upstashRequest('/set/' + encodeURIComponent(REDIS_KEY), JSON.stringify(leaderboardState));
+  }
+}
+
+function recordScore(raw) {
+  if (!raw || typeof raw !== 'object') return;
+  const cleanStudent = String(raw.name || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20) || 'HERO';
+  const cls = ALL_CLASSES.includes(raw.className) ? raw.className : 'Junior 1A';
+  const key = `${cleanStudent.toLowerCase()}|${cls}`;
+  const pts = clampInt(raw.points, 0, 5000);
+  const wins = clampInt(raw.wins, 0, 1);
+  const correct = clampInt(raw.correct, 0, 200);
+  const total = clampInt(raw.total, 0, 200);
+  const bestCombo = clampInt(raw.bestCombo, 0, 100);
+  const bossCleared = clampInt(raw.bossCleared, 0, 1);
+  const fighterId = String(raw.fighterId || '').replace(/[^a-z0-9_]/gi, '').slice(0, 24) || 'elon';
+  const fighterShort = String(raw.fighterShort || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 16) || 'ELON';
+
+  const cur = leaderboardState.players[key] || {
+    name: cleanStudent,
+    className: cls,
+    fighterId,
+    fighterShort,
+    points: 0,
+    wins: 0,
+    matches: 0,
+    correct: 0,
+    total: 0,
+    bestCombo: 0,
+    bossClears: 0,
+    updatedAt: Date.now()
+  };
+
+  cur.name = cleanStudent;
+  cur.className = cls;
+  cur.fighterId = fighterId;
+  cur.fighterShort = fighterShort;
+  cur.points += pts;
+  cur.wins += wins;
+  cur.matches += 1;
+  cur.correct += correct;
+  cur.total += total;
+  cur.bestCombo = Math.max(cur.bestCombo || 0, bestCombo);
+  cur.bossClears = (cur.bossClears || 0) + bossCleared;
+  cur.updatedAt = Date.now();
+  leaderboardState.players[key] = cur;
+  leaderboardState.totalMatches = (leaderboardState.totalMatches || 0) + 1;
+  leaderboardState.updatedAt = Date.now();
+
+  const keys = Object.keys(leaderboardState.players);
+  if (keys.length > 300) {
+    keys.sort((a, b) => (leaderboardState.players[b].points || 0) - (leaderboardState.players[a].points || 0));
+    keys.slice(300).forEach(k => delete leaderboardState.players[k]);
+  }
+  saveLeaderboard();
+}
+
+function buildClassList(classNames) {
+  const allP = Object.values(leaderboardState.players || {});
+  return classNames.map(className => {
+    const members = allP.filter(p => p.className === className);
+    const totalPoints = members.reduce((s, p) => s + (p.points || 0), 0);
+    const totalWins = members.reduce((s, p) => s + (p.wins || 0), 0);
+    const bossClears = members.reduce((s, p) => s + (p.bossClears || 0), 0);
+    const sumCorrect = members.reduce((s, p) => s + (p.correct || 0), 0);
+    const sumTotal = members.reduce((s, p) => s + (p.total || 0), 0);
+    const avgAccuracy = sumTotal > 0 ? Math.round((sumCorrect / sumTotal) * 100) : 0;
+    return {
+      className,
+      totalPoints,
+      totalWins,
+      bossClears,
+      playerCount: members.length,
+      avgAccuracy
+    };
+  }).sort((a, b) => (b.totalPoints - a.totalPoints) || (b.totalWins - a.totalWins) || a.className.localeCompare(b.className));
+}
+
+function buildLeaderboardPayload() {
+  const players = Object.values(leaderboardState.players || {})
+    .map(p => ({
+      name: p.name,
+      className: p.className,
+      fighterId: p.fighterId,
+      fighterShort: p.fighterShort,
+      points: p.points || 0,
+      wins: p.wins || 0,
+      matches: p.matches || 0,
+      bestCombo: p.bestCombo || 0,
+      bossClears: p.bossClears || 0,
+      accuracy: p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0
+    }))
+    .sort((a, b) => (b.points - a.points) || (b.wins - a.wins) || (b.bossClears - a.bossClears))
+    .slice(0, 100);
+
+  return {
+    classes: {
+      original: buildClassList(SCHOOL_CLASSES.original),
+      streaming: buildClassList(SCHOOL_CLASSES.streaming)
+    },
+    players,
+    totalMatches: leaderboardState.totalMatches || 0,
+    updatedAt: leaderboardState.updatedAt || Date.now()
+  };
+}
+
+function csvCell(val) {
+  const s = String(val === null || val === undefined ? '' : val);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function buildLeaderboardCsv() {
+  const payload = buildLeaderboardPayload();
+  const rows = ['Rank,Student,Class,Track,Points,Wins,BossClears,Accuracy,BestCombo,FavoriteFighter'];
+  payload.players.forEach((p, idx) => {
+    const track = SCHOOL_CLASSES.original.includes(p.className) ? 'Original Class' : 'Streaming Class';
+    rows.push([
+      idx + 1,
+      csvCell(p.name),
+      csvCell(p.className),
+      csvCell(track),
+      p.points,
+      p.wins,
+      p.bossClears,
+      `${p.accuracy}%`,
+      p.bestCombo,
+      csvCell(p.fighterShort)
+    ].join(','));
+  });
+  return rows.join('\r\n');
+}
+
+loadLeaderboard();
 
 function wsFrame(opcode, payloadBuf) {
   const len = payloadBuf.length;
@@ -122,10 +342,26 @@ function handleWsMessage(client, rawText) {
     return;
   }
 
+  if (msg.t === 'get_leaderboard') {
+    sendJson(client, { t: 'leaderboard', data: buildLeaderboardPayload() });
+    return;
+  }
+
+  if (msg.t === 'submit_score') {
+    recordScore(msg.entry);
+    const payload = buildLeaderboardPayload();
+    for (const c of clients) {
+      sendJson(c, { t: 'leaderboard', data: payload });
+    }
+    return;
+  }
+
   if (msg.t === 'create_room') {
     detachFromRoom(client, true);
     client.playerName = cleanName(msg.name, 'PLAYER 1');
     client.teamMode = msg.teamMode === '3v3' ? '3v3' : msg.teamMode === '2v2' ? '2v2' : '1v1';
+    client.bossMode = Boolean(msg.bossMode);
+    client.bossIndex = clampInt(msg.bossIndex, 0, 3);
     const code = makeRoomCode();
     client.roomCode = code;
     client.side = 0;
@@ -133,10 +369,12 @@ function handleWsMessage(client, rawText) {
       code,
       host: client,
       guest: null,
-      teamMode: client.teamMode,
+      teamMode: client.bossMode ? '1v1' : client.teamMode,
+      bossMode: client.bossMode,
+      bossIndex: client.bossIndex,
       createdAt: Date.now()
     });
-    sendJson(client, { t: 'room_created', code, side: 0, online: clients.size });
+    sendJson(client, { t: 'room_created', code, side: 0, bossMode: client.bossMode, bossIndex: client.bossIndex, online: clients.size });
     return;
   }
 
@@ -165,6 +403,8 @@ function handleWsMessage(client, rawText) {
       hostName: room.host.playerName,
       guestName: client.playerName,
       teamMode: room.teamMode,
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0,
       quick: false
     });
     sendJson(client, {
@@ -174,6 +414,8 @@ function handleWsMessage(client, rawText) {
       hostName: room.host.playerName,
       guestName: client.playerName,
       teamMode: room.teamMode,
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0,
       quick: false
     });
     return;
@@ -183,10 +425,12 @@ function handleWsMessage(client, rawText) {
     detachFromRoom(client, true);
     client.playerName = cleanName(msg.name, 'FIGHTER');
     client.teamMode = msg.teamMode === '3v3' ? '3v3' : msg.teamMode === '2v2' ? '2v2' : '1v1';
+    client.bossMode = Boolean(msg.bossMode);
+    client.bossIndex = clampInt(msg.bossIndex, 0, 3);
 
-    let matchIdx = quickQueue.findIndex(c => c !== client && !c.closed && c.teamMode === client.teamMode);
+    let matchIdx = quickQueue.findIndex(c => c !== client && !c.closed && Boolean(c.bossMode) === client.bossMode && (!client.bossMode || c.bossIndex === client.bossIndex) && c.teamMode === client.teamMode);
     if (matchIdx === -1) {
-      matchIdx = quickQueue.findIndex(c => c !== client && !c.closed);
+      matchIdx = quickQueue.findIndex(c => c !== client && !c.closed && Boolean(c.bossMode) === client.bossMode);
     }
     if (matchIdx === -1) {
       quickQueue.push(client);
@@ -204,7 +448,9 @@ function handleWsMessage(client, rawText) {
       code,
       host,
       guest: client,
-      teamMode: host.teamMode,
+      teamMode: host.bossMode ? '1v1' : host.teamMode,
+      bossMode: Boolean(host.bossMode),
+      bossIndex: Number(host.bossIndex) || 0,
       createdAt: Date.now()
     });
 
@@ -214,7 +460,9 @@ function handleWsMessage(client, rawText) {
       side: 0,
       hostName: host.playerName,
       guestName: client.playerName,
-      teamMode: host.teamMode,
+      teamMode: host.bossMode ? '1v1' : host.teamMode,
+      bossMode: Boolean(host.bossMode),
+      bossIndex: Number(host.bossIndex) || 0,
       quick: true
     });
     sendJson(client, {
@@ -223,7 +471,9 @@ function handleWsMessage(client, rawText) {
       side: 1,
       hostName: host.playerName,
       guestName: client.playerName,
-      teamMode: host.teamMode,
+      teamMode: host.bossMode ? '1v1' : host.teamMode,
+      bossMode: Boolean(host.bossMode),
+      bossIndex: Number(host.bossIndex) || 0,
       quick: true
     });
     return;
@@ -434,7 +684,17 @@ const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: clients.size, rooms: rooms.size }));
+    res.end(JSON.stringify({ ok: true, online: clients.size, rooms: rooms.size, matches: leaderboardState.totalMatches || 0 }));
+    return;
+  }
+  if (urlPath === '/api/leaderboard.csv') {
+    const csv = buildLeaderboardCsv();
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="quiz-fighter-hall-of-fame.csv"',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(csv);
     return;
   }
   serveStatic(req, res);

@@ -31,6 +31,8 @@ QF.Battle = (() => {
       round: match.round,
       teamMode: match.teamMode,
       isRelay: match.isRelay,
+      isBossRaid: Boolean(match.isBossRaid),
+      isBossSolo: Boolean(match.isBossSolo),
       winsRequired: match.winsRequired,
       maxHp: match.maxHp,
       qTimeMax: match.qTimeMax,
@@ -38,6 +40,17 @@ QF.Battle = (() => {
       roundTimeLeft: match.roundTimeLeft,
       phase: match.phase,
       paused: Boolean(match.paused),
+      boss: match.boss ? {
+        id: match.boss.def.id,
+        hp: Math.round(match.boss.hp * 10) / 10,
+        maxHp: match.boss.maxHp,
+        phase: match.boss.phase,
+        breakMeter: Math.round(match.boss.breakMeter * 10) / 10,
+        stunTimer: match.boss.stunTimer,
+        attackTimer: match.boss.attackTimer,
+        attackInterval: match.boss.attackInterval,
+        shieldHits: match.boss.shieldHits
+      } : null,
       arenaEvent: match.arenaEvent ? {
         id: match.arenaEvent.id,
         icon: match.arenaEvent.icon,
@@ -173,6 +186,13 @@ QF.Battle = (() => {
       const nextPierce = mod === 3;
       return { text: nextPierce ? '🎭 NEXT HIT PIERCES SHIELD!' : `🎭 PIERCE ${mod}/4 HITS`, active: nextPierce };
     }
+    if (fid === 'mrbeast') {
+      const mod = (s.hitsLanded || 0) % 3;
+      return { text: mod === 2 ? '💵 NEXT HIT: +6 HP & 🛡️40%!' : `💵 PRIZE DROP ${mod}/3`, active: mod === 2 };
+    }
+    if (fid === 'ishowspeed') {
+      return { text: s.fastStreak > 0 ? '⚡ HYPER SPEED ACTIVE!' : '⚡ <4s FAST HIT = +15% ⚡', active: s.fastStreak > 0 };
+    }
     return { text: s.fighter.passiveName || '', active: false };
   }
 
@@ -204,6 +224,16 @@ QF.Battle = (() => {
   function resetPositions() {
     if (!match) return;
     const { w } = QF.Renderer.getSize();
+    if (match.isBossRaid && match.boss) {
+      match.boss.x = match.isBossSolo ? w * 0.72 : w * 0.75;
+      match.actors.forEach((a, i) => {
+        a.homeX = match.isBossSolo
+          ? (i === 0 ? w * 0.24 : -w * 0.4)
+          : (i === 0 ? w * 0.17 : w * 0.34);
+        if (a.state === 'idle') a.x = a.homeX;
+      });
+      return;
+    }
     match.actors.forEach((a, i) => {
       a.homeX = i === 0 ? w * 0.28 : w * 0.72;
       if (a.state === 'idle') a.x = a.homeX;
@@ -321,8 +351,11 @@ QF.Battle = (() => {
 
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
-    const teamSize = QF.getTeamSize ? QF.getTeamSize(cfg) : 1;
-    const isRelay = teamSize > 1;
+    const isBossRaid = Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
+    const isBossSolo = isBossRaid && cfg.playMode === 'solo';
+    const bossDef = isBossRaid ? (QF.BOSSES[cfg.bossIndex] || QF.BOSSES[0]) : null;
+    const teamSize = isBossRaid ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
+    const isRelay = !isBossRaid && teamSize > 1;
     const rosters = buildTeamRosters(p0, p1, teamSize, cfg.hp);
 
     const makeSide = (side, p, roster) => {
@@ -380,18 +413,40 @@ QF.Battle = (() => {
     const s0 = makeSide(0, p0, rosters[0]);
     const s1 = makeSide(1, p1, rosters[1]);
 
+    const bossHp = bossDef ? (isBossSolo ? bossDef.soloHp : bossDef.coopHp) : 0;
+    const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : cfg.roundTime;
     match = {
-      topicName: sel.name,
+      topicName: isBossRaid ? `RAID: ${bossDef.short}` : sel.name,
       deck,
       round: 1,
-      teamMode: cfg.teamMode || '1v1',
+      teamMode: isBossRaid ? '1v1' : (cfg.teamMode || '1v1'),
       teamSize,
       isRelay,
-      winsRequired: isRelay ? 1 : cfg.winsRequired,
+      isBossRaid,
+      isBossSolo,
+      winsRequired: (isRelay || isBossRaid) ? 1 : cfg.winsRequired,
       maxHp: cfg.hp,
       qTimeMax: cfg.qTime,
-      roundTimeMax: cfg.roundTime,
-      roundTimeLeft: cfg.roundTime,
+      roundTimeMax: bossRoundMax,
+      roundTimeLeft: bossRoundMax,
+      boss: bossDef ? {
+        def: bossDef,
+        id: bossDef.id,
+        x: isBossSolo ? w * 0.72 : w * 0.75,
+        yOffset: 0,
+        hp: bossHp,
+        maxHp: bossHp,
+        phase: 1,
+        breakMeter: 0,
+        stunTimer: 0,
+        attackInterval: bossDef.attackInterval || 10,
+        attackTimer: bossDef.attackInterval || 10,
+        shieldHits: 0,
+        flash: 0,
+        hitFlashTimer: 0,
+        lastHitBy: -1,
+        lastHitElapsed: -99
+      } : null,
       lastCountdownSec: null,
       pinchTriggered: false,
       streakEmberAcc: 0,
@@ -587,6 +642,7 @@ QF.Battle = (() => {
       s.hitsLanded = 0;
       s.meter = 0;
       s.shield = 0;
+      if (s.fighter.id === 'mrbeast') s.shield = Math.max(s.shield, 0.35);
       s.powerBuff = 0;
       s.crescendoBonus = 0;
       s.roundElapsed = 0;
@@ -613,7 +669,11 @@ QF.Battle = (() => {
 
       const a = match.actors[i];
       a.fighter = s.fighter;
-      a.homeX = i === 0 ? w * 0.28 : w * 0.72;
+      if (match.isBossRaid) {
+        a.homeX = match.isBossSolo ? (i === 0 ? w * 0.24 : -w * 0.4) : (i === 0 ? w * 0.17 : w * 0.34);
+      } else {
+        a.homeX = i === 0 ? w * 0.28 : w * 0.72;
+      }
       a.x = a.homeX;
       a.yOffset = 0;
       a.rot = 0;
@@ -630,10 +690,32 @@ QF.Battle = (() => {
       a.animPhase = null;
     });
 
+    if (match.isBossRaid && match.boss) {
+      match.boss.x = match.isBossSolo ? w * 0.72 : w * 0.75;
+      match.boss.hp = match.boss.maxHp;
+      match.boss.phase = 1;
+      match.boss.breakMeter = 0;
+      match.boss.stunTimer = 0;
+      match.boss.attackInterval = match.boss.def.attackInterval || 10;
+      match.boss.attackTimer = match.boss.attackInterval;
+      match.boss.shieldHits = 0;
+      match.boss.flash = 0;
+      match.boss.lastHitBy = -1;
+      if (match.isBossSolo) {
+        match.sides[1].hp = 0;
+        if (match.sides[1].roster[0]) {
+          match.sides[1].roster[0].hp = 0;
+          match.sides[1].roster[0].ko = true;
+        }
+      }
+    }
+
     if (QF.UI.initBattleHUD) QF.UI.initBattleHUD(match);
     QF.UI.clearPanels();
     QF.UI.updateBattleHUD(match);
-    const introBanner = match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`;
+    const introBanner = match.isBossRaid
+      ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
+      : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     QF.UI.showBanner(introBanner, 1100);
     QF.Audio.roundStart();
     emitFX({ k: 'round_intro', banner: introBanner });
@@ -646,7 +728,7 @@ QF.Battle = (() => {
       if (QF.Audio.fightGo) QF.Audio.fightGo();
       match.phase = 'fight';
       dealQuestion(0);
-      dealQuestion(1);
+      if (!match.isBossSolo) dealQuestion(1);
       emitFX({ k: 'fight_go' });
       broadcastSnapshot(true);
     }, 1150);
@@ -688,12 +770,13 @@ QF.Battle = (() => {
 
   function dealQuestion(sideIdx) {
     if (!match || match.phase !== 'fight') return;
+    if (match.isBossSolo && sideIdx === 1) return;
     const s = match.sides[sideIdx];
     if (s.hp <= 0) return;
     const other = match.sides[1 - sideIdx];
     let q = match.deck.draw();
     if (!q) return;
-    if (other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
+    if (!match.isBossSolo && other && other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
       q = match.deck.draw();
     }
     s.question = q;
@@ -778,17 +861,24 @@ QF.Battle = (() => {
       if (s.question) s.qTimer += 4;
       s.powerBuff += 6;
       QF.Effects.spawnPopup(actor.x, m.popupY, '🥋 ONE-INCH BLITZ!', f.glow, 0.9);
+      const blitzToX = (match.isBossRaid && match.boss) ? match.boss.x : defActor.x;
       QF.Effects.spawnInventionEffect({
         kind: getAttackEffectKind(f.id, false),
         fromX: actor.x,
         fromY: m.hitY,
-        toX: defActor.x,
+        toX: blitzToX,
         toY: m.hitY,
         color: f.color,
         accent: f.accent,
         duration: 0.44,
         hitAt: 0.16,
-        onHit: () => dealDirectHit(sideIdx, 10, 'heavy', 5, { pierceShield: true, customLabel: 'PIERCE BLITZ' })
+        onHit: () => {
+          if (match && match.isBossRaid && match.boss) {
+            dealBossHit(sideIdx, 10, 'heavy', 5, { pierceShield: true, customLabel: 'PIERCE BLITZ' });
+          } else {
+            dealDirectHit(sideIdx, 10, 'heavy', 5, { pierceShield: true, customLabel: 'PIERCE BLITZ' });
+          }
+        }
       });
     } else if (f.skillType === 'shield_speed') {
       // Elon Musk: 50% Guard + +4s timer + 9s turbo Chakra
@@ -824,15 +914,26 @@ QF.Battle = (() => {
       clearSabotage(s);
       QF.Effects.spawnPopup(actor.x, m.popupY, healed > 0 ? `🎵 ODE TO JOY +${Math.round(healed)} HP!` : '🎵 CLEANSED!', '#4ade80', 0.95);
     } else if (f.skillType === 'sabotage_fog') {
-      // Zhuge Liang: Mists rival answer text 5.5s + 8 DMG Ambush Counter
+      // Zhuge Liang: Mists rival (or delays Boss in Raid) + 8 DMG Counter
       s.counterActive = true;
-      applySabotage(oppIdx, 'fog', 5.5);
-      QF.Effects.spawnPopup(actor.x, m.popupY, '🪭 EMPTY FORT AMBUSH!', f.glow, 0.85);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(14, sideIdx);
+        match.boss.attackTimer += 2.5;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🪭 BOSS DELAYED +2.5s!', f.glow, 0.9);
+      } else {
+        applySabotage(oppIdx, 'fog', 5.5);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🪭 EMPTY FORT AMBUSH!', f.glow, 0.85);
+      }
     } else if (f.skillType === 'time_warp') {
-      // Einstein: Freezes own timer 6s + speeds rival timer 1.65x for 6s
+      // Einstein: Freezes own timer 6s + warps rival/Boss
       s.freezeTimer = 6;
-      applySabotage(oppIdx, 'overclock', 6.0);
-      QF.Effects.spawnPopup(actor.x, m.popupY, '⏳ RELATIVITY WARP!', f.glow, 0.9);
+      if (match.isBossRaid && match.boss) {
+        match.boss.attackTimer += 3.0;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '⏳ TIME FREEZE + BOSS SLOW!', f.glow, 0.9);
+      } else {
+        applySabotage(oppIdx, 'overclock', 6.0);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '⏳ RELATIVITY WARP!', f.glow, 0.9);
+      }
     } else if (f.skillType === 'hint_focus') {
       // Steve Jobs: 50/50 Hint + +20% Chakra + 45% Guard
       s.shield = Math.max(s.shield, 0.45);
@@ -847,40 +948,92 @@ QF.Battle = (() => {
       else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
       QF.Effects.spawnPopup(actor.x, m.popupY, '💡 THINK 50/50 +20% ⚡!', f.glow, 0.9);
     } else if (f.skillType === 'sabotage_steal') {
-      // Steven He: Steals 25% Chakra + curses rival (-12 HP on next miss)
-      const defSide = match.sides[oppIdx];
-      const stolen = Math.min(25, defSide.meter);
-      defSide.meter = Math.max(0, defSide.meter - stolen);
-      match.actors[oppIdx].superReady = defSide.meter >= 100;
-      const gainAmt = Math.max(10, stolen);
-      const prevMeter = s.meter;
-      s.meter = Math.min(100, s.meter + gainAmt);
-      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
-      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
-      applySabotage(oppIdx, 'curse', 'failure');
-      QF.Effects.spawnPopup(actor.x, m.popupY, `🩴 STOLE +${Math.round(gainAmt)}% ⚡!`, f.glow, 0.9);
+      // Steven He: Steals 25% Chakra + curses rival (or Breaks Boss)
+      if (match.isBossRaid && match.boss) {
+        const prevMeter = s.meter;
+        s.meter = Math.min(100, s.meter + 25);
+        if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        addBossBreak(16, sideIdx);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🩴 STEAL +25% ⚡ & +16% BREAK!', f.glow, 0.9);
+      } else {
+        const defSide = match.sides[oppIdx];
+        const stolen = Math.min(25, defSide.meter);
+        defSide.meter = Math.max(0, defSide.meter - stolen);
+        match.actors[oppIdx].superReady = defSide.meter >= 100;
+        const gainAmt = Math.max(10, stolen);
+        const prevMeter = s.meter;
+        s.meter = Math.min(100, s.meter + gainAmt);
+        if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        applySabotage(oppIdx, 'curse', 'failure');
+        QF.Effects.spawnPopup(actor.x, m.popupY, `🩴 STOLE +${Math.round(gainAmt)}% ⚡!`, f.glow, 0.9);
+      }
     } else if (f.skillType === 'sabotage_shuffle') {
       // Taylor Swift: Scrambles rival A/B/C/D buttons + +25% Chakra
       const prevMeter = s.meter;
       s.meter = Math.min(100, s.meter + 25);
       if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
       else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
-      applySabotage(oppIdx, 'shuffle');
-      QF.Effects.spawnPopup(actor.x, m.popupY, '💃 SHAKE & SWAP +25% ⚡!', f.glow, 0.9);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(15, sideIdx);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '💃 +25% ⚡ & +15% BREAK!', f.glow, 0.9);
+      } else {
+        applySabotage(oppIdx, 'shuffle');
+        QF.Effects.spawnPopup(actor.x, m.popupY, '💃 SHAKE & SWAP +25% ⚡!', f.glow, 0.9);
+      }
     } else if (f.skillType === 'sabotage_overclock') {
       // Jensen Huang: Cuts 35% of rival timer + +8 next-hit DMG
       s.powerBuff += 8;
-      applySabotage(oppIdx, 'timerCut', 0.65);
-      QF.Effects.spawnPopup(actor.x, m.popupY, '🟩 OVERCLOCK +8 DMG!', f.glow, 0.9);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(14, sideIdx);
+        match.boss.attackTimer += 2.0;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🟩 CUDA +8 DMG & +14% BREAK!', f.glow, 0.9);
+      } else {
+        applySabotage(oppIdx, 'timerCut', 0.65);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🟩 OVERCLOCK +8 DMG!', f.glow, 0.9);
+      }
     } else if (f.skillType === 'sabotage_curse') {
-      // Shakespeare: Own 50/50 Hint + curses rival (-10 HP & extra lock on miss)
+      // Shakespeare: Own 50/50 Hint + curses rival (or shatters Boss Ward)
       s.hintReady = true;
       if (s.question && s.feedbackTimer <= 0) {
         applyHintIfReady(s);
         QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
       }
-      applySabotage(oppIdx, 'curse', 'tragic');
-      QF.Effects.spawnPopup(actor.x, m.popupY, '🎭 50/50 + TRAGIC CURSE!', f.glow, 0.9);
+      if (match.isBossRaid && match.boss) {
+        if (match.boss.shieldHits > 0) match.boss.shieldHits = 0;
+        addBossBreak(16, sideIdx);
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🎭 50/50 + SHATTER BOSS WARD!', f.glow, 0.9);
+      } else {
+        applySabotage(oppIdx, 'curse', 'tragic');
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🎭 50/50 + TRAGIC CURSE!', f.glow, 0.9);
+      }
+    } else if (f.skillType === 'beast_vault') {
+      // MrBeast: +14 HP Heal + 65% Guard + Cleanses Sabotage
+      const healed = Math.min(14, s.maxHp - s.hp);
+      s.hp = Math.min(s.maxHp, s.hp + healed);
+      syncActiveToRoster(s);
+      s.shield = Math.max(s.shield, 0.65);
+      const cleansed = clearSabotage(s);
+      QF.Effects.spawnPopup(actor.x, m.popupY, healed > 0 ? `💰 +${Math.round(healed)} HP & 🛡️65%!` : (cleansed ? '💰 CLEANSED & 🛡️65%!' : '💰 $100K VAULT 🛡️65%!'), '#fde047', 0.95);
+    } else if (f.skillType === 'speed_bark') {
+      // IShowSpeed: Scrambles Rival A/B/C/D + -25% Timer + +15% Chakra (or +18% Boss Break in Raid)
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + 15);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(18, sideIdx);
+        s.powerBuff += 6;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🐶 BARK! +18% BREAK +6 DMG!', '#fbbf24', 0.95);
+      } else {
+        applySabotage(oppIdx, 'shuffle');
+        const opp = match.sides[oppIdx];
+        if (opp && opp.question && opp.feedbackTimer <= 0) {
+          opp.qTimer = Math.max(2.5, opp.qTimer * 0.75);
+        }
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🐶 RUFF! SWAP + -25% +15% ⚡!', '#fbbf24', 0.95);
+      }
     }
 
     actor.superReady = s.meter >= 100;
@@ -955,10 +1108,12 @@ QF.Battle = (() => {
       s.qTimer += 5;
     } else if (f.id === 'luther' || f.id === 'zhugeliang') {
       s.shield = Math.max(s.shield, 0.40);
+    } else if (f.id === 'mrbeast') {
+      s.shield = Math.max(s.shield, 0.45);
     }
 
     const other = match.sides[1 - sideIdx];
-    if (other && other.awakenTimer > 0) {
+    if (!match.isBossRaid && other && other.awakenTimer > 0) {
       match.domainClash = { active: true, balance: 0.5, targetBalance: 0.5 };
       if (QF.Audio.domainClash) QF.Audio.domainClash();
       if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('clash');
@@ -1016,6 +1171,7 @@ QF.Battle = (() => {
     s.awakenMax = incoming.fighter.awaken ? incoming.fighter.awaken.duration : 14;
     s.awakenFreeMissUsed = false;
     s.shield = isForcedKO ? 0.35 : (hasCard(s, 'aegis') ? 0.35 : 0);
+    if (incoming.fighter.id === 'mrbeast') s.shield = Math.max(s.shield, 0.35);
     s.powerBuff = 0;
     s.betActive = false;
     s.stance = 'normal';
@@ -1383,8 +1539,37 @@ QF.Battle = (() => {
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🟩 CUDA OVERCLOCK 1.25× CRIT!', '#a3e635');
       } else if (f.id === 'shakespeare' && (isSuper || s.hitsLanded % 4 === 0)) {
         pierceShield = true;
-        if (match.sides[1 - sideIdx].shield > 0) totalDmg += 4;
+        if (!match.isBossRaid && match.sides[1 - sideIdx].shield > 0) totalDmg += 4;
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎭 TRAGIC IRONY: SHIELD PIERCE!', '#c084fc');
+      } else if (f.id === 'mrbeast' && s.hitsLanded % 3 === 0) {
+        const bHeal = Math.min(6, s.maxHp - s.hp);
+        s.hp = Math.min(s.maxHp, s.hp + bHeal);
+        syncActiveToRoster(s);
+        s.shield = Math.max(s.shield, 0.40);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, `💵 +${Math.round(bHeal)} HP & 🛡️40%!`, '#38bdf8', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `💵 LAST TO LEAVE: +${Math.round(bHeal)} HP & 🛡️40%!`, '#38bdf8');
+      } else if (f.id === 'ishowspeed' && elapsed < 4.0) {
+        s.fastStreak++;
+        const spGain = 15 * (f.chakraMult || 1);
+        const pM = s.meter;
+        s.meter = Math.min(100, s.meter + spGain);
+        if (pM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '⚡ HYPER +15% ⚡!', '#fbbf24', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ HYPER STREAM: <4s +15% CHAKRA!', '#fbbf24');
+      }
+
+      if (f.id === 'ishowspeed' && elapsed >= 4.0) {
+        s.fastStreak = 0;
+      }
+
+      // Boss Raid Co-op Revive on 3-streak!
+      if (match.isBossRaid && !match.isBossSolo && s.streak > 0 && s.streak % 3 === 0) {
+        const allyIdx = 1 - sideIdx;
+        const ally = match.sides[allyIdx];
+        if (ally && ally.hp <= 0) {
+          reviveCoopPartner(allyIdx, sideIdx);
+        }
       }
 
       // Power Card Offensive Hooks
@@ -1397,10 +1582,15 @@ QF.Battle = (() => {
         s.shield = Math.max(s.shield, 0.35);
       }
       if (hasCard(s, 'time_thief') && elapsed < 5) {
-        const opp = match.sides[1 - sideIdx];
-        if (opp && opp.question && opp.feedbackTimer <= 0) {
-          opp.qTimer = Math.max(2.5, opp.qTimer - 2.0);
-          if (QF.UI.showPanelToast) QF.UI.showPanelToast(1 - sideIdx, '⏱️ TIME THIEF: -2s STOLEN!', '#22d3ee');
+        if (match.isBossRaid && match.boss) {
+          match.boss.attackTimer += 1.8;
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⏱️ TIME THIEF: BOSS +1.8s DELAY!', '#22d3ee');
+        } else {
+          const opp = match.sides[1 - sideIdx];
+          if (opp && opp.question && opp.feedbackTimer <= 0) {
+            opp.qTimer = Math.max(2.5, opp.qTimer - 2.0);
+            if (QF.UI.showPanelToast) QF.UI.showPanelToast(1 - sideIdx, '⏱️ TIME THIEF: -2s STOLEN!', '#22d3ee');
+          }
         }
       }
       if (wasBet) {
@@ -1446,7 +1636,7 @@ QF.Battle = (() => {
             attackerIdx: sideIdx,
             dmg: ghostDmg,
             fromX: actor.x,
-            toX: defActor.x,
+            toX: (match.isBossRaid && match.boss) ? match.boss.x : defActor.x,
             color: '#76b900',
             accent: '#bef264'
           });
@@ -1480,13 +1670,40 @@ QF.Battle = (() => {
         } else if (fid === 'zhugeliang') {
           s.shield = Math.max(s.shield, 0.40);
           totalDmg += 5;
+        } else if (fid === 'mrbeast') {
+          const mbHeal = Math.min(6, s.maxHp - s.hp);
+          s.hp = Math.min(s.maxHp, s.hp + mbHeal);
+          syncActiveToRoster(s);
+          s.shield = Math.max(s.shield, 0.45);
+          totalDmg += 6;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, `💵 +${Math.round(mbHeal)} HP & +6 DMG!`, '#fde047', 0.95);
+        } else if (fid === 'ishowspeed') {
+          totalDmg += 7;
+          if (elapsed < 4.5) {
+            totalDmg = Math.round(totalDmg * 1.35);
+            isCrit = true;
+            QF.Effects.spawnPopup(actor.x, m.popupY - 26, '⚽ OVERDRIVE 1.35×!', '#fde047', 1.0);
+          }
+          if (!isSuper) {
+            if (!match.isBossRaid) {
+              const defSide = match.sides[1 - sideIdx];
+              const drain = Math.min(10, defSide.meter);
+              defSide.meter = Math.max(0, defSide.meter - drain);
+              match.actors[1 - sideIdx].superReady = defSide.meter >= 100;
+            }
+            s.meter = Math.min(100, s.meter + 10);
+          }
         } else if (fid === 'stevenhe') {
-          const defSide = match.sides[1 - sideIdx];
-          const drain = Math.min(10, defSide.meter);
-          defSide.meter = Math.max(0, defSide.meter - drain);
-          match.actors[1 - sideIdx].superReady = defSide.meter >= 100;
-          if (!isSuper && drain > 0) {
-            s.meter = Math.min(100, s.meter + drain);
+          if (!match.isBossRaid) {
+            const defSide = match.sides[1 - sideIdx];
+            const drain = Math.min(10, defSide.meter);
+            defSide.meter = Math.max(0, defSide.meter - drain);
+            match.actors[1 - sideIdx].superReady = defSide.meter >= 100;
+            if (!isSuper && drain > 0) {
+              s.meter = Math.min(100, s.meter + drain);
+            }
+          } else if (!isSuper) {
+            s.meter = Math.min(100, s.meter + 10);
           }
           totalDmg += 8;
           isCrit = true;
@@ -1594,7 +1811,7 @@ QF.Battle = (() => {
     }
 
     // Frozen Clock Arena Event: missing heals rival +8 HP!
-    if (match.arenaEvent && match.arenaEvent.id === 'frozen_clock' && oppSide.hp > 0) {
+    if (!match.isBossRaid && match.arenaEvent && match.arenaEvent.id === 'frozen_clock' && oppSide.hp > 0) {
       const fHeal = Math.min(8, oppSide.maxHp - oppSide.hp);
       if (fHeal > 0) {
         oppSide.hp = Math.min(oppSide.maxHp, oppSide.hp + fHeal);
@@ -1605,7 +1822,7 @@ QF.Battle = (() => {
     }
 
     // Steven He passive: zaps rival for -9 HP on miss or timeout!
-    if (oppSide.fighter.id === 'stevenhe' && oppSide.hp > 0) {
+    if (!match.isBossRaid && oppSide.fighter.id === 'stevenhe' && oppSide.hp > 0) {
       const emoDmg = 9;
       extraPenalty += emoDmg;
       oppSide.damageDealt += emoDmg;
@@ -1635,7 +1852,11 @@ QF.Battle = (() => {
       checkOneMoreThing(sideIdx);
       if (s.hp <= 0) {
         QF.UI.updateBattleHUD(match);
-        handleSideKO(1 - sideIdx, sideIdx);
+        if (match.isBossRaid) {
+          handleBossPlayerDown(sideIdx);
+        } else {
+          handleSideKO(1 - sideIdx, sideIdx);
+        }
         return;
       }
     }
@@ -1665,6 +1886,8 @@ QF.Battle = (() => {
     if (fighterId === 'stevejobs') return isSuper ? 'spotlight' : 'retina';
     if (fighterId === 'zhugeliang') return isSuper ? 'eastwind_super' : 'gale_fan';
     if (fighterId === 'stevenhe') return isSuper ? 'emotional_super' : 'slipper_toss';
+    if (fighterId === 'mrbeast') return isSuper ? 'beast_vault_drop' : 'beast_cash';
+    if (fighterId === 'ishowspeed') return isSuper ? 'speed_siuuu' : 'speed_comet';
     return 'quill';
   }
 
@@ -1839,13 +2062,372 @@ QF.Battle = (() => {
     }
   }
 
+  function addBossBreak(amount, sideIdx) {
+    if (!match || !match.isBossRaid || !match.boss || match.boss.hp <= 0) return;
+    const boss = match.boss;
+    if (boss.stunTimer > 0) return;
+    boss.breakMeter = Math.min(100, boss.breakMeter + amount);
+    if (boss.breakMeter >= 100) {
+      boss.breakMeter = 0;
+      boss.stunTimer = 6.0;
+      boss.shieldHits = 0;
+      boss.attackTimer = boss.attackInterval;
+      const m = QF.Renderer.getArenaMetrics();
+      QF.Audio.superMove();
+      QF.Effects.cam.shake = 20;
+      QF.Effects.spawnRing(boss.x, m.hitY, '#fde047', 190, 9);
+      QF.Effects.spawnBurst(boss.x, m.hitY, '#fde047', '#38bdf8', 22, 480, 'star');
+      QF.Effects.spawnPopup(boss.x, m.popupY - 22, '💥 STUNNED! 1.5× DMG!', '#fde047', 1.25);
+      QF.UI.showBanner('💥 BOSS STUNNED — 1.5× DMG +10 TEAM HP!', 1300);
+      for (let i = 0; i < 2; i++) {
+        if (match.isBossSolo && i === 1) continue;
+        const ts = match.sides[i];
+        if (ts.hp > 0) {
+          ts.hp = Math.min(ts.maxHp, ts.hp + 10);
+          syncActiveToRoster(ts);
+        }
+      }
+      emitFX({ k: 'boss_stun', sideIdx });
+    }
+  }
+
+  function reviveCoopPartner(allyIdx, saviorIdx) {
+    if (!match || !match.isBossRaid || match.isBossSolo) return;
+    const ally = match.sides[allyIdx];
+    if (!ally || ally.hp > 0) return;
+    ally.hp = Math.min(ally.maxHp, 35);
+    syncActiveToRoster(ally);
+    ally.lockout = 0;
+    ally.feedbackTimer = 0;
+    ally.shield = Math.max(ally.shield, 0.35);
+    const actor = match.actors[allyIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    actor.state = 'idle';
+    actor.pose = 'idle';
+    actor.x = actor.homeX;
+    actor.rot = 0;
+    QF.Audio.skill();
+    QF.Effects.spawnRing(actor.x, m.hitY, '#4ade80', 150, 7);
+    QF.Effects.spawnPopup(actor.x, m.popupY - 22, '🤝 CO-OP REVIVE +35 HP!', '#4ade80', 1.05);
+    QF.UI.setPanelLock(allyIdx, false);
+    QF.UI.showBanner(`🤝 P${saviorIdx + 1} 3-STREAK REVIVES P${allyIdx + 1}!`, 1250);
+    dealQuestion(allyIdx);
+    emitFX({ k: 'boss_revive', allyIdx, saviorIdx });
+  }
+
+  function handleBossPlayerDown(sideIdx) {
+    if (!match || !match.isBossRaid || match.phase !== 'fight') return;
+    const s = match.sides[sideIdx];
+    if (hasCard(s, 'second_wind') && !s.secondWindUsed) {
+      s.secondWindUsed = true;
+      s.hp = Math.min(s.maxHp, 15);
+      s.meter = 100;
+      match.actors[sideIdx].superReady = true;
+      syncActiveToRoster(s);
+      const actor = match.actors[sideIdx];
+      const m = QF.Renderer.getArenaMetrics();
+      if (QF.Audio.awakenTransform) QF.Audio.awakenTransform(s.fighter.id);
+      QF.Effects.spawnRing(actor.x, m.hitY, '#ec4899', 165, 8);
+      QF.Effects.spawnPopup(actor.x, m.popupY - 28, '💫 SECOND WIND! 15 HP + 100% ⚡', '#f472b6', 1.05);
+      QF.UI.updateBattleHUD(match);
+      return;
+    }
+
+    s.hp = 0;
+    syncActiveToRoster(s);
+    const a = match.actors[sideIdx];
+    a.state = 'ko';
+    a.pose = 'hit';
+    a.animPhase = 'koFall';
+    a.animTimer = 0;
+    a.animOpts = { dir: -1 };
+    QF.UI.setPanelLock(sideIdx, true, match.isBossSolo ? 'DEFEATED!' : 'DOWN! PARTNER 3-STREAK REVIVES!');
+
+    const anyAlive = [0, 1].some(i => (!match.isBossSolo || i === 0) && match.sides[i].hp > 0);
+    QF.UI.updateBattleHUD(match);
+    if (!anyAlive) {
+      finishBossRaid(false);
+    } else {
+      QF.UI.showBanner(`⚠️ P${sideIdx + 1} DOWN — BUILD A 3-STREAK TO REVIVE!`, 1400);
+      broadcastSnapshot(true);
+    }
+  }
+
+  function dealBossHit(attackerIdx, rawDmg, power, speedBonus, opts = {}) {
+    if (!match || !match.isBossRaid || !match.boss || match.phase !== 'fight') return;
+    const boss = match.boss;
+    if (boss.hp <= 0) return;
+    const atkActor = match.actors[attackerIdx];
+    const atkSide = match.sides[attackerIdx];
+    const hm = QF.Renderer.getArenaMetrics();
+
+    let finalDmg = rawDmg;
+    let unison = false;
+    if (!match.isBossSolo && boss.lastHitBy !== -1 && boss.lastHitBy !== attackerIdx && (match.roundFightElapsed - boss.lastHitElapsed) <= 4.0) {
+      unison = true;
+      finalDmg += 12;
+      QF.Effects.spawnPopup(boss.x, hm.popupY - 44, '🤝 DUO UNISON +12!', '#38bdf8', 1.0);
+    }
+    boss.lastHitBy = attackerIdx;
+    boss.lastHitElapsed = match.roundFightElapsed;
+
+    let warded = false;
+    let pierced = false;
+    if (boss.shieldHits > 0) {
+      if (opts.pierceShield) {
+        boss.shieldHits = 0;
+        pierced = true;
+        QF.Effects.spawnPopup(boss.x, hm.popupY - 26, '💥 WARD SHATTERED!', '#fda4af', 1.0);
+      } else {
+        boss.shieldHits--;
+        finalDmg = Math.max(3, Math.round(finalDmg * 0.45));
+        warded = true;
+        QF.Audio.shieldBlock();
+      }
+    }
+
+    if (boss.stunTimer > 0) {
+      finalDmg = Math.round(finalDmg * 1.5);
+      opts.isCrit = true;
+    }
+
+    boss.hp = Math.max(0, boss.hp - finalDmg);
+    atkSide.damageDealt += finalDmg;
+    boss.flash = 0.95;
+    boss.hitFlashTimer = 0.25;
+
+    const hitTier = power === 'super' ? 'super' : (opts.isCrit || atkSide.awakenTimer > 0) ? 'crit' : power;
+    const hitOpts = {
+      fighterId: atkActor.fighter.id,
+      streak: atkSide.streak,
+      isCrit: Boolean(opts.isCrit),
+      isAwakened: atkSide.awakenTimer > 0,
+      shielded: warded,
+      pierced
+    };
+    QF.Audio.hit(hitTier, hitOpts);
+    QF.Effects.triggerHitImpact(boss.x, hm.hitY, 1, atkActor.fighter, hitTier, hitOpts);
+
+    const lbl = opts.customLabel
+      ? `${opts.customLabel} -${finalDmg}`
+      : (boss.stunTimer > 0 ? `STUN CRIT -${finalDmg}!` : warded ? `WARD -${finalDmg}` : power === 'super' ? `SUPER -${finalDmg}!` : `-${finalDmg}`);
+    QF.Effects.spawnPopup(boss.x, hm.popupY, lbl, boss.stunTimer > 0 ? '#fde047' : (warded ? '#7dd3fc' : '#ffffff'), power === 'super' ? 1.25 : 1.0);
+    emitFX({ k: 'boss_hit', attackerIdx, finalDmg, power, isCrit: Boolean(opts.isCrit), warded, pierced });
+
+    if (boss.stunTimer <= 0 && boss.hp > 0) {
+      const breakGain = (power === 'super' ? 32 : power === 'heavy' ? 19 : 13) + (speedBonus >= 4 ? 6 : 0) + (unison ? 8 : 0);
+      addBossBreak(breakGain, attackerIdx);
+    }
+
+    if (boss.phase === 1 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.50) {
+      boss.phase = 2;
+      boss.attackInterval = Math.max(6.2, (boss.def.attackInterval || 10) * 0.82);
+      boss.attackTimer = Math.min(boss.attackTimer, 5.0);
+      if (boss.def.id === 'cleopatra' || boss.def.id === 'equation_hydra' || boss.def.special === 'shield_fog') {
+        boss.shieldHits = 2;
+      }
+      if (QF.Audio.domainClash) QF.Audio.domainClash();
+      if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
+      QF.Effects.cam.shake = 18;
+      QF.Effects.spawnRing(boss.x, hm.hitY, boss.def.color, 210, 10);
+      QF.UI.showBanner(`⚠️ ${boss.def.short} PHASE 2 — ENRAGED!`, 1350);
+      emitFX({ k: 'boss_phase', phase: 2 });
+    }
+
+    QF.UI.updateBattleHUD(match);
+    if (boss.hp <= 0) {
+      finishBossRaid(true);
+    } else {
+      broadcastSnapshot(true);
+    }
+  }
+
+  function triggerBossAttack() {
+    if (!match || !match.isBossRaid || !match.boss || match.phase !== 'fight' || match.boss.hp <= 0) return;
+    const boss = match.boss;
+    const m = QF.Renderer.getArenaMetrics();
+    const survivors = [0, 1].filter(i => (!match.isBossSolo || i === 0) && match.sides[i].hp > 0);
+    if (!survivors.length) {
+      finishBossRaid(false);
+      return;
+    }
+
+    const hitAll = boss.def.special === 'hydra_beam' || (boss.phase === 2 && survivors.length === 2);
+    const targets = hitAll ? survivors.slice() : [survivors[Math.floor(Math.random() * survivors.length)]];
+    const quotes = boss.def.quotes || ['FACE MY POWER!'];
+    const qTxt = quotes[Math.floor(Math.random() * quotes.length)];
+    QF.Effects.spawnQuoteBubble(boss.x, m.quoteY, qTxt, boss.def.glow, 1);
+    boss.flash = 0.7;
+
+    const beamKind = (boss.def.special === 'hydra_beam' || boss.def.special === 'overclock') ? 'boss_beam' : 'boss_quake';
+    const leadTargetActor = match.actors[targets[0]];
+    if (QF.Audio.fighterAttack) QF.Audio.fighterAttack('einstein', boss.phase === 2);
+
+    emitFX({ k: 'boss_atk', targets, quoteText: qTxt, beamKind });
+
+    QF.Effects.spawnInventionEffect({
+      kind: beamKind,
+      fromX: boss.x - 45,
+      fromY: m.hitY,
+      toX: leadTargetActor ? leadTargetActor.x : m.w * 0.25,
+      toY: m.hitY,
+      color: boss.def.color,
+      accent: boss.def.glow,
+      duration: 0.62,
+      hitAt: 0.28,
+      onHit: () => {
+        if (!match || match.phase !== 'fight' || !match.boss || match.boss.hp <= 0) return;
+        const hm = QF.Renderer.getArenaMetrics();
+        const rawBossDmg = Math.round((boss.def.atkDmg || 15) * (boss.phase === 2 ? 1.15 : 1));
+        for (const ti of targets) {
+          const ts = match.sides[ti];
+          const ta = match.actors[ti];
+          if (!ts || ts.hp <= 0) continue;
+
+          let dmg = rawBossDmg;
+          let shielded = false;
+          if (ts.shield > 0) {
+            dmg = Math.max(2, Math.round(dmg * (1 - ts.shield)));
+            ts.shield = 0;
+            shielded = true;
+          }
+          if (ts.awakenTimer > 0 && ts.fighter.id === 'churchill') {
+            dmg = Math.max(2, Math.round(dmg * 0.50));
+            shielded = true;
+          }
+          if (ts.stance === 'guard') {
+            dmg = Math.max(2, Math.round(dmg * 0.70));
+            shielded = true;
+          } else if (ts.stance === 'fury') {
+            dmg = Math.round(dmg * 1.20);
+          }
+
+          ts.hp = Math.max(0, ts.hp - dmg);
+          syncActiveToRoster(ts);
+
+          if (shielded) QF.Audio.shieldBlock();
+          QF.Audio.hit('heavy', { shielded });
+          QF.Effects.triggerHitImpact(ta.x, hm.hitY, -1, { color: boss.def.color, glow: boss.def.glow }, 'heavy', { shielded });
+          QF.Effects.spawnPopup(ta.x, hm.popupY, shielded ? `GUARDED -${dmg}` : `BOSS -${dmg}!`, shielded ? '#7dd3fc' : '#f87171', 1.05);
+
+          ta.state = 'hit';
+          ta.pose = 'hit';
+          ta.flash = 0.9;
+          ta.animPhase = 'recoil';
+          ta.animTimer = 0;
+          ta.animOpts = { dir: -1, heavy: true, isKO: ts.hp <= 0 };
+          checkOneMoreThing(ti);
+
+          if (ts.hp > 0) {
+            if (boss.def.special === 'fog' || boss.def.special === 'shield_fog') {
+              ts.fogTimer = Math.max(ts.fogTimer, 3.0);
+              if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(ti, ts);
+            } else if (boss.def.special === 'overclock') {
+              ts.overclockTimer = Math.max(ts.overclockTimer, 4.0);
+              if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(ti, ts);
+            }
+          }
+
+          if (hasCard(ts, 'thorns') && ts.hp > 0) {
+            const thDmg = 6;
+            boss.hp = Math.max(1, boss.hp - thDmg);
+            ts.damageDealt += thDmg;
+            QF.Effects.spawnPopup(boss.x, hm.popupY - 20, `💥 THORNS -${thDmg}`, '#34d399', 0.85);
+          }
+          if ((ts.counterActive || (ts.awakenTimer > 0 && ts.fighter.id === 'churchill')) && ts.hp > 0) {
+            ts.counterActive = false;
+            const cDmg = 10;
+            boss.hp = Math.max(1, boss.hp - cDmg);
+            ts.damageDealt += cDmg;
+            QF.Effects.spawnPopup(boss.x, hm.popupY - 36, `COUNTER -${cDmg}!`, ts.fighter.glow, 0.95);
+          }
+
+          if (ts.hp <= 0) {
+            handleBossPlayerDown(ti);
+            if (!match || match.phase !== 'fight') return;
+          }
+        }
+        QF.UI.updateBattleHUD(match);
+        broadcastSnapshot(true);
+      }
+    });
+  }
+
+  function submitMatchLeaderboard(mySideIdx, won, bossCleared) {
+    if (!match || !QF.Net || !QF.Net.submitScore) return;
+    const s = match.sides[mySideIdx];
+    if (!s || s.totalAnswered <= 0) return;
+    const cfg = QF.STATE.settings || {};
+    const acc = Math.round((s.correctCount / Math.max(1, s.totalAnswered)) * 100);
+    const pts = Math.round(
+      s.correctCount * 100 +
+      acc * 2 +
+      (s.maxCombo || 0) * 30 +
+      (won ? 250 : 50) +
+      (bossCleared ? 350 : 0)
+    );
+    const rawName = (cfg.studentName || '').trim();
+    const displayName = rawName || `${s.fighter.short} (${cfg.playMode === '2p' ? ('P' + (mySideIdx + 1)) : 'Hero'})`;
+    const className = (cfg.studentClass && String(cfg.studentClass).trim()) || 'Junior 1A';
+    QF.Net.submitScore({
+      name: displayName,
+      className,
+      fighterId: s.fighter.id,
+      fighterShort: s.fighter.short,
+      points: pts,
+      wins: won ? 1 : 0,
+      correct: s.correctCount,
+      total: s.totalAnswered,
+      bestCombo: s.maxCombo || 0,
+      bossCleared: bossCleared ? 1 : 0,
+      bossId: match.isBossRaid && match.boss ? match.boss.def.id : ''
+    });
+  }
+
+  function finishBossRaid(victory) {
+    if (!match || match.phase === 'matchOver') return;
+    match.phase = 'matchOver';
+    const { w, h } = QF.Renderer.getSize();
+    const m = QF.Renderer.getArenaMetrics();
+    if (victory && match.boss) {
+      match.boss.hp = 0;
+      match.sides[0].wins = 1;
+      if (!match.isBossSolo) match.sides[1].wins = 1;
+      QF.Audio.ko();
+      QF.Effects.triggerKO(match.boss.x, m.hitY, match.sides[0].fighter.color);
+      if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 88);
+      QF.Audio.win();
+      [0, 1].forEach(i => {
+        if ((!match.isBossSolo || i === 0) && match.sides[i].hp > 0) {
+          match.actors[i].state = 'victory';
+          match.actors[i].pose = 'skill';
+        }
+      });
+    } else {
+      QF.Audio.ko();
+    }
+    QF.UI.clearPanels();
+    QF.UI.updateBattleHUD(match);
+    submitMatchLeaderboard(0, victory, victory);
+    const winIdx = victory ? 0 : -1;
+    emitFX({ k: 'result', winnerIdx: winIdx, bossVictory: Boolean(victory), snap: buildSnapshot() });
+    clearTimeout(roundTimerHandle);
+    roundTimerHandle = setTimeout(() => {
+      if (!match) return;
+      QF.UI.showResultScreen(match, winIdx);
+    }, victory ? 1200 : 750);
+  }
+
   function executeAttack(attackerIdx, rawDmg, power, speedBonus, opts = {}) {
     const defenderIdx = 1 - attackerIdx;
     const atkActor = match.actors[attackerIdx];
     const defActor = match.actors[defenderIdx];
+    const isBossTarget = Boolean(match.isBossRaid && match.boss);
     const m = QF.Renderer.getArenaMetrics();
     const w = m.w;
-    const dir = attackerIdx === 0 ? 1 : -1;
+    const dir = isBossTarget ? 1 : (attackerIdx === 0 ? 1 : -1);
+    const targetX = isBossTarget ? match.boss.x : defActor.x;
+    const dashTargetX = isBossTarget ? (match.boss.x - w * 0.16) : (defActor.homeX - dir * (w * 0.14));
 
     const callouts = atkActor.fighter.callouts;
     const quoteText = power === 'super'
@@ -1854,7 +2436,10 @@ QF.Battle = (() => {
     QF.Effects.spawnQuoteBubble(atkActor.x, m.quoteY, quoteText, atkActor.fighter.glow, attackerIdx);
     emitFX({ k: 'attack', attackerIdx, power, quoteText });
 
-    const applyHit = () => dealDirectHit(attackerIdx, rawDmg, power, speedBonus, opts);
+    const applyHit = () => {
+      if (isBossTarget) dealBossHit(attackerIdx, rawDmg, power, speedBonus, opts);
+      else dealDirectHit(attackerIdx, rawDmg, power, speedBonus, opts);
+    };
     const kind = getAttackEffectKind(atkActor.fighter.id, power === 'super');
 
     if (power === 'super') {
@@ -1871,11 +2456,12 @@ QF.Battle = (() => {
         dir,
         onImpact: () => {
           const im = QF.Renderer.getArenaMetrics();
+          const tx = (match && match.isBossRaid && match.boss) ? match.boss.x : defActor.x;
           QF.Effects.spawnInventionEffect({
             kind,
             fromX: atkActor.x + dir * 60,
             fromY: im.hitY,
-            toX: defActor.x,
+            toX: tx,
             toY: im.hitY,
             color: atkActor.fighter.color,
             accent: atkActor.fighter.accent,
@@ -1891,16 +2477,17 @@ QF.Battle = (() => {
       atkActor.animPhase = 'dash';
       atkActor.animTimer = 0;
       atkActor.animOpts = {
-        targetX: defActor.homeX - dir * (w * 0.14),
+        targetX: dashTargetX,
         dir,
         heavy: power === 'heavy',
         onImpact: () => {
           const im = QF.Renderer.getArenaMetrics();
+          const tx = (match && match.isBossRaid && match.boss) ? match.boss.x : defActor.x;
           QF.Effects.spawnInventionEffect({
             kind,
             fromX: atkActor.x + dir * 55,
             fromY: im.hitY,
-            toX: defActor.x,
+            toX: tx,
             toY: im.hitY,
             color: atkActor.fighter.color,
             accent: atkActor.fighter.accent,
@@ -1963,6 +2550,10 @@ QF.Battle = (() => {
   }
 
   function triggerTimeUp() {
+    if (match.isBossRaid) {
+      finishBossRaid(false);
+      return;
+    }
     match.phase = 'roundOver';
     const sumTeamHp = s => s.roster.reduce((sum, slot) => sum + (slot.ko ? 0 : slot.hp), 0);
     const hp0 = match.isRelay ? sumTeamHp(match.sides[0]) : match.sides[0].hp;
@@ -2014,6 +2605,12 @@ QF.Battle = (() => {
     const { w, h } = QF.Renderer.getSize();
     if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 72);
     QF.Audio.win();
+    const cfg = QF.STATE.settings || {};
+    if (cfg.playMode === '2p') {
+      submitMatchLeaderboard(winnerIdx, true, false);
+    } else {
+      submitMatchLeaderboard(0, winnerIdx === 0, false);
+    }
     emitFX({ k: 'result', winnerIdx, snap: buildSnapshot() });
     QF.UI.showResultScreen(match, winnerIdx);
   }
@@ -2149,11 +2746,16 @@ QF.Battle = (() => {
       updateActor(actor, dt);
     }
 
+    if (match.isBossRaid && match.boss) {
+      match.boss.flash = Math.max(0, (match.boss.flash || 0) - dt * 3.8);
+      match.boss.hitFlashTimer = Math.max(0, (match.boss.hitFlashTimer || 0) - dt);
+    }
+
     if (isGuestMode()) {
       return;
     }
 
-    if (QF.STATE.settings.playMode === 'solo' && QF.AI && QF.AI.update) {
+    if (QF.STATE.settings.playMode === 'solo' && !match.isBossRaid && QF.AI && QF.AI.update) {
       QF.AI.update(match, rawDt);
     }
 
@@ -2190,12 +2792,12 @@ QF.Battle = (() => {
 
     if (match.phase === 'fight') {
       match.roundFightElapsed = (match.roundFightElapsed || 0) + rawDt;
-      if (!match.clashTriggeredThisRound && match.roundFightElapsed >= 22 && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
+      if (!match.isBossRaid && !match.clashTriggeredThisRound && match.roundFightElapsed >= 22 && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
         match.clashTriggeredThisRound = true;
         triggerGoldenClash();
         return;
       }
-      if (QF.STATE.settings.arenaEvents !== false && Array.isArray(QF.ARENA_EVENTS) && QF.ARENA_EVENTS.length) {
+      if (!match.isBossRaid && QF.STATE.settings.arenaEvents !== false && Array.isArray(QF.ARENA_EVENTS) && QF.ARENA_EVENTS.length) {
         if (match.arenaEvent) {
           match.arenaEvent.timer = Math.max(0, match.arenaEvent.timer - rawDt);
           if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
@@ -2213,6 +2815,23 @@ QF.Battle = (() => {
           QF.Audio.skill();
           QF.UI.showBanner(`${pick.icon} ${pick.name}!`, 1350);
           if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
+        }
+      }
+      if (match.isBossRaid && match.boss && match.boss.hp > 0) {
+        const b = match.boss;
+        const prevTimerSec = Math.ceil(b.attackTimer);
+        if (b.stunTimer > 0) {
+          const prevStunSec = Math.ceil(b.stunTimer);
+          b.stunTimer = Math.max(0, b.stunTimer - rawDt);
+          if (Math.ceil(b.stunTimer) !== prevStunSec) QF.UI.updateBattleHUD(match);
+        } else {
+          b.attackTimer = Math.max(0, b.attackTimer - rawDt);
+          if (Math.ceil(b.attackTimer) !== prevTimerSec) QF.UI.updateBattleHUD(match);
+          if (b.attackTimer <= 0) {
+            b.attackTimer = b.attackInterval;
+            triggerBossAttack();
+            if (!match || match.phase !== 'fight') return;
+          }
         }
       }
       if (match.roundTimeMax > 0) {
@@ -2261,11 +2880,17 @@ QF.Battle = (() => {
         ps.delay -= rawDt;
         if (ps.delay <= 0) {
           match.pendingStrikes.splice(pi, 1);
+          const pm = QF.Renderer.getArenaMetrics();
+          if (match.isBossRaid && match.boss && match.boss.hp > 0) {
+            dealBossHit(ps.attackerIdx, ps.dmg, 'heavy', 0, { customLabel: 'DLSS ECHO' });
+            buffChanged = true;
+            if (!match || match.phase !== 'fight') return;
+            continue;
+          }
           const defIdx = 1 - ps.attackerIdx;
           const atkS = match.sides[ps.attackerIdx];
           const defS = match.sides[defIdx];
           const defA = match.actors[defIdx];
-          const pm = QF.Renderer.getArenaMetrics();
           if (defS.hp > 0) {
             const gDmg = (defS.awakenTimer > 0 && defS.fighter.id === 'churchill') ? Math.max(2, Math.round(ps.dmg * 0.5)) : ps.dmg;
             defS.hp = Math.max(0, defS.hp - gDmg);
@@ -2296,6 +2921,7 @@ QF.Battle = (() => {
       }
 
       for (let i = 0; i < 2; i++) {
+        if (match.isBossSolo && i === 1) continue;
         const s = match.sides[i];
         s.roundElapsed += rawDt;
 
@@ -2368,6 +2994,9 @@ QF.Battle = (() => {
           }
         }
 
+        if (s.hp <= 0) {
+          continue;
+        }
         if (s.lockout > 0) {
           s.lockout = Math.max(0, s.lockout - rawDt);
           if (s.lockout <= 0) {
@@ -2494,11 +3123,14 @@ QF.Battle = (() => {
     const { w } = QF.Renderer.getSize();
     const s0 = makeGuestSide(snap.sides[0]);
     const s1 = makeGuestSide(snap.sides[1]);
+    const gBossDef = snap.boss ? ((QF.BOSSES || []).find(b => b.id === snap.boss.id) || QF.BOSSES[0]) : null;
     match = {
       topicName: snap.topicName || 'ONLINE DUEL',
       round: snap.round || 1,
       teamMode: snap.teamMode || '1v1',
       isRelay: Boolean(snap.isRelay),
+      isBossRaid: Boolean(snap.isBossRaid),
+      isBossSolo: Boolean(snap.isBossSolo),
       winsRequired: snap.winsRequired || 2,
       maxHp: snap.maxHp || 100,
       qTimeMax: snap.qTimeMax || 15,
@@ -2508,11 +3140,33 @@ QF.Battle = (() => {
       paused: Boolean(snap.paused),
       arenaEvent: snap.arenaEvent || null,
       domainClash: snap.domainClash || { active: false, balance: 0.5, targetBalance: 0.5 },
+      boss: (snap.boss && gBossDef) ? {
+        def: gBossDef,
+        id: gBossDef.id,
+        x: w * 0.75,
+        yOffset: 0,
+        hp: snap.boss.hp,
+        maxHp: snap.boss.maxHp,
+        phase: snap.boss.phase || 1,
+        breakMeter: snap.boss.breakMeter || 0,
+        stunTimer: snap.boss.stunTimer || 0,
+        attackTimer: snap.boss.attackTimer || 10,
+        attackInterval: snap.boss.attackInterval || 10,
+        shieldHits: snap.boss.shieldHits || 0,
+        flash: 0,
+        hitFlashTimer: 0
+      } : null,
       draftState: null,
       clashState: null,
       sides: [s0, s1],
       actors: [createActor(0, s0.fighter, w), createActor(1, s1.fighter, w)]
     };
+    if (match.isBossRaid) {
+      match.actors[0].homeX = w * 0.17;
+      match.actors[0].x = w * 0.17;
+      match.actors[1].homeX = w * 0.34;
+      match.actors[1].x = w * 0.34;
+    }
     QF.STATE.match = match;
     QF.UI.initBattleHUD(match);
     QF.UI.clearPanels();
@@ -2532,6 +3186,16 @@ QF.Battle = (() => {
     match.paused = Boolean(snap.paused);
     match.arenaEvent = snap.arenaEvent || null;
     match.domainClash = snap.domainClash || { active: false, balance: 0.5, targetBalance: 0.5 };
+    if (snap.boss && match.boss) {
+      match.boss.hp = snap.boss.hp;
+      match.boss.maxHp = snap.boss.maxHp;
+      match.boss.phase = snap.boss.phase;
+      match.boss.breakMeter = snap.boss.breakMeter;
+      match.boss.stunTimer = snap.boss.stunTimer;
+      match.boss.attackTimer = snap.boss.attackTimer;
+      match.boss.attackInterval = snap.boss.attackInterval;
+      match.boss.shieldHits = snap.boss.shieldHits;
+    }
 
     if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
     QF.UI.updateClock(match.roundTimeLeft, match.roundTimeMax);
@@ -2661,7 +3325,10 @@ QF.Battle = (() => {
       const a = match.actors[fx.attackerIdx];
       const d = match.actors[1 - fx.attackerIdx];
       if (!a || !d) return;
-      const dir = fx.attackerIdx === 0 ? 1 : -1;
+      const isBossT = Boolean(match.isBossRaid && match.boss);
+      const dir = isBossT ? 1 : (fx.attackerIdx === 0 ? 1 : -1);
+      const tx = isBossT ? match.boss.x : d.x;
+      const dashX = isBossT ? (match.boss.x - m.w * 0.16) : (d.homeX - dir * (m.w * 0.14));
       const kind = getAttackEffectKind(a.fighter.id, fx.power === 'super');
       if (QF.Audio.fighterAttack) QF.Audio.fighterAttack(a.fighter.id, fx.power === 'super');
       if (fx.quoteText) QF.Effects.spawnQuoteBubble(a.x, m.quoteY, fx.quoteText, a.fighter.glow, fx.attackerIdx);
@@ -2669,11 +3336,53 @@ QF.Battle = (() => {
         QF.Audio.superMove();
         QF.UI.showActionPop(fx.attackerIdx, a.fighter, 'super', a.fighter.superName, 'SECRET TECHNIQUE!');
         a.state = 'super'; a.pose = 'attack'; a.animPhase = 'superWindup'; a.animTimer = 0;
-        a.animOpts = { dir, onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 55, fromY: m.hitY, toX: d.x, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.75, hitAt: 0.30 }) };
+        a.animOpts = { dir, onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 55, fromY: m.hitY, toX: tx, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.75, hitAt: 0.30 }) };
       } else {
         a.state = 'attack'; a.pose = 'attack'; a.animPhase = 'dash'; a.animTimer = 0;
-        a.animOpts = { targetX: d.homeX - dir * (m.w * 0.14), dir, heavy: fx.power === 'heavy', onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 50, fromY: m.hitY, toX: d.x, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.48, hitAt: 0.25 }) };
+        a.animOpts = { targetX: dashX, dir, heavy: fx.power === 'heavy', onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 50, fromY: m.hitY, toX: tx, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.48, hitAt: 0.25 }) };
       }
+    } else if (fx.k === 'boss_hit' && match.boss) {
+      const a = match.actors[fx.attackerIdx];
+      if (!a) return;
+      const tier = fx.power === 'super' ? 'super' : fx.isCrit ? 'crit' : (fx.power || 'light');
+      if (fx.warded) QF.Audio.shieldBlock();
+      QF.Audio.hit(tier, { fighterId: a.fighter.id, isCrit: fx.isCrit, shielded: fx.warded, pierced: fx.pierced });
+      QF.Effects.triggerHitImpact(match.boss.x, m.hitY, 1, a.fighter, tier, {});
+      QF.Effects.spawnPopup(match.boss.x, m.popupY, `-${fx.finalDmg}`, tier === 'super' ? '#ffe04d' : '#fff', tier === 'super' ? 1.25 : 1.0);
+      match.boss.flash = 0.95;
+      match.boss.hitFlashTimer = 0.25;
+    } else if (fx.k === 'boss_stun' && match.boss) {
+      QF.Audio.superMove();
+      QF.Effects.cam.shake = 20;
+      QF.Effects.spawnRing(match.boss.x, m.hitY, '#fde047', 190, 9);
+      QF.Effects.spawnPopup(match.boss.x, m.popupY - 22, '💥 STUNNED! 1.5× DMG!', '#fde047', 1.25);
+      QF.UI.showBanner('💥 BOSS STUNNED — 1.5× DMG!', 1200);
+    } else if (fx.k === 'boss_phase' && match.boss) {
+      if (QF.Audio.domainClash) QF.Audio.domainClash();
+      QF.Effects.cam.shake = 18;
+      QF.Effects.spawnRing(match.boss.x, m.hitY, match.boss.def.color, 210, 10);
+      QF.UI.showBanner(`⚠️ ${match.boss.def.short} PHASE 2 — ENRAGED!`, 1350);
+    } else if (fx.k === 'boss_atk' && match.boss) {
+      const b = match.boss;
+      if (fx.quoteText) QF.Effects.spawnQuoteBubble(b.x, m.quoteY, fx.quoteText, b.def.glow, 1);
+      b.flash = 0.7;
+      const leadA = match.actors[(fx.targets && fx.targets[0]) || 0];
+      QF.Effects.spawnInventionEffect({
+        kind: fx.beamKind || 'boss_quake',
+        fromX: b.x - 45,
+        fromY: m.hitY,
+        toX: leadA ? leadA.x : m.w * 0.25,
+        toY: m.hitY,
+        color: b.def.color,
+        accent: b.def.glow,
+        duration: 0.62,
+        hitAt: 0.28
+      });
+    } else if (fx.k === 'boss_revive') {
+      const a = match.actors[fx.allyIdx];
+      if (a) QF.Effects.spawnPopup(a.x, m.popupY - 22, '🤝 CO-OP REVIVE +35 HP!', '#4ade80', 1.05);
+      QF.Audio.skill();
+      QF.UI.showBanner(`🤝 P${fx.saviorIdx + 1} 3-STREAK REVIVES P${fx.allyIdx + 1}!`, 1250);
     } else if (fx.k === 'hit') {
       const a = match.actors[fx.attackerIdx];
       const d = match.actors[fx.defenderIdx];
@@ -2750,8 +3459,10 @@ QF.Battle = (() => {
       if (match) {
         match.phase = 'matchOver';
         const sz = QF.Renderer.getSize();
-        if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(sz.w, sz.h, 72);
+        if (QF.Effects.spawnConfetti && (fx.winnerIdx >= 0 || fx.bossVictory)) QF.Effects.spawnConfetti(sz.w, sz.h, 72);
         QF.Audio.win();
+        const guestWon = match.isBossRaid ? Boolean(fx.bossVictory) : (fx.winnerIdx === 1);
+        submitMatchLeaderboard(1, guestWon, Boolean(match.isBossRaid && fx.bossVictory));
         QF.UI.showResultScreen(match, fx.winnerIdx);
       }
     }

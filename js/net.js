@@ -11,6 +11,98 @@ QF.Net = (() => {
   let localName = 'STUDENT';
   let pendingQueue = [];
   let listeners = [];
+  const LB_CACHE_KEY = 'qf_leaderboard_v1';
+
+  function getEmptyClasses() {
+    const sc = (window.QF && window.QF.SCHOOL_CLASSES) || {
+      original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+      streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+    };
+    const mk = name => ({ className: name, totalPoints: 0, totalWins: 0, bossClears: 0, playerCount: 0, avgAccuracy: 0 });
+    return { original: sc.original.map(mk), streaming: sc.streaming.map(mk) };
+  }
+
+  function loadLocalLeaderboard() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(LB_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.classes && Array.isArray(parsed.players)) return parsed;
+      }
+    } catch (_) {}
+    return { classes: getEmptyClasses(), players: [], totalMatches: 0, updatedAt: Date.now() };
+  }
+
+  function saveLocalLeaderboard(data) {
+    if (!data || !data.classes || !Array.isArray(data.players)) return;
+    try {
+      if (window.localStorage) window.localStorage.setItem(LB_CACHE_KEY, JSON.stringify(data));
+    } catch (_) {}
+  }
+
+  function mergeLocalScore(entry) {
+    const data = loadLocalLeaderboard();
+    const sc = (window.QF && window.QF.SCHOOL_CLASSES) || {
+      original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+      streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+    };
+    const allCls = [...sc.original, ...sc.streaming];
+    const name = String(entry.name || 'HERO').trim().slice(0, 20) || 'HERO';
+    const className = allCls.includes(entry.className) ? entry.className : 'Junior 1A';
+    const pts = Math.max(0, Math.round(Number(entry.points) || 0));
+    const wins = Number(entry.wins) ? 1 : 0;
+    const bossCleared = Number(entry.bossCleared) ? 1 : 0;
+    const correct = Math.max(0, Math.round(Number(entry.correct) || 0));
+    const total = Math.max(1, Math.round(Number(entry.total) || 1));
+    const acc = Math.round((correct / total) * 100);
+    const bestCombo = Math.max(0, Math.round(Number(entry.bestCombo) || 0));
+
+    let existing = data.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.className === className);
+    if (!existing) {
+      existing = {
+        name,
+        className,
+        fighterId: entry.fighterId || 'elon',
+        fighterShort: entry.fighterShort || 'ELON',
+        points: 0,
+        wins: 0,
+        matches: 0,
+        bestCombo: 0,
+        bossClears: 0,
+        accuracy: acc
+      };
+      data.players.push(existing);
+    }
+    existing.fighterId = entry.fighterId || existing.fighterId;
+    existing.fighterShort = entry.fighterShort || existing.fighterShort;
+    existing.points += pts;
+    existing.wins += wins;
+    existing.matches = (existing.matches || 0) + 1;
+    existing.bestCombo = Math.max(existing.bestCombo || 0, bestCombo);
+    existing.bossClears = (existing.bossClears || 0) + bossCleared;
+    existing.accuracy = Math.round(((existing.accuracy || acc) * Math.max(0, existing.matches - 1) + acc) / existing.matches);
+    data.players.sort((a, b) => (b.points - a.points) || (b.wins - a.wins));
+    data.players = data.players.slice(0, 100);
+    data.totalMatches = (data.totalMatches || 0) + 1;
+
+    const updateTrack = trackList => trackList.map(c => {
+      if (c.className !== className) return c;
+      const members = data.players.filter(p => p.className === className);
+      return {
+        className,
+        totalPoints: (c.totalPoints || 0) + pts,
+        totalWins: (c.totalWins || 0) + wins,
+        bossClears: (c.bossClears || 0) + bossCleared,
+        playerCount: members.length,
+        avgAccuracy: members.length ? Math.round(members.reduce((s, p) => s + (p.accuracy || 0), 0) / members.length) : acc
+      };
+    }).sort((a, b) => (b.totalPoints - a.totalPoints) || (b.totalWins - a.totalWins));
+
+    data.classes.original = updateTrack(data.classes.original || getEmptyClasses().original);
+    data.classes.streaming = updateTrack(data.classes.streaming || getEmptyClasses().streaming);
+    saveLocalLeaderboard(data);
+    return data;
+  }
 
   function isServerAvailable() {
     if (typeof window === 'undefined' || !window.location) return false;
@@ -97,6 +189,12 @@ QF.Net = (() => {
         return;
       }
 
+      if (msg.t === 'leaderboard') {
+        if (msg.data) saveLocalLeaderboard(msg.data);
+        emit({ t: 'leaderboard', data: msg.data || loadLocalLeaderboard() });
+        return;
+      }
+
       if (msg.t === 'room_ready') {
         role = msg.side === 1 ? 'guest' : 'host';
         roomCode = msg.code || '';
@@ -109,6 +207,8 @@ QF.Net = (() => {
           hostName: msg.hostName || 'PLAYER 1',
           guestName: msg.guestName || 'PLAYER 2',
           teamMode: msg.teamMode || '1v1',
+          bossMode: Boolean(msg.bossMode),
+          bossIndex: Number(msg.bossIndex) || 0,
           quick: Boolean(msg.quick)
         });
         return;
@@ -157,9 +257,10 @@ QF.Net = (() => {
     return true;
   }
 
-  function createRoom(name, teamMode) {
+  function createRoom(name, teamMode, bossOpts) {
     localName = String(name || 'PLAYER 1').trim().toUpperCase().slice(0, 16) || 'PLAYER 1';
-    rawSend({ t: 'create_room', name: localName, teamMode: teamMode || '1v1' });
+    const b = bossOpts || {};
+    rawSend({ t: 'create_room', name: localName, teamMode: teamMode || '1v1', bossMode: Boolean(b.bossMode), bossIndex: Number(b.bossIndex) || 0 });
   }
 
   function joinRoom(code, name) {
@@ -172,9 +273,33 @@ QF.Net = (() => {
     rawSend({ t: 'join_room', code: clean, name: localName });
   }
 
-  function quickMatch(name, teamMode) {
+  function quickMatch(name, teamMode, bossOpts) {
     localName = String(name || 'FIGHTER').trim().toUpperCase().slice(0, 16) || 'FIGHTER';
-    rawSend({ t: 'quick_match', name: localName, teamMode: teamMode || '1v1' });
+    const b = bossOpts || {};
+    rawSend({ t: 'quick_match', name: localName, teamMode: teamMode || '1v1', bossMode: Boolean(b.bossMode), bossIndex: Number(b.bossIndex) || 0 });
+  }
+
+  function submitScore(entry) {
+    if (!entry) return;
+    const localData = mergeLocalScore(entry);
+    if (isServerAvailable()) {
+      rawSend({ t: 'submit_score', entry });
+    } else {
+      emit({ t: 'leaderboard', data: localData });
+    }
+  }
+
+  function requestLeaderboard() {
+    const cached = loadLocalLeaderboard();
+    emit({ t: 'leaderboard', data: cached });
+    if (isServerAvailable()) {
+      rawSend({ t: 'get_leaderboard' });
+    }
+    return cached;
+  }
+
+  function getCachedLeaderboard() {
+    return loadLocalLeaderboard();
   }
 
   function leaveRoom() {
@@ -226,6 +351,9 @@ QF.Net = (() => {
     leaveRoom,
     sendRelay,
     sendAction,
+    submitScore,
+    requestLeaderboard,
+    getCachedLeaderboard,
     getInviteUrl,
     parseRoomFromQuery,
     onEvent

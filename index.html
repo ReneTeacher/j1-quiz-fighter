@@ -26,18 +26,44 @@
       </div>
 
       <div class="setup clean-setup">
+        <div class="student-bar">
+          <div class="sb-field">
+            <label for="studentNameInput">STUDENT</label>
+            <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
+          </div>
+          <div class="sb-field">
+            <label for="studentClassSelect">CLASS</label>
+            <select id="studentClassSelect" aria-label="Student Class">
+              <optgroup label="Original Class">
+                <option value="Junior 1A">Junior 1A</option>
+                <option value="Junior 1B">Junior 1B</option>
+                <option value="Junior 1C">Junior 1C</option>
+                <option value="Junior 1D">Junior 1D</option>
+              </optgroup>
+              <optgroup label="Streaming Class">
+                <option value="J1 Class 1">J1 Class 1</option>
+                <option value="J1 Class 2">J1 Class 2</option>
+                <option value="J1 Class 3">J1 Class 3</option>
+                <option value="J1 Class 4">J1 Class 4</option>
+              </optgroup>
+            </select>
+          </div>
+          <button id="openLeaderboardBtn" class="btn small hall-btn" type="button">🏆 HALL OF FAME</button>
+        </div>
         <div class="play-mode-row">
           <div class="seg compact" data-key="playMode" id="playModeSeg">
             <button type="button" class="on" data-v="2p">📺 2P BOARD</button>
             <button type="button" data-v="solo">🤖 SOLO CPU</button>
             <button type="button" data-v="online">🌐 ONLINE VS</button>
           </div>
+          <button id="bossModeBtn" class="btn small alt boss-toggle" type="button">👹 BOSS RAID: OFF</button>
           <div class="seg compact ai-diff-seg" data-key="aiDiff" id="aiDiffSeg" style="display:none">
             <button type="button" data-v="easy">EASY</button>
-            <button type="button" class="on" data-v="normal">NORMAL</button>
+            <button type="button" data-v="normal" class="on">NORMAL</button>
             <button type="button" data-v="boss">BOSS</button>
           </div>
         </div>
+        <div id="bossPickerRow" class="boss-picker" style="display:none"></div>
         <div id="topicSeg" class="topic-grid"></div>
 
         <div id="partPicker" class="part-picker">
@@ -198,6 +224,30 @@
         </div>
       </div>
 
+      <div id="bossHud" class="boss-hud" style="display:none">
+        <div class="boss-hud-left">
+          <span id="bossHudIcon" class="boss-hud-icon">🦖</span>
+          <div class="boss-hud-meta">
+            <div class="boss-hud-top">
+              <b id="bossHudName">TYRANNOSAURUS TENSE</b>
+              <span id="bossHudSubject" class="boss-sub-tag">ENGLISH GRAMMAR</span>
+              <span id="bossHudPhase" class="boss-phase-tag">PHASE 1</span>
+            </div>
+            <div class="boss-hp-bar">
+              <div id="bossHpFill" class="boss-hp-fill"></div>
+              <span id="bossHpNum" class="boss-hp-num">220 / 220</span>
+            </div>
+          </div>
+        </div>
+        <div class="boss-hud-right">
+          <div class="boss-gauge-row">
+            <span id="bossBreakLbl" class="boss-break-lbl">💥 BREAK 0%</span>
+            <div class="boss-break-bar"><i id="bossBreakFill"></i></div>
+          </div>
+          <div id="bossStrikeNum" class="boss-strike-num">⚡ STRIKE: 10s</div>
+        </div>
+      </div>
+
       <div class="battle-panels">
         <div id="panel1" class="panel p1"></div>
         <div id="panel2" class="panel p2"></div>
@@ -235,10 +285,12 @@
       </div>
 
       <div id="resStats" class="res-stats"></div>
+      <div id="bossLoreCard" class="boss-lore-card" style="display:none"></div>
 
       <div class="res-btns">
         <button id="rematchBtn" class="btn big" type="button">REMATCH</button>
         <button id="reselectBtn" class="btn big alt" type="button">CHANGE FIGHTERS</button>
+        <button id="resLeaderboardBtn" class="btn big alt" type="button">🏆 HALL OF FAME</button>
         <button id="menuBtn" class="btn big alt" type="button">MAIN MENU</button>
       </div>
     </section>
@@ -412,6 +464,46 @@
           <div id="onlineStatusMsg" class="online-status">Waiting for rival...</div>
           <button id="copyInviteBtn" class="btn alt" type="button" style="display:none">📋 COPY INVITE LINK</button>
           <button id="onlineCancelBtn" class="btn small alt" type="button">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="leaderboardModal" class="overlay">
+      <div class="lb-card">
+        <div class="kb-head">
+          <span>🏆 HALL OF FAME</span>
+          <span id="lbTotalMatches" class="online-badge">0 MATCHES</span>
+          <button id="lbCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div class="lb-toolbar">
+          <div id="lbTabs" class="seg compact">
+            <button type="button" class="on" data-tab="classes">🏫 CLASS RANKINGS</button>
+            <button type="button" data-tab="players">⭐ TOP PLAYERS</button>
+          </div>
+          <select id="lbFilterClass" class="lb-filter" aria-label="Filter by class" style="display:none">
+            <option value="all">ALL CLASSES</option>
+            <optgroup label="Original Class">
+              <option value="Junior 1A">Junior 1A</option>
+              <option value="Junior 1B">Junior 1B</option>
+              <option value="Junior 1C">Junior 1C</option>
+              <option value="Junior 1D">Junior 1D</option>
+            </optgroup>
+            <optgroup label="Streaming Class">
+              <option value="J1 Class 1">J1 Class 1</option>
+              <option value="J1 Class 2">J1 Class 2</option>
+              <option value="J1 Class 3">J1 Class 3</option>
+              <option value="J1 Class 4">J1 Class 4</option>
+            </optgroup>
+          </select>
+        </div>
+        <div id="lbClassView" class="lb-class-view"></div>
+        <div id="lbPlayerView" class="lb-player-view" style="display:none"></div>
+        <div class="lb-footer">
+          <span class="lb-hint">Earn points in Solo, 2P Board, Online VS & Boss Raids!</span>
+          <div class="lb-foot-btns">
+            <button id="lbRefreshBtn" class="btn small alt" type="button">↻ REFRESH</button>
+            <a id="csvExportBtn" class="btn small alt" href="/api/leaderboard.csv" download>⬇ EXPORT CSV</a>
+          </div>
         </div>
       </div>
     </div>

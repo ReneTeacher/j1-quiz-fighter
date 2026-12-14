@@ -28,10 +28,14 @@ QF.UI = (() => {
     const p2 = $('panel2');
     if (!hudEl || !panelsWrap || !p1 || !p2) return;
 
+    const hudRect = hudEl.getBoundingClientRect();
+    const bossEl = $('bossHud');
+    const bossRect = (bossEl && bossEl.style.display !== 'none') ? bossEl.getBoundingClientRect() : null;
+    const topBarBottom = Math.max(hudRect.bottom || 0, bossRect ? bossRect.bottom : 0);
+
     if (document.body.classList.contains('single-view')) {
-      const hudRect = hudEl.getBoundingClientRect();
       const wrapRect = panelsWrap.getBoundingClientRect();
-      const aTop = (hudRect.bottom || viewH * 0.10) + 4;
+      const aTop = (topBarBottom || viewH * 0.10) + 4;
       const aBottom = (wrapRect.top || viewH * 0.44) - 4;
       battleEl.style.removeProperty('--panels-max-h');
       battleEl.style.setProperty('--arena-top', `${Math.round(aTop)}px`);
@@ -42,8 +46,7 @@ QF.UI = (() => {
     }
 
     const minArenaH = Math.max(145, Math.round(viewH * 0.33));
-    const hudRect = hudEl.getBoundingClientRect();
-    const hudBottom = hudRect.bottom || viewH * 0.115;
+    const hudBottom = topBarBottom || viewH * 0.115;
     const maxPanelsH = Math.max(140, Math.floor(viewH - hudBottom - minArenaH - 10));
 
     battleEl.style.setProperty('--panels-max-h', `${maxPanelsH}px`);
@@ -77,15 +80,34 @@ QF.UI = (() => {
     document.body.dataset.localSide = String(localSide);
 
     const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
+    const isBoss = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode);
     const aiSeg = $('aiDiffSeg');
-    if (aiSeg) aiSeg.style.display = pm === 'solo' ? '' : 'none';
+    if (aiSeg) aiSeg.style.display = (pm === 'solo' && !isBoss) ? '' : 'none';
     const pmSeg = $('playModeSeg');
     if (pmSeg) {
       pmSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pm));
     }
+    const bossBtn = $('bossModeBtn');
+    if (bossBtn) {
+      bossBtn.classList.toggle('on', isBoss);
+      bossBtn.classList.toggle('alt', !isBoss);
+      bossBtn.textContent = isBoss ? '👹 BOSS RAID: ON' : '👹 BOSS RAID: OFF';
+    }
+    const bossRow = $('bossPickerRow');
+    if (bossRow) bossRow.style.display = isBoss ? 'grid' : 'none';
+    const teamSeg = $('teamModeSeg');
+    if (teamSeg) teamSeg.classList.toggle('dimmed-seg', isBoss);
+    const winsSeg = $('winsReqSeg');
+    const ts = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    if (winsSeg) winsSeg.classList.toggle('dimmed-seg', isBoss || ts > 1);
+
     const startBtn = $('startBtn');
     if (startBtn) {
-      startBtn.textContent = pm === 'online' ? 'OPEN ONLINE LOBBY' : pm === 'solo' ? 'START SOLO BATTLE' : 'START BATTLE';
+      if (isBoss) {
+        startBtn.textContent = pm === 'online' ? 'OPEN CO-OP BOSS LOBBY' : pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
+      } else {
+        startBtn.textContent = pm === 'online' ? 'OPEN ONLINE LOBBY' : pm === 'solo' ? 'START SOLO BATTLE' : 'START BATTLE';
+      }
     }
     if (QF.STATE.screen === 'battle') syncArenaLayout(true);
   }
@@ -99,7 +121,7 @@ QF.UI = (() => {
     arenaObserver = new ResizeObserver(() => syncArenaLayout(false));
     const battleEl = $('battle');
     if (!battleEl) return;
-    [battleEl.querySelector('.hud'), battleEl.querySelector('.battle-panels'), $('panel1'), $('panel2')].forEach(el => {
+    [battleEl.querySelector('.hud'), $('bossHud'), battleEl.querySelector('.battle-panels'), $('panel1'), $('panel2')].forEach(el => {
       if (el) arenaObserver.observe(el);
     });
   }
@@ -123,6 +145,9 @@ QF.UI = (() => {
       el.classList.toggle('active', el.id === name);
     });
     document.body.classList.toggle('in-battle', name === 'battle');
+    if (name !== 'battle') {
+      document.body.classList.remove('boss-raid', 'boss-solo');
+    }
     if (name === 'battle') {
       syncArenaLayout(true);
       requestAnimationFrame(() => syncArenaLayout(true));
@@ -334,6 +359,7 @@ QF.UI = (() => {
             if (key === 'playMode' && raw !== 'online' && QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
               QF.Net.leaveRoom();
             }
+            renderBossPicker();
             syncViewportMode();
           }
           if (key === 'powerDraft' || key === 'arenaEvents') syncDraftControls();
@@ -366,7 +392,176 @@ QF.UI = (() => {
     }
   }
 
+  let lbDataCache = null;
+  let activeLbTab = 'classes';
+
+  function renderBossPicker() {
+    const row = $('bossPickerRow');
+    if (!row || !Array.isArray(QF.BOSSES)) return;
+    const curIdx = QF.STATE.settings.bossIndex || 0;
+    const isSolo = QF.STATE.settings.playMode === 'solo';
+    row.innerHTML = QF.BOSSES.map((b, idx) => {
+      const hp = isSolo ? b.soloHp : b.coopHp;
+      return `
+        <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
+          <span class="bc-icon">${b.icon}</span>
+          <span class="bc-meta">
+            <b>${escapeHtml(b.short)}</b>
+            <small>${escapeHtml(b.subject)} • ${hp} HP</small>
+          </span>
+        </button>
+      `;
+    }).join('');
+    row.querySelectorAll('.boss-card').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        QF.Audio.blip();
+        QF.STATE.settings.bossIndex = Number(btn.dataset.bidx) || 0;
+        renderBossPicker();
+      });
+    });
+  }
+
+  function initStudentAndBossControls() {
+    const nameEl = $('studentNameInput');
+    const clsEl = $('studentClassSelect');
+    const savedName = (QF.STATE.settings.studentName || '').trim();
+    const savedClass = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
+    if (nameEl) {
+      nameEl.value = savedName;
+      if (savedName) QF.STATE.players[0].name = savedName.toUpperCase().slice(0, 16);
+      nameEl.addEventListener('input', () => {
+        const v = nameEl.value.trim().slice(0, 20);
+        QF.STATE.settings.studentName = v;
+        try { if (window.localStorage) window.localStorage.setItem('qf_name', v); } catch (_) {}
+        if (v) QF.STATE.players[0].name = v.toUpperCase().slice(0, 16);
+        else QF.STATE.players[0].name = 'TEAM ALPHA';
+      });
+    }
+    if (clsEl) {
+      clsEl.value = savedClass;
+      clsEl.addEventListener('change', () => {
+        QF.STATE.settings.studentClass = clsEl.value;
+        try { if (window.localStorage) window.localStorage.setItem('qf_class', clsEl.value); } catch (_) {}
+      });
+    }
+
+    const bossBtn = $('bossModeBtn');
+    if (bossBtn) {
+      onTap(bossBtn, () => {
+        QF.Audio.unlock();
+        QF.Audio.select();
+        QF.STATE.settings.bossMode = !QF.STATE.settings.bossMode;
+        renderBossPicker();
+        syncViewportMode();
+      });
+    }
+    renderBossPicker();
+
+    const openLb = () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      openLeaderboardModal();
+    };
+    if ($('openLeaderboardBtn')) onTap($('openLeaderboardBtn'), openLb);
+    if ($('resLeaderboardBtn')) onTap($('resLeaderboardBtn'), openLb);
+    if ($('lbCloseBtn')) onTap($('lbCloseBtn'), () => $('leaderboardModal')?.classList.remove('show'));
+    if ($('lbRefreshBtn')) onTap($('lbRefreshBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.requestLeaderboard) QF.Net.requestLeaderboard();
+    });
+    const tabsEl = $('lbTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('button').forEach(b => {
+        onTap(b, () => {
+          QF.Audio.blip();
+          activeLbTab = b.dataset.tab === 'players' ? 'players' : 'classes';
+          tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+          if ($('lbClassView')) $('lbClassView').style.display = activeLbTab === 'classes' ? '' : 'none';
+          if ($('lbPlayerView')) $('lbPlayerView').style.display = activeLbTab === 'players' ? '' : 'none';
+          if ($('lbFilterClass')) $('lbFilterClass').style.display = activeLbTab === 'players' ? '' : 'none';
+        });
+      });
+    }
+    if ($('lbFilterClass')) {
+      $('lbFilterClass').addEventListener('change', () => {
+        if (lbDataCache) renderLeaderboard(lbDataCache);
+      });
+    }
+  }
+
+  function openLeaderboardModal() {
+    const ov = $('leaderboardModal');
+    if (!ov) return;
+    if (QF.Net && QF.Net.requestLeaderboard) {
+      const initial = QF.Net.requestLeaderboard();
+      renderLeaderboard(initial);
+    } else if (lbDataCache) {
+      renderLeaderboard(lbDataCache);
+    }
+    ov.classList.add('show');
+  }
+
+  function renderLeaderboard(data) {
+    if (!data) return;
+    lbDataCache = data;
+    const totalEl = $('lbTotalMatches');
+    if (totalEl) totalEl.textContent = `${data.totalMatches || 0} MATCHES`;
+
+    const clsView = $('lbClassView');
+    if (clsView && data.classes) {
+      const renderTrack = (title, tag, list) => `
+        <div class="lb-track-box">
+          <div class="lb-track-head"><b>${escapeHtml(title)}</b><span>${escapeHtml(tag)}</span></div>
+          <div class="lb-class-list">
+            ${(list || []).map((c, idx) => `
+              <div class="lb-class-row rank-${idx + 1}">
+                <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : '#' + (idx + 1)}</span>
+                <span class="lb-cname">${escapeHtml(c.className)}</span>
+                <span class="lb-cmeta">${c.playerCount || 0} players • ${c.avgAccuracy || 0}% acc • 👹${c.bossClears || 0}</span>
+                <span class="lb-cpts">${(c.totalPoints || 0).toLocaleString()} <small>PTS</small></span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      clsView.innerHTML =
+        renderTrack('ORIGINAL CLASS', 'Junior 1A–1D', data.classes.original) +
+        renderTrack('STREAMING CLASS', 'J1 Class 1–4', data.classes.streaming);
+    }
+
+    const pView = $('lbPlayerView');
+    if (pView) {
+      const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
+      const rows = (data.players || []).filter(p => filterCls === 'all' || p.className === filterCls);
+      if (!rows.length) {
+        pView.innerHTML = '<div class="lb-empty">No match scores recorded here yet — finish a battle or Boss Raid to claim #1!</div>';
+      } else {
+        pView.innerHTML = `
+          <div class="lb-player-table">
+            <div class="lb-pr-head">
+              <span>#</span><span>STUDENT</span><span>CLASS</span><span>HERO</span><span>W</span><span>👹</span><span>ACC</span><span>PTS</span>
+            </div>
+            ${rows.slice(0, 60).map((p, idx) => `
+              <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
+                <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
+                <span class="lb-pname">${escapeHtml(p.name)}</span>
+                <span class="lb-pcls">${escapeHtml(p.className)}</span>
+                <span class="lb-phero">${escapeHtml(p.fighterShort || '')}</span>
+                <span>${p.wins || 0}</span>
+                <span>${p.bossClears || 0}</span>
+                <span>${p.accuracy || 0}%</span>
+                <span class="lb-ppts">${(p.points || 0).toLocaleString()}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+    }
+  }
+
   function initTitleScreen() {
+    initStudentAndBossControls();
     renderTopicControls();
     renderStageControls();
     bindSettingsSegments();
@@ -539,7 +734,8 @@ QF.UI = (() => {
     const ov = $('onlineModal');
     if (!ov) return;
     if ($('onlineNameInput') && !$('onlineNameInput').value.trim()) {
-      $('onlineNameInput').value = (QF.STATE.players[0].name === 'TEAM ALPHA' ? 'STUDENT' : QF.STATE.players[0].name);
+      const sName = (QF.STATE.settings.studentName || '').trim();
+      $('onlineNameInput').value = sName ? sName.toUpperCase().slice(0, 16) : (QF.STATE.players[0].name === 'TEAM ALPHA' ? 'STUDENT' : QF.STATE.players[0].name);
     }
     if (prefillCode && $('joinCodeInput')) {
       $('joinCodeInput').value = prefillCode;
@@ -573,6 +769,8 @@ QF.UI = (() => {
       }
       if (evt.t === 'stats') {
         if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
+      } else if (evt.t === 'leaderboard') {
+        renderLeaderboard(evt.data);
       } else if (evt.t === 'unavailable' || evt.t === 'err') {
         const warn = $('onlineWarn');
         if (warn) {
@@ -599,12 +797,15 @@ QF.UI = (() => {
       } else if (evt.t === 'room_ready') {
         $('onlineModal')?.classList.remove('show');
         QF.STATE.settings.playMode = 'online';
-        QF.STATE.settings.teamMode = evt.teamMode || QF.STATE.settings.teamMode || '1v1';
+        QF.STATE.settings.bossMode = Boolean(evt.bossMode);
+        if (typeof evt.bossIndex === 'number') QF.STATE.settings.bossIndex = evt.bossIndex;
+        QF.STATE.settings.teamMode = evt.bossMode ? '1v1' : (evt.teamMode || QF.STATE.settings.teamMode || '1v1');
         QF.STATE.players[0].name = evt.hostName || 'PLAYER 1';
         QF.STATE.players[1].name = evt.guestName || 'PLAYER 2';
         QF.STATE.players[0].ready = false;
         QF.STATE.players[1].ready = false;
         sanitizeTeamSelection();
+        renderBossPicker();
         syncViewportMode();
         renderSelectScreen();
         showScreen('select');
@@ -616,6 +817,8 @@ QF.UI = (() => {
             topicIndex: QF.STATE.settings.topicIndex,
             selectedParts: QF.STATE.settings.selectedParts,
             teamMode: QF.STATE.settings.teamMode,
+            bossMode: Boolean(QF.STATE.settings.bossMode),
+            bossIndex: Number(QF.STATE.settings.bossIndex) || 0,
             powerDraft: QF.STATE.settings.powerDraft,
             arenaEvents: QF.STATE.settings.arenaEvents
           });
@@ -646,13 +849,15 @@ QF.UI = (() => {
       QF.Audio.unlock();
       QF.Audio.select();
       if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
-      QF.Net.quickMatch($('onlineNameInput')?.value || 'STUDENT', QF.STATE.settings.teamMode);
+      const bossOpts = { bossMode: Boolean(QF.STATE.settings.bossMode), bossIndex: Number(QF.STATE.settings.bossIndex) || 0 };
+      QF.Net.quickMatch($('onlineNameInput')?.value || 'STUDENT', QF.STATE.settings.teamMode, bossOpts);
     });
     onTap($('createRoomBtn'), () => {
       QF.Audio.unlock();
       QF.Audio.select();
       if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
-      QF.Net.createRoom($('onlineNameInput')?.value || 'PLAYER 1', QF.STATE.settings.teamMode);
+      const bossOpts = { bossMode: Boolean(QF.STATE.settings.bossMode), bossIndex: Number(QF.STATE.settings.bossIndex) || 0 };
+      QF.Net.createRoom($('onlineNameInput')?.value || 'PLAYER 1', QF.STATE.settings.teamMode, bossOpts);
     });
     onTap($('joinRoomBtn'), () => {
       QF.Audio.unlock();
@@ -684,11 +889,15 @@ QF.UI = (() => {
     if (data.ev === 'sync_lobby' && QF.Net.isGuest()) {
       if (typeof data.topicIndex === 'number') QF.STATE.settings.topicIndex = data.topicIndex;
       if (data.selectedParts) QF.STATE.settings.selectedParts = data.selectedParts;
+      if (typeof data.bossMode === 'boolean') QF.STATE.settings.bossMode = data.bossMode;
+      if (typeof data.bossIndex === 'number') QF.STATE.settings.bossIndex = data.bossIndex;
       if (data.teamMode) QF.STATE.settings.teamMode = data.teamMode;
       if (typeof data.powerDraft === 'boolean') QF.STATE.settings.powerDraft = data.powerDraft;
       if (typeof data.arenaEvents === 'boolean') QF.STATE.settings.arenaEvents = data.arenaEvents;
       if (data.p0) QF.STATE.players[0] = data.p0;
       if (data.p1) QF.STATE.players[1] = data.p1;
+      renderBossPicker();
+      syncViewportMode();
       renderSelectScreen();
     } else if (data.ev === 'pick') {
       const s = data.side === 1 ? 1 : 0;
@@ -728,7 +937,8 @@ QF.UI = (() => {
   function renderSelectSide(sideIdx) {
     const p = QF.STATE.players[sideIdx];
     const other = QF.STATE.players[1 - sideIdx];
-    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const isBossMode = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode);
+    const teamSize = isBossMode ? 1 : (QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1);
     const isRelay = teamSize > 1;
     if (isRelay) sanitizeTeamSelection();
 
@@ -830,10 +1040,11 @@ QF.UI = (() => {
     }
 
     const activeIds = new Set();
+    const skipOtherInBossSolo = isBossMode && QF.STATE.settings && QF.STATE.settings.playMode === 'solo';
     if (isRelay) {
       p.team.slice(0, teamSize).forEach((id, idx) => { if (idx !== activeSlot) activeIds.add(id); });
-      other.team.slice(0, teamSize).forEach(id => activeIds.add(id));
-    } else {
+      if (!skipOtherInBossSolo) other.team.slice(0, teamSize).forEach(id => activeIds.add(id));
+    } else if (!skipOtherInBossSolo) {
       activeIds.add(other.fighterId);
     }
 
@@ -909,7 +1120,21 @@ QF.UI = (() => {
   function renderRivalBar() {
     const bar = $('rivalBar');
     if (!bar) return;
+    const isBoss = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode && Array.isArray(QF.BOSSES));
     const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
+    if (isBoss) {
+      const b = QF.BOSSES[QF.STATE.settings.bossIndex] || QF.BOSSES[0];
+      const hp = pm === 'solo' ? b.soloHp : b.coopHp;
+      const rightInfo = pm === 'online'
+        ? `<span class="rb-room">CO-OP ROOM ${escapeHtml(QF.Net.getRoomCode() || '----')}</span><span class="rb-status ${QF.STATE.players[1 - (QF.getLocalSide ? QF.getLocalSide() : 0)].ready ? 'ok' : ''}">${QF.STATE.players[1 - (QF.getLocalSide ? QF.getLocalSide() : 0)].ready ? '✓ PARTNER READY' : 'PARTNER PICKING...'}</span>`
+        : `<span class="rb-mu weak">👹 BOSS ${hp} HP</span>`;
+      bar.innerHTML = `
+        <span class="rb-pic boss-rb-pic"><img src="${b.sprite}" alt="${escapeAttr(b.name)}" style="width:100%;height:100%;object-fit:contain"></span>
+        <span class="rb-info"><b>RAID BOSS: ${escapeHtml(b.name)}</b><small>${escapeHtml(b.subject)} • CO-OP READY</small></span>
+        <span class="rb-right">${rightInfo}</span>
+      `;
+      return;
+    }
     const localSide = QF.getLocalSide ? QF.getLocalSide() : 0;
     const rivalSide = 1 - localSide;
     const rPlayer = QF.STATE.players[rivalSide];
@@ -953,6 +1178,12 @@ QF.UI = (() => {
   function updateSelectMatchup() {
     const el = $('selMatchup');
     if (!el || !QF.getAttributeMatchup) return;
+    if (QF.STATE.settings && QF.STATE.settings.bossMode && Array.isArray(QF.BOSSES)) {
+      const b = QF.BOSSES[QF.STATE.settings.bossIndex] || QF.BOSSES[0];
+      el.dataset.arch = 'neutral';
+      el.textContent = `🤝 CO-OP vs ${b.icon} ${b.short}`;
+      return;
+    }
     const ts = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
@@ -997,7 +1228,10 @@ QF.UI = (() => {
   function launchVSIntro(isGuestMirror = false) {
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
-    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const isBoss = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode && Array.isArray(QF.BOSSES));
+    const isBossSolo = isBoss && QF.STATE.settings.playMode === 'solo';
+    const bossDef = isBoss ? (QF.BOSSES[QF.STATE.settings.bossIndex] || QF.BOSSES[0]) : null;
+    const teamSize = isBoss ? 1 : (QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1);
     const isRelay = teamSize > 1;
     if (isRelay) sanitizeTeamSelection();
 
@@ -1020,16 +1254,30 @@ QF.UI = (() => {
         <div class="vsq">“${escapeHtml(f0.quote)}”</div>
       </div>
     `;
-    $('vsRight').innerHTML = `
-      <img src="${QF.Characters.getSpriteUrl(f1.id, 'attack')}" alt="${f1.name}">
-      <div class="vs-meta">
-        <h3>${escapeHtml(p1.name)}</h3>
-        <p>${f1.name} • ${f1.element}</p>
-        ${getSquadNames(p1)}
-        <div class="vsq">“${escapeHtml(f1.quote)}”</div>
-      </div>
-    `;
-    const modeTag = isRelay ? `${teamSize}v${teamSize} RELAY • ` : '';
+    if (isBossSolo && bossDef) {
+      const bq = (bossDef.quotes && bossDef.quotes[0]) || 'Knowledge is ultimate power!';
+      $('vsRight').innerHTML = `
+        <img src="${bossDef.sprite}" alt="${escapeAttr(bossDef.name)}">
+        <div class="vs-meta">
+          <h3>${bossDef.icon} ${escapeHtml(bossDef.name)}</h3>
+          <p>${escapeHtml(bossDef.subject)} • ${bossDef.soloHp} HP</p>
+          <div class="vsq">“${escapeHtml(bq)}”</div>
+        </div>
+      `;
+    } else {
+      $('vsRight').innerHTML = `
+        <img src="${QF.Characters.getSpriteUrl(f1.id, 'attack')}" alt="${f1.name}">
+        <div class="vs-meta">
+          <h3>${escapeHtml(p1.name)}</h3>
+          <p>${f1.name} • ${f1.element}</p>
+          ${getSquadNames(p1)}
+          <div class="vsq">“${escapeHtml(f1.quote)}”</div>
+        </div>
+      `;
+    }
+    const modeTag = isBoss
+      ? `👹 BOSS RAID: ${bossDef.short} (${isBossSolo ? 'SOLO' : '2P CO-OP'}) • `
+      : (isRelay ? `${teamSize}v${teamSize} RELAY • ` : '');
     $('vsTopic').textContent = `${modeTag}TOPIC: ${sel.name.toUpperCase()} (${sel.questions.length} Qs)`;
 
     showScreen('vsScreen');
@@ -1198,6 +1446,12 @@ QF.UI = (() => {
   }
 
   function initBattleHUD(match) {
+    document.body.classList.toggle('boss-raid', Boolean(match && match.isBossRaid));
+    document.body.classList.toggle('boss-solo', Boolean(match && match.isBossSolo));
+    const bossEl = $('bossHud');
+    if (bossEl) {
+      bossEl.style.display = (match && match.isBossRaid && match.boss) ? 'flex' : 'none';
+    }
     match.sides.forEach((s, i) => {
       syncSideIdentity(match, i);
       renderRelayBench(match, s, i);
@@ -1462,7 +1716,43 @@ QF.UI = (() => {
   }
 
   function updateBattleHUD(match) {
-    $('roundLbl').textContent = match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`;
+    $('roundLbl').textContent = match.isBossRaid ? 'BOSS RAID' : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
+    const bossHud = $('bossHud');
+    if (bossHud) {
+      if (match.isBossRaid && match.boss) {
+        const b = match.boss;
+        const bDef = b.def || (QF.BOSSES && QF.BOSSES[0]) || {};
+        bossHud.style.display = 'flex';
+        bossHud.classList.toggle('phase2', b.phase === 2);
+        bossHud.classList.toggle('stunned', (b.stunTimer || 0) > 0);
+        if ($('bossHudIcon')) $('bossHudIcon').textContent = bDef.icon || '👹';
+        if ($('bossHudName')) $('bossHudName').textContent = bDef.name || 'RAID BOSS';
+        if ($('bossHudSubject')) $('bossHudSubject').textContent = bDef.subject || 'BOSS RAID';
+        if ($('bossHudPhase')) {
+          const shields = b.shieldHits > 0 ? (' ' + '🛡️'.repeat(b.shieldHits)) : '';
+          $('bossHudPhase').textContent = (b.phase === 2 ? '⚠️ PHASE 2' : 'PHASE 1') + shields;
+        }
+        const bPct = Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100));
+        if ($('bossHpFill')) $('bossHpFill').style.width = `${bPct}%`;
+        if ($('bossHpNum')) $('bossHpNum').textContent = `${Math.ceil(b.hp)} / ${b.maxHp}`;
+        const brkPct = b.stunTimer > 0
+          ? Math.max(0, Math.min(100, (b.stunTimer / 6.0) * 100))
+          : Math.max(0, Math.min(100, b.breakMeter || 0));
+        if ($('bossBreakFill')) $('bossBreakFill').style.width = `${brkPct}%`;
+        if ($('bossBreakLbl')) {
+          $('bossBreakLbl').textContent = b.stunTimer > 0
+            ? `💥 STUNNED ${Math.ceil(b.stunTimer)}s`
+            : `💥 BREAK ${Math.round(b.breakMeter || 0)}%`;
+        }
+        if ($('bossStrikeNum')) {
+          $('bossStrikeNum').textContent = b.stunTimer > 0
+            ? '⏸ STUNNED'
+            : `⚡ STRIKE: ${Math.max(0, Math.ceil(b.attackTimer || 0))}s`;
+        }
+      } else {
+        bossHud.style.display = 'none';
+      }
+    }
     match.sides.forEach((s, i) => {
       const hpEl = $(i === 0 ? 'hp1' : 'hp2');
       const sideMaxHp = s.maxHp || match.maxHp || 100;
@@ -1893,7 +2183,64 @@ QF.UI = (() => {
   }
 
   function showResultScreen(match, winnerIdx) {
-    const winner = match.sides[winnerIdx];
+    const loreEl = $('bossLoreCard');
+    if (match.isBossRaid && match.boss) {
+      const bDef = match.boss.def || (QF.BOSSES && QF.BOSSES[0]);
+      const victory = winnerIdx >= 0;
+      const heroSide = match.sides[0];
+      const shownSides = match.isBossSolo ? [match.sides[0]] : match.sides;
+      const totalCorrect = shownSides.reduce((sum, sd) => sum + (sd.correctCount || 0), 0);
+      const totalAns = shownSides.reduce((sum, sd) => sum + (sd.totalAnswered || 0), 0);
+      const acc = totalAns ? (totalCorrect / totalAns) * 100 : 0;
+
+      let rank = victory ? 'A' : 'B';
+      let rankCls = victory ? 'rank-a' : 'rank-b';
+      if (victory && acc >= 90) { rank = 'S+'; rankCls = 'rank-splus'; }
+      else if (victory && acc >= 75) { rank = 'S'; rankCls = 'rank-s'; }
+      else if (!victory) { rank = acc >= 70 ? 'B' : 'C'; rankCls = 'rank-b'; }
+
+      const rankEl = $('resRank');
+      rankEl.className = `res-rank ${rankCls}`;
+      rankEl.querySelector('b').textContent = rank;
+
+      $('resFighterImg').src = victory
+        ? QF.Characters.getSpriteUrl(heroSide.fighter.id, 'idle')
+        : bDef.sprite;
+      $('resWin').innerHTML = victory
+        ? `🏆 BOSS DEFEATED!<small>${bDef.icon} ${escapeHtml(bDef.name)} • ${escapeHtml(bDef.subject)}</small>`
+        : `💀 BOSS SURVIVED!<small>${bDef.icon} ${escapeHtml(bDef.name)} (${Math.ceil(match.boss.hp)}/${match.boss.maxHp} HP LEFT)</small>`;
+      $('resQuote').textContent = victory
+        ? `“${heroSide.fighter.winQuote}”`
+        : `“${(bDef.quotes && bDef.quotes[0]) || 'Study the clue and try again!'}”`;
+
+      $('resStats').innerHTML = shownSides.map((s, i) => {
+        const sAcc = s.totalAnswered ? Math.round((s.correctCount / s.totalAnswered) * 100) : 0;
+        const avg = s.totalAnswered ? (s.totalTimeUsed / s.totalAnswered).toFixed(1) : '0.0';
+        return `
+          <div class="rs ${i === 0 ? 'a' : 'b'}">
+            <h4>${escapeHtml(s.name)} (${escapeHtml(s.fighter.short)})</h4>
+            <div>Remaining HP: <b>${Math.ceil(s.hp)} / ${s.maxHp}</b></div>
+            <div>Correct / Total: <b>${s.correctCount} / ${s.totalAnswered}</b> (${sAcc}%)</div>
+            <div>Avg Response: <b>${avg}s</b></div>
+            <div>Max Combo: <b>${s.maxCombo}</b> • Boss DMG: <b>${s.damageDealt}</b> • Awakenings: <b>${s.awakenActivations || 0}</b></div>
+          </div>
+        `;
+      }).join('');
+
+      if (loreEl) {
+        loreEl.style.display = 'block';
+        loreEl.innerHTML = `
+          <div class="blc-head">🎓 KNOWLEDGE UNLOCKED • ${escapeHtml(bDef.subject)}</div>
+          <div class="blc-title">${escapeHtml(bDef.factTitle)}</div>
+          <div class="blc-body">${escapeHtml(bDef.factBody)}</div>
+        `;
+      }
+      showScreen('result');
+      return;
+    }
+
+    if (loreEl) loreEl.style.display = 'none';
+    const winner = match.sides[winnerIdx] || match.sides[0];
     const accWin = winner.totalAnswered ? (winner.correctCount / winner.totalAnswered) * 100 : 0;
     const sumHp = sd => sd.roster.reduce((sum, slot) => sum + (slot.ko ? 0 : slot.hp), 0);
     const sumMax = sd => sd.roster.reduce((sum, slot) => sum + slot.maxHp, 0);

@@ -136,6 +136,11 @@ QF.Renderer = (() => {
     for (const url of urls) {
       loadImage(url);
     }
+    if (Array.isArray(QF.BOSSES)) {
+      for (const b of QF.BOSSES) {
+        if (b && b.sprite) loadImage(b.sprite);
+      }
+    }
     for (const s of QF.STAGES) {
       if (s.bg) {
         stageCache[s.id] = loadImage(s.bg);
@@ -871,7 +876,20 @@ QF.Renderer = (() => {
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
-    } else if (kind === 'domain_emotional') {
+    } else if (kind === 'domain_beast') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(4, 28, 52, 0.86)');
+      grad.addColorStop(0.6, 'rgba(2, 132, 199, 0.68)');
+      grad.addColorStop(1, 'rgba(6, 78, 59, 0.85)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      const ry = topY + availH * 0.45;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.48)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, ry, Math.min(availH * 0.38, 92), time * 0.7, time * 0.7 + Math.PI * 1.6);
+      ctx.stroke();
+    } else if (kind === 'domain_emotional' || kind === 'mecha_speed') {
       const grad = ctx.createLinearGradient(0, topY, 0, h);
       grad.addColorStop(0, 'rgba(54, 8, 10, 0.88)');
       grad.addColorStop(0.6, 'rgba(185, 28, 28, 0.68)');
@@ -977,9 +995,83 @@ QF.Renderer = (() => {
     }
   }
 
+  function drawRaidBoss(boss, floorY, spriteHeight, maxWidth, time, availableH) {
+    if (!boss || !boss.def) return;
+    const def = boss.def;
+    const img = loadImage(def.sprite);
+    const sx = boss.x || viewW * 0.75;
+    const idleBob = boss.stunTimer > 0 ? 0 : Math.sin(time * 3.4) * 0.8;
+    const sy = floorY + (boss.yOffset || 0) + idleBob * 2;
+    const bossH = Math.min(availableH * 0.98, spriteHeight * 1.24);
+    const gw = bossH * 0.42;
+    const gh = bossH * 0.09;
+
+    // Boss Threat Ground Crest + Phase Ring
+    ctx.save();
+    ctx.strokeStyle = boss.stunTimer > 0 ? 'rgba(250, 204, 21, 0.85)' : (def.glow || '#ef4444');
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(sx, floorY, gw, gh, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(sx, floorY + 6, gw * 0.92, gh * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (isImageReady(img)) {
+      const aspect = (img.naturalWidth || 500) / (img.naturalHeight || 500);
+      let drawH = bossH;
+      let drawW = drawH * aspect;
+      if (drawW > maxWidth * 1.25) {
+        drawW = maxWidth * 1.25;
+        drawH = drawW / aspect;
+      }
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.shadowColor = boss.stunTimer > 0 ? '#fde047' : (def.glow || '#ff4a1c');
+      ctx.shadowBlur = boss.phase >= 2 ? 26 : 16;
+      if (boss.stunTimer > 0) ctx.rotate(Math.sin(time * 18) * 0.03);
+      ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+      if (boss.flash > 0) {
+        drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, boss.flash));
+      }
+      ctx.restore();
+
+      // Boss Barrier Hexes
+      if (boss.shieldHits > 0) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(sx - drawW * 0.15, sy - drawH * 0.52, drawH * 0.44, Math.PI * 0.55, Math.PI * 1.45);
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Stun Stars overhead
+      if (boss.stunTimer > 0) {
+        ctx.save();
+        const starY = Math.max(20, sy - drawH - 6);
+        for (let k = 0; k < 3; k++) {
+          const a = time * 4.5 + (k * Math.PI * 2) / 3;
+          const kx = sx + Math.cos(a) * 34;
+          const ky = starY + Math.sin(a) * 9;
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 16px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('★', kx, ky);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
   function drawFighter(actor, floorY, spriteHeight, maxWidth, time, sideState, availableH) {
     const fighter = actor.fighter;
-    const facing = actor.side === 0 ? 1 : -1;
+    const facing = (actor.side === 0 || (activeBattleRef && activeBattleRef.isBossRaid)) ? 1 : -1;
     const pose = actor.pose || 'idle';
     const img = getPoseImage(fighter, pose, Boolean(actor.awakened));
 
@@ -1387,13 +1479,21 @@ QF.Renderer = (() => {
     if (inBattle && battleState.actors) {
       const spriteHeight = m.spriteHeight;
       const maxWidth = w * 0.38;
-      const order = battleState.actors.slice().sort((a, b) => {
-        const pa = (a.state === 'attack' || a.state === 'super') ? 1 : 0;
-        const pb = (b.state === 'attack' || b.state === 'super') ? 1 : 0;
-        return pa - pb;
-      });
-      for (const actor of order) {
-        drawFighter(actor, floorY, spriteHeight, maxWidth, time, battleState.sides[actor.side], m.availableH);
+      if (battleState.isBossRaid && battleState.boss) {
+        const players = battleState.isBossSolo ? [battleState.actors[0]] : battleState.actors.slice();
+        for (const actor of players) {
+          drawFighter(actor, floorY, spriteHeight * (battleState.isBossSolo ? 1.0 : 0.90), maxWidth * 0.82, time, battleState.sides[actor.side], m.availableH);
+        }
+        drawRaidBoss(battleState.boss, floorY, spriteHeight, maxWidth, time, m.availableH);
+      } else {
+        const order = battleState.actors.slice().sort((a, b) => {
+          const pa = (a.state === 'attack' || a.state === 'super') ? 1 : 0;
+          const pb = (b.state === 'attack' || b.state === 'super') ? 1 : 0;
+          return pa - pb;
+        });
+        for (const actor of order) {
+          drawFighter(actor, floorY, spriteHeight, maxWidth, time, battleState.sides[actor.side], m.availableH);
+        }
       }
     }
 
