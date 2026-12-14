@@ -24,6 +24,138 @@ QF.Battle = (() => {
     }
   }
 
+  function fillPlainQuestion(q, replacement) {
+    const raw = String((q && (q.esent || q.question)) || '');
+    if (!/\[\[BLANK\]\]|_+/.test(raw)) return null;
+    return raw
+      .replace(/(\[\[BLANK\]\]|_+)\s*(?:\([^)]{1,30}\))?/g, replacement)
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function buildBossTask(rawQ, boss, sideIdx, seq) {
+    if (!rawQ || !Array.isArray(rawQ.choices) || rawQ.choices.length < 2) {
+      return { q: rawQ, task: { type: 'classic', label: '🎯 RAPID STRIKE', desc: 'Hit fast to charge Break!' } };
+    }
+    const bossId = boss && boss.def ? boss.def.id : 'tense_rex';
+    const forceParry = Boolean(boss && boss.stunTimer <= 0 && boss.attackTimer <= 4.8);
+    const rotations = {
+      tense_rex: ['fix', 'classic', 'forge', 'fix'],
+      cleopatra: ['parry', 'forge', 'fix', 'classic'],
+      tesla: ['parry', 'classic', 'fix', 'parry'],
+      equation_hydra: ['parry', 'fix', 'forge']
+    };
+    const rot = rotations[bossId] || rotations.tense_rex;
+    let type = forceParry ? 'parry' : rot[(Math.max(0, seq - 1)) % rot.length];
+
+    const correctWord = String(rawQ.choices[rawQ.answer] || '').trim();
+    const wrongs = rawQ.choices.filter((_, idx) => idx !== rawQ.answer).map(x => String(x).trim()).filter(Boolean);
+    const hasBlank = /\[\[BLANK\]\]|_+/.test(String(rawQ.esent || rawQ.question || ''));
+
+    if (!hasBlank || !wrongs.length) {
+      return { q: rawQ, task: { type: 'classic', label: '🎯 RAPID STRIKE', desc: 'Hit fast to charge Break!' } };
+    }
+
+    if (type === 'forge') {
+      const fullSentence = fillPlainQuestion(rawQ, correctWord);
+      const words = fullSentence ? fullSentence.split(/\s+/).filter(Boolean) : [];
+      if (words.length < 4) {
+        type = 'fix';
+      } else {
+        const numChunks = words.length >= 9 ? 5 : 4;
+        const chunks = [];
+        let cur = 0;
+        for (let c = 0; c < numChunks; c++) {
+          const remainingWords = words.length - cur;
+          const remainingChunks = numChunks - c;
+          const take = Math.max(1, Math.ceil(remainingWords / remainingChunks));
+          chunks.push(words.slice(cur, cur + take).join(' '));
+          cur += take;
+        }
+        const tiles = chunks.map((text, idx) => ({ id: idx, text }));
+        for (let i = tiles.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+        }
+        if (tiles.every((tl, idx) => tl.id === idx) && tiles.length > 1) {
+          [tiles[0], tiles[1]] = [tiles[1], tiles[0]];
+        }
+        return {
+          q: { ...rawQ, choices: [correctWord], answer: 0 },
+          task: {
+            type: 'forge',
+            label: '🧩 SPELL FORGE',
+            desc: 'Tap phrase tiles in exact order (+30 DMG & Heal)!',
+            expectedText: chunks.join(' '),
+            tiles
+          }
+        };
+      }
+    }
+
+    if (type === 'parry') {
+      const isTrue = forceParry ? (Math.random() < 0.45) : (Math.random() < 0.55);
+      const shown = isTrue ? correctWord : wrongs[Math.floor(Math.random() * wrongs.length)];
+      const markedSent = fillPlainQuestion(rawQ, `[[CHECK]]${shown}[[/CHECK]]`);
+      return {
+        q: {
+          ...rawQ,
+          esent: markedSent,
+          question: markedSent,
+          wprompt: forceParry ? 'INCOMING BOSS STRIKE — Is this sentence RIGHT or a BUG?' : 'Verify this sentence: STRIKE if right, PARRY if wrong!',
+          choices: ['✓ CORRECT — STRIKE!', '✗ BUG — PARRY!'],
+          answer: isTrue ? 0 : 1
+        },
+        task: {
+          type: 'parry',
+          label: forceParry ? '🛡️ BOSS PARRY WINDOW!' : '⚖️ VERDICT CHALLENGE',
+          desc: forceParry ? 'Correct verdict blocks the Boss Strike (+16 Counter DMG)!' : 'Judge if the highlighted phrase is grammatically true!',
+          isStrikeParry: forceParry
+        }
+      };
+    }
+
+    if (type === 'fix') {
+      const bugWord = wrongs[Math.floor(Math.random() * wrongs.length)];
+      const bugSent = fillPlainQuestion(rawQ, `[[BUG]]${bugWord}[[/BUG]]`);
+      const otherWrongs = wrongs.filter(w => w !== bugWord);
+      const pool = [correctWord, ...otherWrongs.slice(0, 2)];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const newAns = pool.indexOf(correctWord);
+      return {
+        q: {
+          ...rawQ,
+          esent: bugSent,
+          question: bugSent,
+          wprompt: 'Tap the exact fix to repair the red grammar bug!',
+          choices: pool,
+          answer: newAns >= 0 ? newAns : 0
+        },
+        task: {
+          type: 'fix',
+          label: '🔍 WEAK-POINT FIX',
+          desc: 'Repair the red error to PIERCE shields (1.3× DMG)!',
+          bugWord
+        }
+      };
+    }
+
+    return { q: rawQ, task: { type: 'classic', label: '🎯 RAPID STRIKE', desc: 'Hit fast to charge Break!' } };
+  }
+
+  function shiftStageWorld(worldId, showToast = true) {
+    if (!QF.Stage3D || !QF.Stage3D.setWorld) return;
+    if (QF.Stage3D.getCurrentWorld && QF.Stage3D.getCurrentWorld() === worldId) return;
+    const label = QF.Stage3D.setWorld(worldId);
+    emitFX({ k: 'world', worldId, label });
+    if (showToast && label && QF.UI.showStageToast) {
+      QF.UI.showStageToast(label);
+    }
+  }
+
   function buildSnapshot() {
     if (!match) return null;
     return {
@@ -108,6 +240,7 @@ QF.Battle = (() => {
         qMax: getQMax(s),
         qSeq: s.qSeq || 0,
         eliminatedChoices: s.eliminatedChoices.slice(),
+        bossTask: s.bossTask || null,
         correctCount: s.correctCount,
         wrongCount: s.wrongCount,
         totalAnswered: s.totalAnswered,
@@ -713,6 +846,11 @@ QF.Battle = (() => {
     if (QF.UI.initBattleHUD) QF.UI.initBattleHUD(match);
     QF.UI.clearPanels();
     QF.UI.updateBattleHUD(match);
+    if (match.isBossRaid && match.boss) {
+      shiftStageWorld(match.boss.def.id, true);
+    } else if (match.sides[0]) {
+      shiftStageWorld(match.sides[0].fighter.id, true);
+    }
     const introBanner = match.isBossRaid
       ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
       : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
@@ -779,17 +917,26 @@ QF.Battle = (() => {
     if (!match.isBossSolo && other && other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
       q = match.deck.draw();
     }
-    s.question = q;
     s.qSeq = ++qSeqCounter;
+    if (match.isBossRaid && match.boss) {
+      const built = buildBossTask(q, match.boss, sideIdx, s.qSeq);
+      s.question = built.q;
+      s.bossTask = built.task;
+    } else {
+      s.question = q;
+      s.bossTask = null;
+    }
     s.betActive = false;
     s.qTimer = getQMax(s);
     s.feedbackTimer = 0;
     applyHintIfReady(s);
-    if (hasCard(s, 'proofreader') && s.question.choices.length >= 4) {
-      applyDomainHint(s);
-    }
-    if (s.awakenTimer > 0 && (s.fighter.id === 'shakespeare' || s.fighter.id === 'stevejobs' || s.fighter.id === 'zhugeliang')) {
-      applyDomainHint(s);
+    if (!s.bossTask || s.bossTask.type === 'classic') {
+      if (hasCard(s, 'proofreader') && s.question.choices.length >= 4) {
+        applyDomainHint(s);
+      }
+      if (s.awakenTimer > 0 && (s.fighter.id === 'shakespeare' || s.fighter.id === 'stevejobs' || s.fighter.id === 'zhugeliang')) {
+        applyDomainHint(s);
+      }
     }
     QF.UI.renderQuestionPanel(s);
     if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
@@ -1122,6 +1269,8 @@ QF.Battle = (() => {
     }
 
     QF.UI.updateBattleHUD(match);
+    shiftStageWorld(f.id, true);
+    if (QF.Stage3D && QF.Stage3D.triggerCameraPunch) QF.Stage3D.triggerCameraPunch('awaken');
     emitFX({ k: 'awaken', sideIdx });
     broadcastSnapshot(true);
   }
@@ -1210,6 +1359,7 @@ QF.Battle = (() => {
     if (!match.sides.some(sd => sd.awakenTimer > 0)) {
       if (match.domainClash) match.domainClash.active = false;
       if (QF.Audio.setMusicMode) QF.Audio.setMusicMode(match.pinchTriggered ? 'pinch' : 'battle');
+      if (!match.isBossRaid) shiftStageWorld(incoming.fighter.id, true);
     }
 
     QF.Audio.skill();
@@ -1694,9 +1844,10 @@ QF.Battle = (() => {
             s.meter = Math.min(100, s.meter + 10);
           }
         } else if (fid === 'stevenhe') {
+          let drain = 0;
           if (!match.isBossRaid) {
             const defSide = match.sides[1 - sideIdx];
-            const drain = Math.min(10, defSide.meter);
+            drain = Math.min(10, defSide.meter);
             defSide.meter = Math.max(0, defSide.meter - drain);
             match.actors[1 - sideIdx].superReady = defSide.meter >= 100;
             if (!isSuper && drain > 0) {
@@ -1709,6 +1860,41 @@ QF.Battle = (() => {
           isCrit = true;
           QF.Effects.spawnPopup(actor.x, m.popupY - 26, drain > 0 ? `EMOTIONAL CRIT +${Math.round(drain)}% ⚡!` : 'EMOTIONAL CRIT +8!', '#f87171', 1.0);
         }
+      }
+
+      // Boss Raid Task Rewards (Parry & Weak-Point Fix)
+      let bossBreakExtra = 0;
+      if (match.isBossRaid && match.boss && s.bossTask) {
+        if (s.bossTask.type === 'parry') {
+          if (s.bossTask.isStrikeParry && match.boss.attackTimer <= 5.5) {
+            match.boss.attackTimer = match.boss.attackInterval + 2.0;
+            totalDmg += 16;
+            bossBreakExtra = 24;
+            const pHeal = Math.min(5, s.maxHp - s.hp);
+            s.hp = Math.min(s.maxHp, s.hp + pHeal);
+            syncActiveToRoster(s);
+            QF.Effects.spawnRing(actor.x, m.hitY, '#4ade80', 165, 8);
+            QF.Effects.spawnPopup(actor.x, m.popupY - 28, '🛡️ PERFECT PARRY! STRIKE BLOCKED!', '#4ade80', 1.05);
+            if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🛡️ PERFECT PARRY: BOSS DELAYED +16 DMG!', '#4ade80');
+          } else {
+            totalDmg += 6;
+            bossBreakExtra = 10;
+          }
+        } else if (s.bossTask.type === 'fix') {
+          totalDmg = Math.round(totalDmg * 1.30);
+          pierceShield = true;
+          isCrit = true;
+          bossBreakExtra = 12;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🔍 WEAK-POINT PIERCE 1.3×!', '#fde047', 1.0);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🔍 WEAK POINT SHATTERED: 1.3× PIERCE!', '#fde047');
+        }
+      }
+      if (bossBreakExtra > 0 && match.isBossRaid && match.boss) {
+        s.bossBreakBonus = bossBreakExtra;
+      }
+
+      if (!match.isBossRaid && s.streak > 0 && s.streak % 3 === 0 && !match.sides.some(sd => sd.awakenTimer > 0)) {
+        shiftStageWorld(f.id, true);
       }
 
       if (match.domainClash && match.domainClash.active) {
@@ -1742,6 +1928,76 @@ QF.Battle = (() => {
       if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
       QF.UI.updateBattleHUD(match);
     }
+  }
+
+  function submitBossForge(sideIdx, isCorrect) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('boss_forge', { isCorrect: Boolean(isCorrect) });
+      return;
+    }
+    if (!match || match.phase !== 'fight' || match.paused || !match.isBossRaid || !match.boss) return;
+    const s = match.sides[sideIdx];
+    if (!s || s.lockout > 0 || s.feedbackTimer > 0 || !s.question || s.hp <= 0) return;
+
+    const qMax = getQMax(s);
+    const elapsed = Math.max(0.3, qMax - s.qTimer);
+    s.totalAnswered++;
+    s.totalTimeUsed += elapsed;
+
+    if (!isCorrect) {
+      QF.UI.markAnswerFeedback(sideIdx, -1, 0, false);
+      handleWrongOrTimeout(sideIdx, false);
+      return;
+    }
+
+    s.correctCount++;
+    s.streak++;
+    s.hitsLanded++;
+    if (s.streak > s.maxCombo) s.maxCombo = s.streak;
+    if (s.curseType) {
+      s.curseType = null;
+      if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
+    }
+    const f = s.fighter;
+    const actor = match.actors[sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    if (QF.Audio.correct) QF.Audio.correct(s.streak);
+    if (QF.Audio.fighterAttack) QF.Audio.fighterAttack(f.id, true);
+
+    const prevM = s.meter;
+    s.meter = Math.min(100, s.meter + 30);
+    if (prevM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+    else if (prevM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+    actor.superReady = s.meter >= 100;
+
+    if (s.awakenTimer <= 0) {
+      s.awakenMeter = Math.min(100, s.awakenMeter + 28);
+    }
+
+    // Heal active team +8 HP on Spell Forge completion
+    for (let i = 0; i < 2; i++) {
+      if (match.isBossSolo && i === 1) continue;
+      const ts = match.sides[i];
+      if (ts.hp > 0) {
+        ts.hp = Math.min(ts.maxHp, ts.hp + 8);
+        syncActiveToRoster(ts);
+      }
+    }
+    if (!match.isBossSolo && s.streak > 0 && s.streak % 3 === 0) {
+      const ally = match.sides[1 - sideIdx];
+      if (ally && ally.hp <= 0) reviveCoopPartner(1 - sideIdx, sideIdx);
+    }
+
+    s.bossBreakBonus = 20;
+    const forgeDmg = Math.round(30 * (f.atkMult || 1)) + s.powerBuff + (s.crescendoBonus || 0);
+    s.powerBuff = 0;
+    QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🧩 SPELL FORGE +8 TEAM HP!', '#fde047', 1.05);
+    QF.UI.showActionPop(sideIdx, f, 'super', 'SPELL FORGE CANNON', '+30 DMG & TEAM HEAL!');
+    if (QF.Stage3D && QF.Stage3D.triggerCameraPunch) QF.Stage3D.triggerCameraPunch('super');
+    executeAttack(sideIdx, forgeDmg, 'super', 5, { pierceShield: true, isCrit: true, customLabel: '🧩 FORGE CANNON' });
+    s.feedbackTimer = 0.85;
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+    QF.UI.updateBattleHUD(match);
   }
 
   function handleWrongOrTimeout(sideIdx, isTimeout) {
@@ -1968,6 +2224,7 @@ QF.Battle = (() => {
     };
     if (shielded || fortressGuarded || stanceGuarded) QF.Audio.shieldBlock();
     QF.Audio.hit(hitTier, hitOpts);
+    if (QF.Stage3D && QF.Stage3D.triggerCameraPunch) QF.Stage3D.triggerCameraPunch(hitTier);
 
     const hitX = defActor.x;
     const hitY = hm.hitY;
@@ -2206,6 +2463,7 @@ QF.Battle = (() => {
       pierced
     };
     QF.Audio.hit(hitTier, hitOpts);
+    if (QF.Stage3D && QF.Stage3D.triggerCameraPunch) QF.Stage3D.triggerCameraPunch(hitTier);
     QF.Effects.triggerHitImpact(boss.x, hm.hitY, 1, atkActor.fighter, hitTier, hitOpts);
 
     const lbl = opts.customLabel
@@ -2215,7 +2473,9 @@ QF.Battle = (() => {
     emitFX({ k: 'boss_hit', attackerIdx, finalDmg, power, isCrit: Boolean(opts.isCrit), warded, pierced });
 
     if (boss.stunTimer <= 0 && boss.hp > 0) {
-      const breakGain = (power === 'super' ? 32 : power === 'heavy' ? 19 : 13) + (speedBonus >= 4 ? 6 : 0) + (unison ? 8 : 0);
+      const bonusBreak = atkSide.bossBreakBonus || 0;
+      atkSide.bossBreakBonus = 0;
+      const breakGain = (power === 'super' ? 32 : power === 'heavy' ? 19 : 13) + (speedBonus >= 4 ? 6 : 0) + (unison ? 8 : 0) + bonusBreak;
       addBossBreak(breakGain, attackerIdx);
     }
 
@@ -2307,6 +2567,7 @@ QF.Battle = (() => {
 
           if (shielded) QF.Audio.shieldBlock();
           QF.Audio.hit('heavy', { shielded });
+          if (QF.Stage3D && QF.Stage3D.triggerCameraPunch) QF.Stage3D.triggerCameraPunch('boss');
           QF.Effects.triggerHitImpact(ta.x, hm.hitY, -1, { color: boss.def.color, glow: boss.def.glow }, 'heavy', { shielded });
           QF.Effects.spawnPopup(ta.x, hm.popupY, shielded ? `GUARDED -${dmg}` : `BOSS -${dmg}!`, shielded ? '#7dd3fc' : '#f87171', 1.05);
 
@@ -2963,9 +3224,12 @@ QF.Battle = (() => {
             if (!anyAwk) {
               if (match.domainClash) match.domainClash.active = false;
               if (QF.Audio.setMusicMode) QF.Audio.setMusicMode(match.pinchTriggered ? 'pinch' : 'battle');
+              shiftStageWorld(match.isBossRaid && match.boss ? match.boss.def.id : match.sides[0].fighter.id, true);
             } else {
               if (match.domainClash) match.domainClash.active = false;
               if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
+              const remainingAwk = match.sides.find(sd => sd.awakenTimer > 0);
+              if (remainingAwk) shiftStageWorld(remainingAwk.fighter.id, true);
             }
           }
         }
@@ -3053,6 +3317,7 @@ QF.Battle = (() => {
     const p = msg.payload || {};
     const t = msg.actionType;
     if (t === 'answer') submitAnswer(1, Number(p.choiceIdx));
+    else if (t === 'boss_forge') submitBossForge(1, Boolean(p.isCorrect));
     else if (t === 'skill') activateSkill(1);
     else if (t === 'super') activateSuper(1);
     else if (t === 'awaken') activateAwaken(1);
@@ -3277,6 +3542,7 @@ QF.Battle = (() => {
       }
       if (idx === 1) {
         ms.qSeq = rs.qSeq || 0;
+        ms.bossTask = rs.bossTask || null;
         if (rs.question && (ms.qSeq !== guestRenderedQSeq || f.id !== guestRenderedFighter)) {
           ms.question = rs.question;
           guestRenderedQSeq = ms.qSeq;
@@ -3302,7 +3568,12 @@ QF.Battle = (() => {
     if (!fx || !fx.k) return;
     if (!match && fx.k !== 'result') return;
     const m = QF.Renderer.getArenaMetrics();
-    if (fx.k === 'draft_show') {
+    if (fx.k === 'world') {
+      if (QF.Stage3D && QF.Stage3D.setWorld) {
+        const lbl = QF.Stage3D.setWorld(fx.worldId);
+        if (QF.UI.showStageToast) QF.UI.showStageToast(fx.label || lbl);
+      }
+    } else if (fx.k === 'draft_show') {
       match.phase = 'draft';
       match.draftState = { active: true, title: fx.title, timer: fx.maxTimer || 8, maxTimer: fx.maxTimer || 8, options: fx.options, picks: [null, null] };
       QF.UI.clearPanels();
@@ -3475,6 +3746,7 @@ QF.Battle = (() => {
     handleRemoteAction,
     handleRemoteFX,
     submitAnswer,
+    submitBossForge,
     activateSkill,
     activateSuper,
     activateAwaken,

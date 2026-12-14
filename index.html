@@ -7,63 +7,206 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <canvas id="stage3d"></canvas>
   <canvas id="stage"></canvas>
 
   <div id="ui">
+    <!-- Persistent Top App Header (Hub & Mode Screens) -->
+    <header id="appHeader" class="app-header">
+      <button id="profileChipBtn" class="profile-chip" type="button" title="Edit Student Name & Class">
+        <span class="pc-avatar">👤</span>
+        <span class="pc-text">
+          <b id="profileChipName">HERO</b>
+          <small id="profileChipClass">Junior 1A</small>
+        </span>
+        <span class="pc-edit">EDIT</span>
+      </button>
+      <button id="deckChipBtn" class="deck-chip" type="button" title="Choose Quiz Deck">
+        <span>📚</span>
+        <b id="deckChipText">All J1 Units • 358 Qs</b>
+      </button>
+      <div class="hdr-tools">
+        <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
+        <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
+        <button id="settingsBtn" class="btn small alt" type="button">⚙</button>
+      </div>
+    </header>
+
+    <div id="stageToast" class="stage-toast"></div>
+
     <!-- =====================================================
-         TITLE / MISSION SETUP SCREEN
+         HOME HUB (CLEAN MOBILE-GAME LANDING)
          ===================================================== -->
     <section id="title" class="screen active">
-      <div class="title-seal" aria-hidden="true"></div>
-      <div class="title-head">
-        <div class="storm-eyebrow">CLASSROOM 2P TOUCHSCREEN DUEL</div>
-        <h1 class="logo">
-          <span class="brush-slash"></span>
-          <span class="l-top">QUIZ FIGHTER</span>
-          <em class="l-bot">STORM ARENA</em>
-        </h1>
-        <p class="tag">J1 Grammar Storm • Aristo Grammar 1A (Units 1–5)</p>
-      </div>
+      <div class="hub-layout">
+        <div class="hub-hero-col">
+          <div class="title-head hub-head">
+            <div class="storm-eyebrow">3D CLASSROOM & ONLINE ARENA</div>
+            <h1 class="logo hub-logo">
+              <span class="brush-slash"></span>
+              <span class="l-top">QUIZ FIGHTER</span>
+              <em class="l-bot">STORM ARENA</em>
+            </h1>
+          </div>
 
-      <div class="setup clean-setup">
-        <div class="student-bar">
-          <div class="sb-field">
-            <label for="studentNameInput">STUDENT</label>
-            <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
-          </div>
-          <div class="sb-field">
-            <label for="studentClassSelect">CLASS</label>
-            <select id="studentClassSelect" aria-label="Student Class">
-              <optgroup label="Original Class">
-                <option value="Junior 1A">Junior 1A</option>
-                <option value="Junior 1B">Junior 1B</option>
-                <option value="Junior 1C">Junior 1C</option>
-                <option value="Junior 1D">Junior 1D</option>
-              </optgroup>
-              <optgroup label="Streaming Class">
-                <option value="J1 Class 1">J1 Class 1</option>
-                <option value="J1 Class 2">J1 Class 2</option>
-                <option value="J1 Class 3">J1 Class 3</option>
-                <option value="J1 Class 4">J1 Class 4</option>
-              </optgroup>
-            </select>
-          </div>
-          <button id="openLeaderboardBtn" class="btn small hall-btn" type="button">🏆 HALL OF FAME</button>
-        </div>
-        <div class="play-mode-row">
-          <div class="seg compact" data-key="playMode" id="playModeSeg">
-            <button type="button" class="on" data-v="2p">📺 2P BOARD</button>
-            <button type="button" data-v="solo">🤖 SOLO CPU</button>
-            <button type="button" data-v="online">🌐 ONLINE VS</button>
-          </div>
-          <button id="bossModeBtn" class="btn small alt boss-toggle" type="button">👹 BOSS RAID: OFF</button>
-          <div class="seg compact ai-diff-seg" data-key="aiDiff" id="aiDiffSeg" style="display:none">
-            <button type="button" data-v="easy">EASY</button>
-            <button type="button" data-v="normal" class="on">NORMAL</button>
-            <button type="button" data-v="boss">BOSS</button>
+          <div class="hub-showcase">
+            <button id="hubPrevHero" class="hub-arrow" type="button" aria-label="Previous Hero">‹</button>
+            <div class="hub-hero-stage">
+              <div id="hubWorldTag" class="hub-world-tag">🌍 3D ARENA: MARS ORBITAL LAUNCHPAD</div>
+              <img id="hubHeroImg" class="hub-hero-img" src="assets/characters/elon_idle.png" alt="Featured Fighter">
+              <div class="hub-hero-info">
+                <span id="hubHeroBadge" class="hub-hero-badge">⚖️ BALANCE</span>
+                <b id="hubHeroName">ELON MUSK</b>
+                <small id="hubHeroTitle">Technoking of Mars & AI</small>
+              </div>
+            </div>
+            <button id="hubNextHero" class="hub-arrow" type="button" aria-label="Next Hero">›</button>
           </div>
         </div>
-        <div id="bossPickerRow" class="boss-picker" style="display:none"></div>
+
+        <div class="hub-modes-col">
+          <button id="goVersusBtn" class="mode-card mc-versus" type="button">
+            <span class="mc-icon">⚔️</span>
+            <span class="mc-body">
+              <span class="mc-tag">1v1 • 2v2 • 3v3 RELAY</span>
+              <b>VERSUS ARENA</b>
+              <small>2P Classroom Board, Solo CPU & Live Online Duels</small>
+            </span>
+            <span class="mc-go">PLAY →</span>
+          </button>
+
+          <button id="goBossBtn" class="mode-card mc-boss" type="button">
+            <span class="mc-icon">👹</span>
+            <span class="mc-body">
+              <span class="mc-tag">SOLO • 2P • ONLINE CO-OP</span>
+              <b>BOSS RAID</b>
+              <small>Verdict Parry, Weak-Point Fix & Spell Forge Missions</small>
+            </span>
+            <span class="mc-go">RAID →</span>
+          </button>
+
+          <div class="hub-sub-cards">
+            <button id="goDecksBtn" class="mode-card mc-decks" type="button">
+              <span class="mc-icon">📚</span>
+              <span class="mc-body">
+                <b>QUIZ DECKS</b>
+                <small id="hubDeckMini">Units 1–5 (358 Qs)</small>
+              </span>
+            </button>
+
+            <button id="openLeaderboardBtn" class="mode-card mc-ranks" type="button">
+              <span class="mc-icon">🏆</span>
+              <span class="mc-body">
+                <b>HALL OF FAME</b>
+                <small>Class & Hero Rankings</small>
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         MODE LOBBY 1: VERSUS ARENA
+         ===================================================== -->
+    <section id="modeVersus" class="screen hub-subscreen">
+      <div class="sub-card">
+        <div class="sub-head">
+          <button class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
+          <div class="sub-title"><b>⚔️ VERSUS ARENA</b><small>Configure Play Mode, Squad Format & Power Cards</small></div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">BATTLE MODE</label>
+          <div class="play-mode-row">
+            <div class="seg compact" data-key="playMode" id="playModeSeg">
+              <button type="button" class="on" data-v="2p">📺 2P BOARD</button>
+              <button type="button" data-v="solo">🤖 SOLO CPU</button>
+              <button type="button" data-v="online">🌐 ONLINE VS</button>
+            </div>
+            <div class="seg compact ai-diff-seg" data-key="aiDiff" id="aiDiffSeg" style="display:none">
+              <button type="button" data-v="easy">EASY</button>
+              <button type="button" class="on" data-v="normal">NORMAL</button>
+              <button type="button" data-v="boss">BOSS</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">SQUAD & RULES</label>
+          <div class="quick-bar">
+            <div class="quick-modes">
+              <div class="seg compact" data-key="teamMode" id="teamModeSeg">
+                <button type="button" class="on" data-v="1v1">1v1 DUEL</button>
+                <button type="button" data-v="2v2">2v2 RELAY</button>
+                <button type="button" data-v="3v3">3v3 RELAY</button>
+              </div>
+              <div class="seg compact" data-key="winsRequired" id="winsReqSeg">
+                <button type="button" data-v="1">1 RD</button>
+                <button type="button" class="on" data-v="2">BO3</button>
+              </div>
+            </div>
+            <button id="titleDraftBtn" class="btn small alt" type="button" title="Toggle Power Card Drafting">🃏 CARDS: ON</button>
+          </div>
+        </div>
+
+        <div class="sub-deck-strip">
+          <span id="versusDeckSummary">📚 Active Deck: All J1 Units (U1–U5) • 358 Qs</span>
+          <button class="btn small alt goto-decks-btn" type="button">CHANGE DECK</button>
+        </div>
+
+        <div class="sub-cta">
+          <button id="startBtn" class="btn huge" type="button">START VERSUS</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         MODE LOBBY 2: EDUCATIONAL BOSS RAID
+         ===================================================== -->
+    <section id="modeBoss" class="screen hub-subscreen">
+      <div class="sub-card boss-lobby-card">
+        <div class="sub-head">
+          <button class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
+          <div class="sub-title"><b>👹 BOSS RAID</b><small>Fight Subject Bosses with Parry, Weak-Point Fix & Spell Forge</small></div>
+          <span id="bossWorldBadge" class="boss-world-badge">🌋 JURASSIC CLOCKWORK VOLCANO</span>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">1. SELECT RAID BOSS (UPDATES LIVE 3D LAIR)</label>
+          <div id="bossPickerRow" class="boss-picker visual-grid"></div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">2. RAID SQUAD MODE</label>
+          <div class="seg compact" id="bossSquadSeg">
+            <button type="button" data-pm="solo">🤖 SOLO PHONE</button>
+            <button type="button" class="on" data-pm="2p">📺 2P BOARD CO-OP</button>
+            <button type="button" data-pm="online">🌐 ONLINE CO-OP</button>
+          </div>
+        </div>
+
+        <div class="sub-deck-strip">
+          <span id="bossDeckSummary">📚 Active Deck: All J1 Units (U1–U5) • 358 Qs</span>
+          <button class="btn small alt goto-decks-btn" type="button">CHANGE DECK</button>
+        </div>
+
+        <div class="sub-cta">
+          <button id="startBossBtn" class="btn huge boss-cta-btn" type="button">ENTER BOSS RAID</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         MODE LOBBY 3: QUIZ DECKS & CURRICULUM
+         ===================================================== -->
+    <section id="modeDecks" class="screen hub-subscreen">
+      <div class="sub-card">
+        <div class="sub-head">
+          <button class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
+          <div class="sub-title"><b>📚 QUIZ DECKS & PARTS</b><small>Aristo Grammar 1A (Units 1–5) or Import Custom Quiz</small></div>
+        </div>
+
         <div id="topicSeg" class="topic-grid"></div>
 
         <div id="partPicker" class="part-picker">
@@ -77,36 +220,29 @@
           <div id="partChips" class="part-chips"></div>
         </div>
 
-        <div class="quick-bar">
-          <div class="quick-modes">
-            <div class="seg compact" data-key="teamMode" id="teamModeSeg">
-              <button type="button" class="on" data-v="1v1">1v1 DUEL</button>
-              <button type="button" data-v="2v2">2v2 RELAY</button>
-              <button type="button" data-v="3v3">3v3 RELAY</button>
-            </div>
-            <div class="seg compact" data-key="winsRequired" id="winsReqSeg">
-              <button type="button" data-v="1">1 RD</button>
-              <button type="button" class="on" data-v="2">BO3</button>
-            </div>
-          </div>
-          <div class="quick-tools">
-            <button id="titleDraftBtn" class="btn small alt" type="button" title="Toggle Power Card Drafting">🃏 CARDS: ON</button>
+        <div class="deck-import-row">
+          <div class="deck-import-btns">
             <button id="loadCsvBtn" class="btn small alt" type="button">+ CSV / JSON</button>
-            <button id="pasteTopicBtn" class="btn small alt" type="button">PASTE</button>
-            <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
-            <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
-            <button id="settingsBtn" class="btn small alt" type="button">⚙ SETTINGS</button>
+            <button id="pasteTopicBtn" class="btn small alt" type="button">PASTE QUESTIONS</button>
             <input id="topicFileInput" type="file" accept=".csv,.json,.txt" hidden>
           </div>
+          <div id="topicInfo" class="info"></div>
         </div>
 
-        <div id="topicInfo" class="info"></div>
-      </div>
-
-      <div class="title-actions">
-        <button id="startBtn" class="btn huge" type="button">START BATTLE</button>
+        <div class="sub-cta">
+          <button id="decksDoneBtn" class="btn big" type="button">✓ DONE — BACK TO HUB</button>
+        </div>
       </div>
     </section>
+
+    <!-- Persistent Bottom Mobile-Game Navigation Dock -->
+    <nav id="bottomNav" class="bottom-nav" aria-label="Game Modes">
+      <button type="button" class="bn-btn on" data-nav="title"><span>🏠</span><small>HOME</small></button>
+      <button type="button" class="bn-btn" data-nav="modeVersus"><span>⚔️</span><small>VERSUS</small></button>
+      <button type="button" class="bn-btn" data-nav="modeBoss"><span>👹</span><small>RAID</small></button>
+      <button type="button" class="bn-btn" data-nav="modeDecks"><span>📚</span><small>DECKS</small></button>
+      <button type="button" class="bn-btn" data-nav="leaderboard"><span>🏆</span><small>RANKS</small></button>
+    </nav>
 
     <!-- =====================================================
          CHARACTER SELECT SCREEN
@@ -468,6 +604,39 @@
       </div>
     </div>
 
+    <div id="profileModal" class="overlay">
+      <div class="kb-card profile-card">
+        <div class="kb-head">
+          <span>👤 STUDENT PROFILE</span>
+          <button id="profileCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div class="profile-form">
+          <div class="pf-row">
+            <label for="studentNameInput">STUDENT NAME</label>
+            <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
+          </div>
+          <div class="pf-row">
+            <label for="studentClassSelect">CLASS TRACK</label>
+            <select id="studentClassSelect" aria-label="Student Class">
+              <optgroup label="Original Class">
+                <option value="Junior 1A">Junior 1A</option>
+                <option value="Junior 1B">Junior 1B</option>
+                <option value="Junior 1C">Junior 1C</option>
+                <option value="Junior 1D">Junior 1D</option>
+              </optgroup>
+              <optgroup label="Streaming Class">
+                <option value="J1 Class 1">J1 Class 1</option>
+                <option value="J1 Class 2">J1 Class 2</option>
+                <option value="J1 Class 3">J1 Class 3</option>
+                <option value="J1 Class 4">J1 Class 4</option>
+              </optgroup>
+            </select>
+          </div>
+          <button id="profileSaveBtn" class="btn big" type="button">✓ SAVE PROFILE</button>
+        </div>
+      </div>
+    </div>
+
     <div id="leaderboardModal" class="overlay">
       <div class="lb-card">
         <div class="kb-head">
@@ -514,6 +683,7 @@
   <script src="js/questions.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/effects.js"></script>
+  <script src="js/stage3d.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/net.js"></script>

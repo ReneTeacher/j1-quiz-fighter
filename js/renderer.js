@@ -92,6 +92,7 @@ QF.Renderer = (() => {
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (QF.Stage3D && QF.Stage3D.resize) QF.Stage3D.resize(viewW, viewH, dpr);
   }
 
   window.addEventListener('resize', resize);
@@ -1459,7 +1460,9 @@ QF.Renderer = (() => {
     ctx.translate(-pivotX, -pivotY);
 
     ctx.save();
-    drawStage(stage, w, h, floorY, cam.focusX, time, inBattle, m.arenaTop, battleState);
+    if (!(QF.Stage3D && QF.Stage3D.isReady && QF.Stage3D.isReady())) {
+      drawStage(stage, w, h, floorY, cam.focusX, time, inBattle, m.arenaTop, battleState);
+    }
     ctx.restore();
 
     if (!inBattle) {

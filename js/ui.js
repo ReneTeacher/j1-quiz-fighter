@@ -82,32 +82,28 @@ QF.UI = (() => {
     const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
     const isBoss = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode);
     const aiSeg = $('aiDiffSeg');
-    if (aiSeg) aiSeg.style.display = (pm === 'solo' && !isBoss) ? '' : 'none';
+    if (aiSeg) aiSeg.style.display = pm === 'solo' ? '' : 'none';
     const pmSeg = $('playModeSeg');
     if (pmSeg) {
       pmSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pm));
     }
-    const bossBtn = $('bossModeBtn');
-    if (bossBtn) {
-      bossBtn.classList.toggle('on', isBoss);
-      bossBtn.classList.toggle('alt', !isBoss);
-      bossBtn.textContent = isBoss ? '👹 BOSS RAID: ON' : '👹 BOSS RAID: OFF';
+    const sqSeg = $('bossSquadSeg');
+    if (sqSeg) {
+      sqSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pm === pm));
     }
-    const bossRow = $('bossPickerRow');
-    if (bossRow) bossRow.style.display = isBoss ? 'grid' : 'none';
     const teamSeg = $('teamModeSeg');
-    if (teamSeg) teamSeg.classList.toggle('dimmed-seg', isBoss);
+    if (teamSeg) teamSeg.classList.toggle('dimmed-seg', false);
     const winsSeg = $('winsReqSeg');
     const ts = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
-    if (winsSeg) winsSeg.classList.toggle('dimmed-seg', isBoss || ts > 1);
+    if (winsSeg) winsSeg.classList.toggle('dimmed-seg', ts > 1);
 
     const startBtn = $('startBtn');
     if (startBtn) {
-      if (isBoss) {
-        startBtn.textContent = pm === 'online' ? 'OPEN CO-OP BOSS LOBBY' : pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
-      } else {
-        startBtn.textContent = pm === 'online' ? 'OPEN ONLINE LOBBY' : pm === 'solo' ? 'START SOLO BATTLE' : 'START BATTLE';
-      }
+      startBtn.textContent = pm === 'online' ? 'OPEN ONLINE LOBBY' : pm === 'solo' ? 'START SOLO DUEL' : 'START 2P VERSUS';
+    }
+    const startBossBtn = $('startBossBtn');
+    if (startBossBtn) {
+      startBossBtn.textContent = pm === 'online' ? 'OPEN CO-OP RAID LOBBY' : pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
     }
     if (QF.STATE.screen === 'battle') syncArenaLayout(true);
   }
@@ -139,21 +135,63 @@ QF.UI = (() => {
     });
   }
 
+  let stageToastTimer = null;
+  let hubHeroIdx = 0;
+
+  function showStageToast(label) {
+    const el = $('stageToast');
+    if (!el || !label) return;
+    el.textContent = `🌍 3D ARENA: ${label}`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(stageToastTimer);
+    stageToastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
   function showScreen(name) {
     QF.STATE.screen = name;
     document.querySelectorAll('.screen').forEach(el => {
       el.classList.toggle('active', el.id === name);
     });
+    const hubScreens = new Set(['title', 'modeVersus', 'modeBoss', 'modeDecks']);
+    const isHub = hubScreens.has(name);
+    document.body.classList.toggle('hub-active', isHub);
     document.body.classList.toggle('in-battle', name === 'battle');
     if (name !== 'battle') {
       document.body.classList.remove('boss-raid', 'boss-solo');
     }
+    const nav = $('bottomNav');
+    if (nav) {
+      nav.querySelectorAll('.bn-btn').forEach(b => b.classList.toggle('on', b.dataset.nav === name));
+    }
+
+    if (name === 'modeBoss' && QF.Stage3D && Array.isArray(QF.BOSSES)) {
+      const b = QF.BOSSES[QF.STATE.settings.bossIndex] || QF.BOSSES[0];
+      if (b) QF.Stage3D.setWorld(b.id);
+    } else if (name === 'title' && QF.Stage3D && Array.isArray(QF.FIGHTERS)) {
+      const hf = QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length] || QF.FIGHTERS[0];
+      if (hf) QF.Stage3D.setWorld(hf.id);
+    } else if (name === 'modeVersus' && QF.Stage3D && Array.isArray(QF.FIGHTERS)) {
+      const p0f = QF.FIGHTERS.find(x => x.id === QF.STATE.players[0].fighterId) || QF.FIGHTERS[0];
+      if (p0f) QF.Stage3D.setWorld(p0f.id);
+    } else if (name === 'select' && QF.Stage3D) {
+      const isB = Boolean(QF.STATE.settings && QF.STATE.settings.bossMode && Array.isArray(QF.BOSSES));
+      if (isB) {
+        const b = QF.BOSSES[QF.STATE.settings.bossIndex] || QF.BOSSES[0];
+        if (b) QF.Stage3D.setWorld(b.id);
+      } else {
+        const ls = QF.getLocalSide ? QF.getLocalSide() : 0;
+        QF.Stage3D.setWorld(QF.STATE.players[ls].fighterId || 'elon');
+      }
+    }
+
     if (name === 'battle') {
       syncArenaLayout(true);
       requestAnimationFrame(() => syncArenaLayout(true));
     }
     if (QF.Audio && QF.Audio.setMusicMode) {
-      if (name === 'title' || name === 'select') QF.Audio.setMusicMode('lobby');
+      if (isHub || name === 'select') QF.Audio.setMusicMode('lobby');
       else if (name === 'vsScreen') QF.Audio.setMusicMode('none');
       else if (name === 'battle') QF.Audio.setMusicMode('battle');
       else if (name === 'result') QF.Audio.setMusicMode('victory');
@@ -248,17 +286,28 @@ QF.UI = (() => {
     const sel = QF.getSelectedDeck(QF.STATE.settings);
     const infoEl = $('topicInfo');
     const startBtn = $('startBtn');
+    const startBossBtn = $('startBossBtn');
     const count = sel.questions.length;
     if (!count) {
-      infoEl.textContent = `⚠ Select at least 1 Part in ${topic.name} to start!`;
-      infoEl.classList.add('warn');
-      startBtn.classList.add('disabled');
+      if (infoEl) {
+        infoEl.textContent = `⚠ Select at least 1 Part in ${topic.name} to start!`;
+        infoEl.classList.add('warn');
+      }
+      if (startBtn) startBtn.classList.add('disabled');
+      if (startBossBtn) startBossBtn.classList.add('disabled');
     } else {
-      infoEl.textContent = `Selected: ${sel.name} (${count} questions ready)`;
-      infoEl.classList.remove('warn');
-      startBtn.classList.remove('disabled');
+      if (infoEl) {
+        infoEl.textContent = `Selected: ${sel.name} (${count} questions ready)`;
+        infoEl.classList.remove('warn');
+      }
+      if (startBtn) startBtn.classList.remove('disabled');
+      if (startBossBtn) startBossBtn.classList.remove('disabled');
     }
-    $('selTopicPill').textContent = `${sel.name} (${count} Qs)`;
+    if ($('selTopicPill')) $('selTopicPill').textContent = `${sel.name} (${count} Qs)`;
+    if ($('deckChipText')) $('deckChipText').textContent = `${sel.name} • ${count} Qs`;
+    if ($('hubDeckMini')) $('hubDeckMini').textContent = `${sel.name} (${count} Qs)`;
+    if ($('versusDeckSummary')) $('versusDeckSummary').textContent = `📚 Active Deck: ${sel.name} • ${count} Qs`;
+    if ($('bossDeckSummary')) $('bossDeckSummary').textContent = `📚 Active Deck: ${sel.name} • ${count} Qs`;
   }
 
   function renderStageControls() {
@@ -395,23 +444,63 @@ QF.UI = (() => {
   let lbDataCache = null;
   let activeLbTab = 'classes';
 
+  function renderHubHero() {
+    if (!Array.isArray(QF.FIGHTERS) || !QF.FIGHTERS.length) return;
+    hubHeroIdx = ((hubHeroIdx % QF.FIGHTERS.length) + QF.FIGHTERS.length) % QF.FIGHTERS.length;
+    const f = QF.FIGHTERS[hubHeroIdx];
+    const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '⚖️', label: 'BALANCE', color: '#10b981' };
+    if ($('hubHeroImg')) $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
+    if ($('hubHeroName')) {
+      $('hubHeroName').textContent = f.name;
+      $('hubHeroName').style.color = f.accent || '#fff';
+    }
+    if ($('hubHeroTitle')) $('hubHeroTitle').textContent = f.title || '';
+    if ($('hubHeroBadge')) {
+      $('hubHeroBadge').textContent = `${arch.icon} ${arch.label}`;
+      $('hubHeroBadge').style.setProperty('--ac', arch.color || '#38bdf8');
+    }
+    if (QF.Stage3D) {
+      const worldName = QF.STATE.screen === 'title' ? QF.Stage3D.setWorld(f.id) : QF.Stage3D.getWorldLabel(f.id);
+      if ($('hubWorldTag')) $('hubWorldTag').textContent = `🌍 3D ARENA: ${worldName}`;
+    }
+  }
+
+  function syncProfileHeader() {
+    const nm = (QF.STATE.settings.studentName || '').trim() || 'HERO';
+    const cls = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
+    if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
+    if ($('profileChipClass')) $('profileChipClass').textContent = cls;
+  }
+
   function renderBossPicker() {
     const row = $('bossPickerRow');
     if (!row || !Array.isArray(QF.BOSSES)) return;
     const curIdx = QF.STATE.settings.bossIndex || 0;
     const isSolo = QF.STATE.settings.playMode === 'solo';
+    const taskMeta = {
+      tense_rex: '🔍 FIX • 🧩 FORGE • 🛡️ PARRY',
+      cleopatra: '⚖️ PARRY • 🧩 FORGE • 🔍 FIX',
+      tesla: '⚡ PARRY • 🎯 STRIKE • 🔍 FIX',
+      equation_hydra: '🛡️ PARRY • 🔍 FIX • 🧩 FORGE'
+    };
     row.innerHTML = QF.BOSSES.map((b, idx) => {
       const hp = isSolo ? b.soloHp : b.coopHp;
       return `
         <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
-          <span class="bc-icon">${b.icon}</span>
+          <span class="bc-art"><img src="${b.sprite}" alt="${escapeAttr(b.short)}"></span>
           <span class="bc-meta">
-            <b>${escapeHtml(b.short)}</b>
+            <b>${b.icon} ${escapeHtml(b.short)}</b>
             <small>${escapeHtml(b.subject)} • ${hp} HP</small>
+            <em class="bc-tasks">${taskMeta[b.id] || '⚡ MULTI-TASK'}</em>
           </span>
         </button>
       `;
     }).join('');
+    const activeBoss = QF.BOSSES[curIdx] || QF.BOSSES[0];
+    if (activeBoss && QF.Stage3D) {
+      const lbl = QF.STATE.screen === 'modeBoss' ? QF.Stage3D.setWorld(activeBoss.id) : QF.Stage3D.getWorldLabel(activeBoss.id);
+      if ($('bossWorldBadge')) $('bossWorldBadge').textContent = `${activeBoss.icon} ${lbl}`;
+    }
     row.querySelectorAll('.boss-card').forEach(btn => {
       onTap(btn, () => {
         QF.Audio.unlock();
@@ -436,6 +525,7 @@ QF.UI = (() => {
         try { if (window.localStorage) window.localStorage.setItem('qf_name', v); } catch (_) {}
         if (v) QF.STATE.players[0].name = v.toUpperCase().slice(0, 16);
         else QF.STATE.players[0].name = 'TEAM ALPHA';
+        syncProfileHeader();
       });
     }
     if (clsEl) {
@@ -443,17 +533,69 @@ QF.UI = (() => {
       clsEl.addEventListener('change', () => {
         QF.STATE.settings.studentClass = clsEl.value;
         try { if (window.localStorage) window.localStorage.setItem('qf_class', clsEl.value); } catch (_) {}
+        syncProfileHeader();
       });
     }
+    syncProfileHeader();
 
-    const bossBtn = $('bossModeBtn');
-    if (bossBtn) {
-      onTap(bossBtn, () => {
-        QF.Audio.unlock();
-        QF.Audio.select();
-        QF.STATE.settings.bossMode = !QF.STATE.settings.bossMode;
+    // Profile Modal wiring
+    if ($('profileChipBtn')) onTap($('profileChipBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      $('profileModal')?.classList.add('show');
+    });
+    const closeProf = () => { QF.Audio.blip(); $('profileModal')?.classList.remove('show'); syncProfileHeader(); };
+    if ($('profileCloseBtn')) onTap($('profileCloseBtn'), closeProf);
+    if ($('profileSaveBtn')) onTap($('profileSaveBtn'), closeProf);
+
+    // Home Hub Hero Showcase switcher
+    renderHubHero();
+    if ($('hubPrevHero')) onTap($('hubPrevHero'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      hubHeroIdx--;
+      renderHubHero();
+    });
+    if ($('hubNextHero')) onTap($('hubNextHero'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      hubHeroIdx++;
+      renderHubHero();
+    });
+
+    // Segmented Hub Navigation
+    const navigateTo = target => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      if (target === 'leaderboard') {
+        openLeaderboardModal();
+        return;
+      }
+      if (target === 'modeVersus') QF.STATE.settings.bossMode = false;
+      else if (target === 'modeBoss') {
+        QF.STATE.settings.bossMode = true;
         renderBossPicker();
-        syncViewportMode();
+      }
+      syncViewportMode();
+      showScreen(target);
+    };
+
+    if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
+    if ($('goBossBtn')) onTap($('goBossBtn'), () => navigateTo('modeBoss'));
+    if ($('goDecksBtn')) onTap($('goDecksBtn'), () => navigateTo('modeDecks'));
+    if ($('deckChipBtn')) onTap($('deckChipBtn'), () => navigateTo('modeDecks'));
+    if ($('decksDoneBtn')) onTap($('decksDoneBtn'), () => navigateTo('title'));
+    document.querySelectorAll('.hub-back-btn').forEach(b => onTap(b, () => navigateTo(b.dataset.nav || 'title')));
+    document.querySelectorAll('.goto-decks-btn').forEach(b => onTap(b, () => navigateTo('modeDecks')));
+    document.querySelectorAll('#bottomNav .bn-btn').forEach(b => onTap(b, () => navigateTo(b.dataset.nav || 'title')));
+
+    // Boss Raid Squad Selector
+    const sqSeg = $('bossSquadSeg');
+    if (sqSeg) {
+      sqSeg.querySelectorAll('button').forEach(b => {
+        onTap(b, () => {
+          QF.Audio.unlock(); QF.Audio.blip();
+          QF.STATE.settings.bossMode = true;
+          QF.STATE.settings.playMode = b.dataset.pm || '2p';
+          renderBossPicker();
+          syncViewportMode();
+        });
       });
     }
     renderBossPicker();
@@ -633,8 +775,9 @@ QF.UI = (() => {
       renderPartControls();
     });
 
-    onTap($('startBtn'), () => {
+    const launchSelectedSetup = isBoss => {
       QF.Audio.unlock();
+      QF.STATE.settings.bossMode = Boolean(isBoss);
       const sel = QF.getSelectedDeck(QF.STATE.settings);
       if (!sel.questions.length) {
         QF.Audio.wrong();
@@ -658,7 +801,10 @@ QF.UI = (() => {
       QF.STATE.players[0].ready = false;
       renderSelectScreen();
       showScreen('select');
-    });
+    };
+
+    if ($('startBtn')) onTap($('startBtn'), () => launchSelectedSetup(false));
+    if ($('startBossBtn')) onTap($('startBossBtn'), () => launchSelectedSetup(true));
 
     onTap($('selBackBtn'), () => {
       QF.Audio.blip();
@@ -1079,6 +1225,10 @@ QF.UI = (() => {
           p.fighterId = f.id;
         }
         QF.Audio.select();
+        if (QF.Stage3D) {
+          const lbl = QF.Stage3D.setWorld(f.id);
+          showStageToast(lbl);
+        }
         renderSelectSide(0);
         renderSelectSide(1);
         if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
@@ -1725,6 +1875,7 @@ QF.UI = (() => {
         bossHud.style.display = 'flex';
         bossHud.classList.toggle('phase2', b.phase === 2);
         bossHud.classList.toggle('stunned', (b.stunTimer || 0) > 0);
+        bossHud.classList.toggle('parry-alert', (b.stunTimer || 0) <= 0 && (b.attackTimer || 0) <= 4.8);
         if ($('bossHudIcon')) $('bossHudIcon').textContent = bDef.icon || '👹';
         if ($('bossHudName')) $('bossHudName').textContent = bDef.name || 'RAID BOSS';
         if ($('bossHudSubject')) $('bossHudSubject').textContent = bDef.subject || 'BOSS RAID';
@@ -1987,6 +2138,8 @@ QF.UI = (() => {
 
   function formatWorksheetSentence(raw) {
     return escapeHtml(raw)
+      .replace(/\[\[CHECK\]\]([\s\S]*?)\[\[\/CHECK\]\]/g, '<span class="bt-check">$1</span>')
+      .replace(/\[\[BUG\]\]([\s\S]*?)\[\[\/BUG\]\]/g, '<span class="bt-bug">$1</span>')
       .replace(/\[\[BLANK\]\]/g, '<span class="ex-blank"></span>')
       .replace(/_{3,}/g, '<span class="ex-blank short"></span>')
       .replace(/@@([^@]+)@@/g, '<span class="ex-err">$1</span>')
@@ -2038,6 +2191,34 @@ QF.UI = (() => {
       cardHtml = `<div class="qtext ${qSizeCls}"><span>${formatQuestionHtml(q.question)}</span></div>`;
     }
 
+    const task = s.bossTask || null;
+    const isForge = Boolean(task && task.type === 'forge' && Array.isArray(task.tiles));
+    const taskPillHtml = task
+      ? `<div class="boss-task-pill bt-${escapeAttr(task.type || 'classic')}"><b>${escapeHtml(task.label)}</b><small>${escapeHtml(task.desc || '')}</small></div>`
+      : '';
+    const answerAreaHtml = isForge
+      ? `
+        <div class="forge-wrap">
+          <div class="forge-tray"><span class="forge-ph">Tap phrase tiles in exact grammar order!</span></div>
+          <div class="forge-actions">
+            <button type="button" class="forge-util forge-undo">↺ UNDO</button>
+            <button type="button" class="forge-util forge-clear">✕ CLEAR</button>
+          </div>
+          <div class="forge-tiles">
+            ${task.tiles.map(tl => `<button type="button" class="forge-tile" data-tid="${tl.id}">${escapeHtml(tl.text)}</button>`).join('')}
+          </div>
+        </div>
+      `
+      : `
+        <div class="answers count-${q.choices.length} ${task && task.type === 'parry' ? 'parry-mode' : ''}">
+          ${q.choices.map((ch, idx) => `
+            <button data-choice="${idx}" class="${ch.length > 40 ? 'long xlong' : ch.length > 22 ? 'long' : ''} ${s.eliminatedChoices.includes(idx) ? 'eliminated' : ''}">
+              <b>${letters[idx] || ''}</b><span>${escapeHtml(ch)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+
     panel.classList.remove('locked');
     const warnTxt = getSabotageBannerText(s);
     panel.innerHTML = `
@@ -2052,14 +2233,9 @@ QF.UI = (() => {
       ${buildIdentityBarHtml(s)}
       <div class="qbox">
         <div class="sabotage-banner ${warnTxt ? 'show' : ''}">${escapeHtml(warnTxt)}</div>
-        ${cardHtml}
-        <div class="answers count-${q.choices.length}">
-          ${q.choices.map((ch, idx) => `
-            <button data-choice="${idx}" class="${ch.length > 40 ? 'long xlong' : ch.length > 22 ? 'long' : ''} ${s.eliminatedChoices.includes(idx) ? 'eliminated' : ''}">
-              <b>${letters[idx]}</b><span>${escapeHtml(ch)}</span>
-            </button>
-          `).join('')}
-        </div>
+        ${taskPillHtml}
+        ${isForge ? '' : cardHtml}
+        ${answerAreaHtml}
       </div>
       ${buildActionBarHtml(s)}
       <div class="lock"></div>
@@ -2069,13 +2245,61 @@ QF.UI = (() => {
     syncPanelSabotage(s.side, s);
     syncPanelMeta(s.side, s);
     bindActionBar(panel, s.side);
-    panel.querySelectorAll('.answers button').forEach(btn => {
-      onTap(btn, () => {
-        QF.Audio.unlock();
-        const choiceIdx = Number(btn.dataset.choice);
-        QF.Battle.submitAnswer(s.side, choiceIdx);
+    if (isForge) {
+      const tray = panel.querySelector('.forge-tray');
+      const undoBtn = panel.querySelector('.forge-undo');
+      const clearBtn = panel.querySelector('.forge-clear');
+      const tileBtns = Array.from(panel.querySelectorAll('.forge-tile'));
+      const picked = [];
+      let submitted = false;
+      const syncTray = () => {
+        if (!tray) return;
+        if (!picked.length) {
+          tray.innerHTML = '<span class="forge-ph">Tap phrase tiles in exact grammar order!</span>';
+          return;
+        }
+        tray.innerHTML = picked.map((item, idx) => `<span class="forge-slot"><i>${idx + 1}</i>${escapeHtml(item.text)}</span>`).join('');
+      };
+      tileBtns.forEach(btn => {
+        onTap(btn, () => {
+          if (submitted || btn.classList.contains('used')) return;
+          QF.Audio.unlock();
+          QF.Audio.blip();
+          btn.classList.add('used');
+          picked.push({ id: Number(btn.dataset.tid), text: btn.textContent.trim(), btn });
+          syncTray();
+          if (picked.length === task.tiles.length) {
+            submitted = true;
+            const assembled = picked.map(x => x.text).join(' ').replace(/\s+/g, ' ').trim();
+            const isOk = assembled === String(task.expectedText || '').replace(/\s+/g, ' ').trim();
+            tray.classList.add(isOk ? 'forge-win' : 'forge-lose');
+            QF.Battle.submitBossForge(s.side, isOk);
+          }
+        });
       });
-    });
+      if (undoBtn) onTap(undoBtn, () => {
+        if (submitted || !picked.length) return;
+        QF.Audio.blip();
+        const last = picked.pop();
+        if (last && last.btn) last.btn.classList.remove('used');
+        syncTray();
+      });
+      if (clearBtn) onTap(clearBtn, () => {
+        if (submitted || !picked.length) return;
+        QF.Audio.blip();
+        picked.splice(0, picked.length);
+        tileBtns.forEach(b => b.classList.remove('used'));
+        syncTray();
+      });
+    } else {
+      panel.querySelectorAll('.answers button').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          const choiceIdx = Number(btn.dataset.choice);
+          QF.Battle.submitAnswer(s.side, choiceIdx);
+        });
+      });
+    }
     requestAnimationFrame(() => syncArenaLayout(false));
   }
 
@@ -2536,6 +2760,8 @@ QF.UI = (() => {
 
   function formatQuestionHtml(raw) {
     return escapeHtml(raw)
+      .replace(/\[\[CHECK\]\]([\s\S]*?)\[\[\/CHECK\]\]/g, '<span class="bt-check">$1</span>')
+      .replace(/\[\[BUG\]\]([\s\S]*?)\[\[\/BUG\]\]/g, '<span class="bt-bug">$1</span>')
       .replace(/_{3,}/g, '<span class="q-blank">$&</span>')
       .replace(/@@([^@]+)@@/g, '<span class="q-err">$1</span>');
   }
@@ -2601,6 +2827,7 @@ QF.UI = (() => {
     setPanelLock,
     showCombo,
     showBanner,
+    showStageToast,
     showResultScreen
   };
 })();

@@ -2,6 +2,7 @@
 window.QF = window.QF || {};
 
 (() => {
+  if (QF.Stage3D && QF.Stage3D.init) QF.Stage3D.init(document.getElementById('stage3d'));
   QF.Renderer.preloadAll();
   QF.UI.init();
 
@@ -59,6 +60,9 @@ window.QF = window.QF || {};
       QF.Effects.update(rawDt, w, h, stage.id);
     }
 
+    if (QF.Stage3D && QF.Stage3D.render) {
+      QF.Stage3D.render(now / 1000, rawDt, QF.STATE.screen === 'battle' ? match : null);
+    }
     QF.Renderer.render(QF.STATE.screen === 'battle' ? match : null, now / 1000);
     requestAnimationFrame(frame);
   }
