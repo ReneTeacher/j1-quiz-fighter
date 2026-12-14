@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Quiz Fighter — Storm Arena (J1 Grammar)</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div id="ui">
+    <!-- =====================================================
+         TITLE / MISSION SETUP SCREEN
+         ===================================================== -->
+    <section id="title" class="screen active">
+      <div class="title-seal" aria-hidden="true"></div>
+      <div class="title-head">
+        <div class="storm-eyebrow">CLASSROOM 2P TOUCHSCREEN DUEL</div>
+        <h1 class="logo">
+          <span class="brush-slash"></span>
+          <span class="l-top">QUIZ FIGHTER</span>
+          <em class="l-bot">STORM ARENA</em>
+        </h1>
+        <p class="tag">J1 Grammar Storm • Aristo Grammar 1A (Units 1–5)</p>
+      </div>
+
+      <div class="setup clean-setup">
+        <div class="play-mode-row">
+          <div class="seg compact" data-key="playMode" id="playModeSeg">
+            <button type="button" class="on" data-v="2p">📺 2P BOARD</button>
+            <button type="button" data-v="solo">🤖 SOLO CPU</button>
+            <button type="button" data-v="online">🌐 ONLINE VS</button>
+          </div>
+          <div class="seg compact ai-diff-seg" data-key="aiDiff" id="aiDiffSeg" style="display:none">
+            <button type="button" data-v="easy">EASY</button>
+            <button type="button" class="on" data-v="normal">NORMAL</button>
+            <button type="button" data-v="boss">BOSS</button>
+          </div>
+        </div>
+        <div id="topicSeg" class="topic-grid"></div>
+
+        <div id="partPicker" class="part-picker">
+          <div class="part-head">
+            <span class="part-lbl">SELECT PARTS</span>
+            <div class="part-bulk">
+              <button id="partsAllBtn" class="part-util" type="button">ALL</button>
+              <button id="partsClearBtn" class="part-util" type="button">CLEAR</button>
+            </div>
+          </div>
+          <div id="partChips" class="part-chips"></div>
+        </div>
+
+        <div class="quick-bar">
+          <div class="quick-modes">
+            <div class="seg compact" data-key="teamMode" id="teamModeSeg">
+              <button type="button" class="on" data-v="1v1">1v1 DUEL</button>
+              <button type="button" data-v="2v2">2v2 RELAY</button>
+              <button type="button" data-v="3v3">3v3 RELAY</button>
+            </div>
+            <div class="seg compact" data-key="winsRequired" id="winsReqSeg">
+              <button type="button" data-v="1">1 RD</button>
+              <button type="button" class="on" data-v="2">BO3</button>
+            </div>
+          </div>
+          <div class="quick-tools">
+            <button id="titleDraftBtn" class="btn small alt" type="button" title="Toggle Power Card Drafting">🃏 CARDS: ON</button>
+            <button id="loadCsvBtn" class="btn small alt" type="button">+ CSV / JSON</button>
+            <button id="pasteTopicBtn" class="btn small alt" type="button">PASTE</button>
+            <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
+            <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
+            <button id="settingsBtn" class="btn small alt" type="button">⚙ SETTINGS</button>
+            <input id="topicFileInput" type="file" accept=".csv,.json,.txt" hidden>
+          </div>
+        </div>
+
+        <div id="topicInfo" class="info"></div>
+      </div>
+
+      <div class="title-actions">
+        <button id="startBtn" class="btn huge" type="button">START BATTLE</button>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         CHARACTER SELECT SCREEN
+         ===================================================== -->
+    <section id="select" class="screen">
+      <div class="sel-topbar">
+        <button id="selBackBtn" class="btn small alt" type="button">← BACK</button>
+        <div class="sel-title-wrap">
+          <h2 class="sel-title">CHOOSE YOUR LEGEND</h2>
+          <span class="sel-title-line"></span>
+        </div>
+        <div id="selTopicPill" class="sel-topic-pill"></div>
+      </div>
+
+      <div id="rivalBar" class="rival-bar"></div>
+      <div class="sel-grid">
+        <div id="sel1" class="sel-side left"></div>
+        <div class="sel-vs" aria-hidden="true">VS</div>
+        <div id="selMatchup" class="sel-matchup"></div>
+        <div id="sel2" class="sel-side right"></div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         VS SPLIT-DIAGONAL INTRO
+         ===================================================== -->
+    <section id="vsScreen" class="screen">
+      <div class="vs-speedlines" aria-hidden="true"></div>
+      <div id="vsLeft" class="vs-half left"></div>
+      <div id="vsRight" class="vs-half right"></div>
+      <div class="vs-clash-line" aria-hidden="true"></div>
+      <div class="vs-badge" aria-hidden="true">VS</div>
+      <div id="vsTopic" class="vs-topic"></div>
+    </section>
+
+    <!-- =====================================================
+         BATTLE SCREEN (FLEXIBLE 3-ZONE BROADCAST LAYOUT)
+         ===================================================== -->
+    <section id="battle" class="screen">
+      <div class="hud">
+        <div id="hp1" class="hp left">
+          <div id="hudPic1" class="hud-portrait">
+            <div class="hud-ring"></div>
+            <div class="hud-face"></div>
+            <span id="hudSeal1" class="hud-seal">W</span>
+            <span class="p-tag">P1</span>
+          </div>
+          <div class="hp-wing">
+            <div class="hp-name">
+              <div class="hp-titles">
+                <b>TEAM ALPHA</b>
+                <span id="hudSub1" class="f-sub"></span>
+              </div>
+              <div class="wins"></div>
+            </div>
+            <div class="bar">
+              <div class="ghost"></div>
+              <div class="fill"></div>
+              <span class="num">100 / 100</span>
+            </div>
+            <div class="chakra-row">
+              <span class="ck-lbl">CHAKRA</span>
+              <div id="ck1" class="chakra-bar">
+                <div class="ck-fill"></div>
+                <i class="ck-tick"></i>
+              </div>
+              <span id="ckPct1" class="ck-pct">0%</span>
+            </div>
+            <div id="buffs1" class="buffs"></div>
+          </div>
+        </div>
+
+        <div class="clock-wrap">
+          <div id="clockBox" class="clock">
+            <span id="clockNum">60</span>
+            <small id="roundLbl">ROUND 1</small>
+          </div>
+          <div class="hud-tools">
+            <button id="pauseBtn" class="btn tool-btn" type="button" title="Pause">⏸</button>
+            <button id="bgmBtn" class="btn tool-btn" type="button" title="Toggle BGM">🎵</button>
+            <button id="muteBtn" class="btn tool-btn" type="button" title="Mute All">🔊</button>
+          </div>
+        </div>
+
+        <div id="hp2" class="hp right">
+          <div id="hudPic2" class="hud-portrait">
+            <div class="hud-ring"></div>
+            <div class="hud-face"></div>
+            <span id="hudSeal2" class="hud-seal">T</span>
+            <span class="p-tag">P2</span>
+          </div>
+          <div class="hp-wing">
+            <div class="hp-name">
+              <div class="hp-titles">
+                <b>TEAM BRAVO</b>
+                <span id="hudSub2" class="f-sub"></span>
+              </div>
+              <div class="wins"></div>
+            </div>
+            <div class="bar">
+              <div class="ghost"></div>
+              <div class="fill"></div>
+              <span class="num">100 / 100</span>
+            </div>
+            <div class="chakra-row">
+              <span class="ck-lbl">CHAKRA</span>
+              <div id="ck2" class="chakra-bar">
+                <div class="ck-fill"></div>
+                <i class="ck-tick"></i>
+              </div>
+              <span id="ckPct2" class="ck-pct">0%</span>
+            </div>
+            <div id="buffs2" class="buffs"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="battle-panels">
+        <div id="panel1" class="panel p1"></div>
+        <div id="panel2" class="panel p2"></div>
+      </div>
+
+      <div id="arenaEventBar" class="arena-event-bar"></div>
+      <div class="arena-safe-zone" aria-hidden="true"></div>
+
+      <div id="combo1" class="combo c1"></div>
+      <div id="combo2" class="combo c2"></div>
+      <div id="banner"></div>
+      <div id="actionPop1" class="action-pop p1"></div>
+      <div id="actionPop2" class="action-pop p2"></div>
+    </section>
+
+    <!-- =====================================================
+         RESULT SCREEN
+         ===================================================== -->
+    <section id="result" class="screen">
+      <div class="res-stage">
+        <div class="res-portrait-wrap">
+          <div class="res-halo" aria-hidden="true"></div>
+          <img id="resFighterImg" class="res-fighter" alt="">
+        </div>
+        <div class="res-right">
+          <div class="res-rank-row">
+            <div id="resRank" class="res-rank">
+              <em>RANK</em>
+              <b>S</b>
+            </div>
+            <div id="resWin" class="res-win"></div>
+          </div>
+          <div id="resQuote" class="res-quote"></div>
+        </div>
+      </div>
+
+      <div id="resStats" class="res-stats"></div>
+
+      <div class="res-btns">
+        <button id="rematchBtn" class="btn big" type="button">REMATCH</button>
+        <button id="reselectBtn" class="btn big alt" type="button">CHANGE FIGHTERS</button>
+        <button id="menuBtn" class="btn big alt" type="button">MAIN MENU</button>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         MODALS & OVERLAYS
+         ===================================================== -->
+    <div id="settingsModal" class="overlay">
+      <div class="kb-card settings-card">
+        <div class="kb-head">
+          <span>MATCH SETTINGS</span>
+          <button id="settingsCloseBtn" class="btn small" type="button">DONE</button>
+        </div>
+        <div class="row">
+          <label>STAGE</label>
+          <div id="stageSeg" class="seg"></div>
+        </div>
+        <div class="row">
+          <label>MAX HP</label>
+          <div class="seg" data-key="hp">
+            <button type="button" data-v="80">80 HP</button>
+            <button type="button" class="on" data-v="100">100 HP</button>
+            <button type="button" data-v="150">150 HP</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>QUESTION TIME</label>
+          <div class="seg" data-key="qTime">
+            <button type="button" data-v="10">10s</button>
+            <button type="button" class="on" data-v="15">15s</button>
+            <button type="button" data-v="20">20s</button>
+            <button type="button" data-v="30">30s</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>ROUND CLOCK</label>
+          <div class="seg" data-key="roundTime">
+            <button type="button" class="on" data-v="60">60s</button>
+            <button type="button" data-v="90">90s</button>
+            <button type="button" data-v="120">120s</button>
+            <button type="button" data-v="0">∞</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>WRONG PENALTY</label>
+          <div class="seg" data-key="wrongPenalty">
+            <button type="button" class="on" data-v="lockout">LOCKOUT</button>
+            <button type="button" data-v="selfdmg">LOCKOUT + -6 HP</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>POWER CARDS</label>
+          <div class="seg" data-key="powerDraft" id="settingsDraftSeg">
+            <button type="button" class="on" data-v="true">ON</button>
+            <button type="button" data-v="false">OFF</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>ARENA EVENTS</label>
+          <div class="seg" data-key="arenaEvents" id="settingsEventsSeg">
+            <button type="button" class="on" data-v="true">ON</button>
+            <button type="button" data-v="false">OFF</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>BGM TRACK</label>
+          <div class="seg" data-key="bgmTrack">
+            <button type="button" class="on" data-v="auto">AUTO</button>
+            <button type="button" data-v="dojo">ROCK</button>
+            <button type="button" data-v="arcade">BOSS</button>
+            <button type="button" data-v="cyber">METAL</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>BGM VOLUME</label>
+          <div class="seg" data-key="bgmVolume">
+            <button type="button" data-v="off">OFF</button>
+            <button type="button" data-v="low">LOW</button>
+            <button type="button" class="on" data-v="med">MED</button>
+            <button type="button" data-v="high">HIGH</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="draftOverlay" class="overlay draft-overlay">
+      <div class="draft-head">
+        <span id="draftTitle" class="draft-title">OPENING POWER DRAFT — PICK 1 UPGRADE!</span>
+        <div class="draft-timer-wrap">
+          <span id="draftTimerNum" class="draft-timer-num">8s</span>
+          <div class="draft-timer-bar"><i id="draftTimerFill"></i></div>
+        </div>
+      </div>
+      <div class="draft-cols">
+        <div id="draftCol0" class="draft-col p1"></div>
+        <div id="draftCol1" class="draft-col p2"></div>
+      </div>
+    </div>
+
+    <div id="clashOverlay" class="overlay clash-overlay">
+      <div class="clash-head">
+        <span class="clash-badge">⚡ GOLDEN CLASH QUESTION ⚡</span>
+        <span class="clash-reward">FIRST CORRECT WINS: +12 HP • +50% 🔥 • 22 DMG STRIKE!</span>
+        <div class="clash-timer-bar"><i id="clashTimerFill"></i></div>
+      </div>
+      <div id="clashQuestionBox" class="clash-qbox"></div>
+      <div class="clash-sides">
+        <div id="clashAns0" class="clash-side p1"></div>
+        <div id="clashAns1" class="clash-side p2"></div>
+      </div>
+    </div>
+
+    <div id="pauseMenu" class="overlay">
+      <h2>PAUSED</h2>
+      <button id="resumeBtn" class="btn big" type="button">RESUME</button>
+      <button id="restartRoundBtn" class="btn big alt" type="button">RESTART MATCH</button>
+      <button id="quitBtn" class="btn big alt" type="button">QUIT TO MENU</button>
+    </div>
+
+    <div id="kbModal" class="overlay">
+      <div class="kb-card">
+        <div class="kb-head">
+          <span id="kbTitle">ENTER TEAM NAME</span>
+          <button id="kbCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div id="kbDisplay" class="kb-display"></div>
+        <div id="kbPresets" class="kb-presets"></div>
+        <div id="kbKeys" class="kb-keys"></div>
+      </div>
+    </div>
+
+    <div id="pasteModal" class="overlay">
+      <div class="paste-card">
+        <div class="kb-head">
+          <span>PASTE CSV / JSON QUESTIONS</span>
+          <button id="pasteCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <input id="pasteNameInput" class="paste-name" type="text" placeholder="Topic Name (e.g. J1 Unit 1)">
+        <textarea id="pasteArea" class="paste-area" placeholder="question,A,B,C,D,answer"></textarea>
+        <div class="paste-actions">
+          <button id="pasteSampleBtn" class="btn small alt" type="button">LOAD SAMPLE</button>
+          <button id="pasteSaveBtn" class="btn small" type="button">ADD TOPIC</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="onlineModal" class="overlay">
+      <div class="online-card">
+        <div class="kb-head">
+          <span>🌐 LIVE ONLINE VERSUS</span>
+          <span id="onlineCountBadge" class="online-badge">0 ONLINE</span>
+          <button id="onlineCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div id="onlineWarn" class="online-warn" style="display:none"></div>
+        <div id="onlineForm" class="online-form">
+          <div class="online-name-row">
+            <label for="onlineNameInput">YOUR NAME</label>
+            <input id="onlineNameInput" type="text" maxlength="16" placeholder="STUDENT">
+          </div>
+          <button id="quickMatchBtn" class="btn big online-quick" type="button">⚡ QUICK MATCH (AUTO-PAIR)</button>
+          <div class="online-split">
+            <button id="createRoomBtn" class="btn alt" type="button">➕ CREATE ROOM</button>
+            <div class="online-join-grp">
+              <input id="joinCodeInput" type="text" maxlength="6" placeholder="CODE">
+              <button id="joinRoomBtn" class="btn alt" type="button">JOIN</button>
+            </div>
+          </div>
+        </div>
+        <div id="onlineWaitBox" class="online-wait" style="display:none">
+          <div id="onlineRoomCode" class="online-code">----</div>
+          <div id="onlineStatusMsg" class="online-status">Waiting for rival...</div>
+          <button id="copyInviteBtn" class="btn alt" type="button" style="display:none">📋 COPY INVITE LINK</button>
+          <button id="onlineCancelBtn" class="btn small alt" type="button">CANCEL</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/characters.js"></script>
+  <script src="js/questions.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/battle.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

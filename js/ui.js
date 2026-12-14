@@ -1,0 +1,2259 @@
+// UI screen controllers: setup, Science-Kombat character move-list select, VS quotes, tactical skill/super battle panels
+window.QF = window.QF || {};
+
+QF.UI = (() => {
+  const $ = id => document.getElementById(id);
+
+  let vsTimeout = null;
+  let kbTargetSide = 0;
+  let kbBuffer = '';
+  let arenaObserver = null;
+  const toastTimers = [null, null];
+
+  function faceImgHtml(f, seedActive = false) {
+    const url = QF.Characters.getSpriteUrl(f.id, 'idle', seedActive);
+    const fx = f.faceX || '50%';
+    const fy = f.faceY || '11%';
+    const fz = f.faceZoom || '410%';
+    return `<img class="face-img" src="${url}" alt="" style="--fx:${fx};--fy:${fy};--fzoom:${fz}">`;
+  }
+
+  function syncArenaLayout(snap = false) {
+    const battleEl = $('battle');
+    if (!battleEl || !battleEl.classList.contains('active')) return;
+    const viewH = window.innerHeight || 720;
+    const hudEl = battleEl.querySelector('.hud');
+    const panelsWrap = battleEl.querySelector('.battle-panels');
+    const p1 = $('panel1');
+    const p2 = $('panel2');
+    if (!hudEl || !panelsWrap || !p1 || !p2) return;
+
+    if (document.body.classList.contains('single-view')) {
+      const hudRect = hudEl.getBoundingClientRect();
+      const wrapRect = panelsWrap.getBoundingClientRect();
+      const aTop = (hudRect.bottom || viewH * 0.10) + 4;
+      const aBottom = (wrapRect.top || viewH * 0.44) - 4;
+      battleEl.style.removeProperty('--panels-max-h');
+      battleEl.style.setProperty('--arena-top', `${Math.round(aTop)}px`);
+      if (QF.Renderer && QF.Renderer.setArenaBounds) {
+        QF.Renderer.setArenaBounds({ arenaTop: aTop, arenaBottom: aBottom, snap });
+      }
+      return;
+    }
+
+    const minArenaH = Math.max(145, Math.round(viewH * 0.33));
+    const hudRect = hudEl.getBoundingClientRect();
+    const hudBottom = hudRect.bottom || viewH * 0.115;
+    const maxPanelsH = Math.max(140, Math.floor(viewH - hudBottom - minArenaH - 10));
+
+    battleEl.style.setProperty('--panels-max-h', `${maxPanelsH}px`);
+    battleEl.style.setProperty('--arena-min-h', `${minArenaH}px`);
+
+    const wrapRect = panelsWrap.getBoundingClientRect();
+    const p1Rect = p1.getBoundingClientRect();
+    const p2Rect = p2.getBoundingClientRect();
+    const p1Bottom = p1Rect.bottom || wrapRect.bottom;
+    const p2Bottom = p2Rect.bottom || wrapRect.bottom;
+    const panelsHeight = Math.max(p1Rect.height, p2Rect.height, wrapRect.height);
+    const arenaTop = Math.max(p1Bottom, p2Bottom) + 6;
+
+    battleEl.style.setProperty('--panels-top', `${Math.round(wrapRect.top)}px`);
+    battleEl.style.setProperty('--panels-height', `${Math.round(panelsHeight)}px`);
+    battleEl.style.setProperty('--p1-bottom', `${Math.round(p1Bottom)}px`);
+    battleEl.style.setProperty('--p2-bottom', `${Math.round(p2Bottom)}px`);
+    battleEl.style.setProperty('--arena-top', `${Math.round(arenaTop)}px`);
+
+    if (QF.Renderer && QF.Renderer.setArenaBounds) {
+      QF.Renderer.setArenaBounds({ arenaTop, arenaBottom: null, p1Bottom, p2Bottom, snap });
+    }
+  }
+
+  function syncViewportMode() {
+    const single = Boolean(QF.isSingleView && QF.isSingleView());
+    document.body.classList.toggle('single-view', single);
+    const online = Boolean(QF.Net && QF.Net.isOnline && QF.Net.isOnline());
+    document.body.classList.toggle('online-active', online);
+    const localSide = QF.getLocalSide ? QF.getLocalSide() : 0;
+    document.body.dataset.localSide = String(localSide);
+
+    const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
+    const aiSeg = $('aiDiffSeg');
+    if (aiSeg) aiSeg.style.display = pm === 'solo' ? '' : 'none';
+    const pmSeg = $('playModeSeg');
+    if (pmSeg) {
+      pmSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pm));
+    }
+    const startBtn = $('startBtn');
+    if (startBtn) {
+      startBtn.textContent = pm === 'online' ? 'OPEN ONLINE LOBBY' : pm === 'solo' ? 'START SOLO BATTLE' : 'START BATTLE';
+    }
+    if (QF.STATE.screen === 'battle') syncArenaLayout(true);
+  }
+
+  function initArenaObserver() {
+    window.addEventListener('resize', () => {
+      syncViewportMode();
+      syncArenaLayout(true);
+    });
+    if (typeof ResizeObserver === 'undefined') return;
+    arenaObserver = new ResizeObserver(() => syncArenaLayout(false));
+    const battleEl = $('battle');
+    if (!battleEl) return;
+    [battleEl.querySelector('.hud'), battleEl.querySelector('.battle-panels'), $('panel1'), $('panel2')].forEach(el => {
+      if (el) arenaObserver.observe(el);
+    });
+  }
+
+  function onTap(el, fn) {
+    let lastDown = 0;
+    el.addEventListener('pointerdown', e => {
+      lastDown = performance.now();
+      e.preventDefault();
+      fn(e);
+    });
+    el.addEventListener('click', e => {
+      if (performance.now() - lastDown < 450) return;
+      fn(e);
+    });
+  }
+
+  function showScreen(name) {
+    QF.STATE.screen = name;
+    document.querySelectorAll('.screen').forEach(el => {
+      el.classList.toggle('active', el.id === name);
+    });
+    document.body.classList.toggle('in-battle', name === 'battle');
+    if (name === 'battle') {
+      syncArenaLayout(true);
+      requestAnimationFrame(() => syncArenaLayout(true));
+    }
+    if (QF.Audio && QF.Audio.setMusicMode) {
+      if (name === 'title' || name === 'select') QF.Audio.setMusicMode('lobby');
+      else if (name === 'vsScreen') QF.Audio.setMusicMode('none');
+      else if (name === 'battle') QF.Audio.setMusicMode('battle');
+      else if (name === 'result') QF.Audio.setMusicMode('victory');
+    }
+  }
+
+  function syncAudioButtons() {
+    const cfg = QF.STATE.settings;
+    const bgmOn = cfg.bgmEnabled !== false && cfg.bgmVolume !== 'off' && !cfg.muted;
+    const soundOn = !cfg.muted;
+    [$('bgmBtn'), $('titleBgmBtn')].forEach(el => {
+      if (!el) return;
+      el.classList.toggle('off', !bgmOn);
+      el.textContent = bgmOn ? '🎵' : '🎶✕';
+    });
+    [$('muteBtn'), $('titleMuteBtn')].forEach(el => {
+      if (!el) return;
+      el.classList.toggle('off', !soundOn);
+      el.textContent = soundOn ? '🔊' : '🔇';
+    });
+  }
+
+  function renderTopicControls() {
+    const seg = $('topicSeg');
+    seg.innerHTML = '';
+    const cols = QF.topics.length === 6 ? 3 : Math.min(4, Math.max(1, QF.topics.length));
+    seg.style.setProperty('--topic-cols', String(cols));
+    QF.topics.forEach((t, idx) => {
+      const btn = document.createElement('button');
+      const short = t.short || `T${idx + 1}`;
+      const display = t.name.replace(/^U\d+[A-Z]*:\s*/, '');
+      btn.className = `topic-card ${idx === QF.STATE.settings.topicIndex ? 'on' : ''}`;
+      btn.innerHTML = `
+        <span class="t-code">${escapeHtml(short)}</span>
+        <span class="t-name">${escapeHtml(display)}</span>
+        <span class="t-count">${t.questions.length} Qs</span>
+      `;
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        QF.Audio.blip();
+        QF.STATE.settings.topicIndex = idx;
+        renderTopicControls();
+      });
+      seg.appendChild(btn);
+    });
+
+    renderPartControls();
+  }
+
+  function renderPartControls() {
+    const picker = $('partPicker');
+    const chipsEl = $('partChips');
+    const topic = QF.topics[QF.STATE.settings.topicIndex] || QF.topics[0];
+    const parts = Array.isArray(topic.parts) ? topic.parts : [];
+
+    if (!parts.length) {
+      picker.style.display = 'none';
+    } else {
+      picker.style.display = '';
+      const key = topic.short || topic.name;
+      const map = QF.STATE.settings.selectedParts || (QF.STATE.settings.selectedParts = {});
+      if (!Array.isArray(map[key])) {
+        map[key] = parts.map(p => p.code);
+      }
+      const activeSet = new Set(map[key]);
+      chipsEl.innerHTML = '';
+
+      parts.forEach(p => {
+        const isOn = activeSet.has(p.code);
+        const btn = document.createElement('button');
+        btn.className = `part-chip ${isOn ? 'on' : ''}`;
+        btn.innerHTML = `
+          <span class="p-badge">${escapeHtml(p.code)}</span>
+          <span class="p-name">${escapeHtml(p.name)}</span>
+          <span class="p-count">(${p.count})</span>
+        `;
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          const curSet = new Set(map[key] || []);
+          const nowOn = !curSet.has(p.code);
+          if (nowOn) curSet.add(p.code);
+          else curSet.delete(p.code);
+          if (QF.Audio.partToggle) QF.Audio.partToggle(nowOn);
+          else QF.Audio.blip();
+          map[key] = parts.filter(x => curSet.has(x.code)).map(x => x.code);
+          renderPartControls();
+        });
+        chipsEl.appendChild(btn);
+      });
+    }
+
+    const sel = QF.getSelectedDeck(QF.STATE.settings);
+    const infoEl = $('topicInfo');
+    const startBtn = $('startBtn');
+    const count = sel.questions.length;
+    if (!count) {
+      infoEl.textContent = `⚠ Select at least 1 Part in ${topic.name} to start!`;
+      infoEl.classList.add('warn');
+      startBtn.classList.add('disabled');
+    } else {
+      infoEl.textContent = `Selected: ${sel.name} (${count} questions ready)`;
+      infoEl.classList.remove('warn');
+      startBtn.classList.remove('disabled');
+    }
+    $('selTopicPill').textContent = `${sel.name} (${count} Qs)`;
+  }
+
+  function renderStageControls() {
+    const seg = $('stageSeg');
+    seg.innerHTML = '';
+    QF.STAGES.forEach((s, idx) => {
+      const btn = document.createElement('button');
+      btn.textContent = s.name;
+      btn.className = idx === QF.STATE.settings.stageIndex ? 'on' : '';
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        QF.Audio.blip();
+        QF.STATE.settings.stageIndex = idx;
+        renderStageControls();
+      });
+      seg.appendChild(btn);
+    });
+  }
+
+  function sanitizeTeamSelection() {
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    if (teamSize <= 1) return;
+    const p0 = QF.STATE.players[0];
+    const p1 = QF.STATE.players[1];
+    p0.team = Array.isArray(p0.team) ? p0.team.slice() : [p0.fighterId];
+    p1.team = Array.isArray(p1.team) ? p1.team.slice() : [p1.fighterId];
+    const used = new Set();
+    const fillUnique = (p, side) => {
+      for (let i = 0; i < teamSize; i++) {
+        let id = p.team[i] || (i === 0 ? p.fighterId : '');
+        if (!QF.FIGHTERS.some(f => f.id === id) || used.has(id)) {
+          const fallback = QF.FIGHTERS.find(f => !used.has(f.id));
+          id = fallback ? fallback.id : QF.FIGHTERS[(i + side * 3) % QF.FIGHTERS.length].id;
+        }
+        p.team[i] = id;
+        used.add(id);
+      }
+      if ((p.activeSlot || 0) >= teamSize) p.activeSlot = 0;
+      p.fighterId = p.team[p.activeSlot || 0];
+    };
+    fillUnique(p0, 0);
+    fillUnique(p1, 1);
+  }
+
+  function syncTeamModeUI() {
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const winsSeg = $('winsReqSeg');
+    if (winsSeg) {
+      winsSeg.classList.toggle('dimmed-seg', teamSize > 1);
+    }
+  }
+
+  function syncDraftControls() {
+    const on = QF.STATE.settings.powerDraft !== false;
+    const titleBtn = $('titleDraftBtn');
+    if (titleBtn) {
+      titleBtn.textContent = on ? '🃏 CARDS: ON' : '🃏 CARDS: OFF';
+      titleBtn.classList.toggle('off', !on);
+    }
+    const seg = $('settingsDraftSeg');
+    if (seg) {
+      seg.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('on', b.dataset.v === String(on));
+      });
+    }
+    const evOn = QF.STATE.settings.arenaEvents !== false;
+    const evSeg = $('settingsEventsSeg');
+    if (evSeg) {
+      evSeg.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('on', b.dataset.v === String(evOn));
+      });
+    }
+  }
+
+  function bindSettingsSegments() {
+    document.querySelectorAll('.seg[data-key]').forEach(group => {
+      const key = group.dataset.key;
+      group.querySelectorAll('button').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Audio.blip();
+          group.querySelectorAll('button').forEach(b => b.classList.remove('on'));
+          btn.classList.add('on');
+          const raw = btn.dataset.v;
+          if (raw === 'true' || raw === 'false') {
+            QF.STATE.settings[key] = raw === 'true';
+          } else {
+            QF.STATE.settings[key] = isNaN(Number(raw)) ? raw : Number(raw);
+          }
+          if (key === 'bgmVolume') {
+            QF.STATE.settings.bgmEnabled = raw !== 'off';
+          }
+          if (key === 'teamMode') {
+            sanitizeTeamSelection();
+            syncTeamModeUI();
+          }
+          if (key === 'playMode' || key === 'aiDiff') {
+            if (key === 'playMode' && raw !== 'online' && QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+              QF.Net.leaveRoom();
+            }
+            syncViewportMode();
+          }
+          if (key === 'powerDraft' || key === 'arenaEvents') syncDraftControls();
+          if (QF.Audio.applySettings) QF.Audio.applySettings();
+          syncAudioButtons();
+        });
+      });
+    });
+    syncTeamModeUI();
+    syncDraftControls();
+  }
+
+  function loadTopicFromText(filename, text) {
+    try {
+      const parsed = QF.parseTopicFile(filename, text);
+      if (!parsed.questions.length) {
+        $('topicInfo').textContent = `Could not find valid questions in ${filename}. Expected: question,A,B,C,D,answer`;
+        QF.Audio.wrong();
+        return false;
+      }
+      QF.topics.push(parsed);
+      QF.STATE.settings.topicIndex = QF.topics.length - 1;
+      renderTopicControls();
+      QF.Audio.select();
+      return true;
+    } catch (err) {
+      $('topicInfo').textContent = `Failed to parse ${filename}: ${err.message}`;
+      QF.Audio.wrong();
+      return false;
+    }
+  }
+
+  function initTitleScreen() {
+    renderTopicControls();
+    renderStageControls();
+    bindSettingsSegments();
+
+    $('loadCsvBtn').addEventListener('click', () => {
+      QF.Audio.unlock();
+      $('topicFileInput').click();
+    });
+
+    $('topicFileInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadTopicFromText(file.name, String(reader.result || ''));
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    window.addEventListener('dragover', e => e.preventDefault());
+    window.addEventListener('drop', e => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => loadTopicFromText(file.name, String(reader.result || ''));
+      reader.readAsText(file);
+    });
+
+    $('pasteTopicBtn').addEventListener('click', () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      $('pasteModal').classList.add('show');
+    });
+    $('pasteCloseBtn').addEventListener('click', () => $('pasteModal').classList.remove('show'));
+    $('pasteSampleBtn').addEventListener('click', () => {
+      $('pasteArea').value =
+        'question,A,B,C,D,answer\n' +
+        'What is the boiling point of water?,50°C,80°C,100°C,120°C,C\n' +
+        'Which planet has rings?,Mars,Saturn,Venus,Mercury,B\n' +
+        'What is 8 × 9?,64,72,81,63,B\n' +
+        'Which gas do plants absorb?,Oxygen,Nitrogen,Carbon dioxide,Helium,C';
+    });
+    $('pasteSaveBtn').addEventListener('click', () => {
+      const name = ($('pasteNameInput').value || 'Custom Quiz').trim();
+      const raw = $('pasteArea').value || '';
+      if (loadTopicFromText(`${name}.csv`, raw)) {
+        $('pasteModal').classList.remove('show');
+      }
+    });
+
+    onTap($('partsAllBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      const topic = QF.topics[QF.STATE.settings.topicIndex] || QF.topics[0];
+      const parts = Array.isArray(topic.parts) ? topic.parts : [];
+      if (parts.length) {
+        const key = topic.short || topic.name;
+        QF.STATE.settings.selectedParts[key] = parts.map(p => p.code);
+        renderPartControls();
+      }
+    });
+
+    onTap($('partsClearBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      const topic = QF.topics[QF.STATE.settings.topicIndex] || QF.topics[0];
+      const key = topic.short || topic.name;
+      QF.STATE.settings.selectedParts[key] = [];
+      renderPartControls();
+    });
+
+    onTap($('startBtn'), () => {
+      QF.Audio.unlock();
+      const sel = QF.getSelectedDeck(QF.STATE.settings);
+      if (!sel.questions.length) {
+        QF.Audio.wrong();
+        return;
+      }
+      QF.Audio.select();
+      const pm = QF.STATE.settings.playMode || '2p';
+      if (pm === 'online') {
+        openOnlineModal();
+        return;
+      }
+      if (pm === 'solo') {
+        const diff = (QF.STATE.settings.aiDiff || 'normal').toUpperCase();
+        QF.STATE.players[1].name = `CPU (${diff})`;
+        QF.STATE.players[1].ready = true;
+        randomizeSideRoster(1);
+      } else {
+        QF.STATE.players[1].name = QF.STATE.players[1].name || 'TEAM BRAVO';
+        QF.STATE.players[1].ready = false;
+      }
+      QF.STATE.players[0].ready = false;
+      renderSelectScreen();
+      showScreen('select');
+    });
+
+    onTap($('selBackBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        QF.Net.leaveRoom();
+        QF.STATE.settings.playMode = '2p';
+        syncViewportMode();
+      }
+      showScreen('title');
+    });
+
+    onTap($('settingsBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      $('settingsModal').classList.add('show');
+    });
+    onTap($('settingsCloseBtn'), () => {
+      QF.Audio.blip();
+      $('settingsModal').classList.remove('show');
+    });
+
+    const toggleBgm = () => {
+      QF.Audio.unlock();
+      if (QF.STATE.settings.bgmVolume === 'off') {
+        QF.STATE.settings.bgmVolume = 'med';
+        QF.STATE.settings.bgmEnabled = true;
+      } else {
+        QF.STATE.settings.bgmEnabled = !QF.STATE.settings.bgmEnabled;
+      }
+      if (QF.Audio.applySettings) QF.Audio.applySettings();
+      QF.Audio.blip();
+      syncAudioButtons();
+    };
+    const toggleMute = () => {
+      QF.STATE.settings.muted = !QF.STATE.settings.muted;
+      if (!QF.STATE.settings.muted) QF.Audio.unlock();
+      if (QF.Audio.applySettings) QF.Audio.applySettings();
+      syncAudioButtons();
+    };
+    if ($('titleBgmBtn')) onTap($('titleBgmBtn'), toggleBgm);
+    if ($('titleMuteBtn')) onTap($('titleMuteBtn'), toggleMute);
+    if ($('bgmBtn')) onTap($('bgmBtn'), toggleBgm);
+    if ($('titleDraftBtn')) {
+      onTap($('titleDraftBtn'), () => {
+        QF.Audio.unlock();
+        QF.Audio.blip();
+        QF.STATE.settings.powerDraft = QF.STATE.settings.powerDraft === false;
+        syncDraftControls();
+      });
+    }
+    syncDraftControls();
+    syncAudioButtons();
+    initOnlineLobby();
+  }
+
+  function randomizeSideRoster(sideIdx) {
+    const p = QF.STATE.players[sideIdx];
+    const other = QF.STATE.players[1 - sideIdx];
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const forbidden = new Set(teamSize > 1 ? other.team.slice(0, teamSize) : [other.fighterId]);
+    const pool = QF.FIGHTERS.filter(f => !forbidden.has(f.id));
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const picked = (pool.length >= teamSize ? pool : QF.FIGHTERS).slice(0, teamSize);
+    p.team = picked.map(f => f.id);
+    p.fighterId = picked[0].id;
+    p.activeSlot = 0;
+  }
+
+  function openOnlineModal(prefillCode = '', autoJoin = false) {
+    const ov = $('onlineModal');
+    if (!ov) return;
+    if ($('onlineNameInput') && !$('onlineNameInput').value.trim()) {
+      $('onlineNameInput').value = (QF.STATE.players[0].name === 'TEAM ALPHA' ? 'STUDENT' : QF.STATE.players[0].name);
+    }
+    if (prefillCode && $('joinCodeInput')) {
+      $('joinCodeInput').value = prefillCode;
+    }
+    const warn = $('onlineWarn');
+    const available = QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable();
+    if (!available) {
+      if (warn) {
+        warn.style.display = 'block';
+        warn.textContent = 'To battle classmates live on phones, open the hosted online link or run "node server.js" on your Wi-Fi! (Solo vs CPU works offline right now.)';
+      }
+    } else {
+      if (warn) warn.style.display = 'none';
+      QF.Net.connect();
+      if (autoJoin && prefillCode) {
+        QF.Net.joinRoom(prefillCode, $('onlineNameInput')?.value || 'PLAYER 2');
+      }
+    }
+    if ($('onlineForm')) $('onlineForm').style.display = '';
+    if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
+    ov.classList.add('show');
+  }
+
+  function initOnlineLobby() {
+    if (!QF.Net) return;
+
+    QF.Net.onEvent(evt => {
+      const badge = $('onlineCountBadge');
+      if (badge && typeof evt.online === 'number') {
+        badge.textContent = `🟢 ${evt.online} ONLINE`;
+      }
+      if (evt.t === 'stats') {
+        if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
+      } else if (evt.t === 'unavailable' || evt.t === 'err') {
+        const warn = $('onlineWarn');
+        if (warn) {
+          warn.style.display = 'block';
+          warn.textContent = evt.message || 'Connection error.';
+        }
+        if ($('onlineForm')) $('onlineForm').style.display = '';
+        if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
+      } else if (evt.t === 'room_created') {
+        if ($('onlineForm')) $('onlineForm').style.display = 'none';
+        if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'flex';
+        if ($('onlineRoomCode')) $('onlineRoomCode').textContent = evt.code;
+        if ($('copyInviteBtn')) $('copyInviteBtn').style.display = '';
+        if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Send this code or invite link in the group! Waiting for rival...';
+      } else if (evt.t === 'queued') {
+        if ($('onlineForm')) $('onlineForm').style.display = 'none';
+        if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'flex';
+        if ($('onlineRoomCode')) $('onlineRoomCode').textContent = '⚡ MATCH';
+        if ($('copyInviteBtn')) $('copyInviteBtn').style.display = 'none';
+        if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Looking for an online classmate...';
+      } else if (evt.t === 'left') {
+        if ($('onlineForm')) $('onlineForm').style.display = '';
+        if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
+      } else if (evt.t === 'room_ready') {
+        $('onlineModal')?.classList.remove('show');
+        QF.STATE.settings.playMode = 'online';
+        QF.STATE.settings.teamMode = evt.teamMode || QF.STATE.settings.teamMode || '1v1';
+        QF.STATE.players[0].name = evt.hostName || 'PLAYER 1';
+        QF.STATE.players[1].name = evt.guestName || 'PLAYER 2';
+        QF.STATE.players[0].ready = false;
+        QF.STATE.players[1].ready = false;
+        sanitizeTeamSelection();
+        syncViewportMode();
+        renderSelectScreen();
+        showScreen('select');
+        if (evt.side === 0) {
+          QF.Net.sendRelay({
+            ev: 'sync_lobby',
+            p0: QF.STATE.players[0],
+            p1: QF.STATE.players[1],
+            topicIndex: QF.STATE.settings.topicIndex,
+            selectedParts: QF.STATE.settings.selectedParts,
+            teamMode: QF.STATE.settings.teamMode,
+            powerDraft: QF.STATE.settings.powerDraft,
+            arenaEvents: QF.STATE.settings.arenaEvents
+          });
+        }
+      } else if (evt.t === 'peer_left' || (evt.t === 'disconnected' && evt.wasMatched)) {
+        if (QF.STATE.screen === 'select' || QF.STATE.screen === 'vsScreen' || QF.STATE.screen === 'battle' || QF.STATE.screen === 'result') {
+          QF.Battle.stopMatch();
+          QF.STATE.settings.playMode = 'solo';
+          syncViewportMode();
+          showScreen('title');
+          openOnlineModal();
+          const warn = $('onlineWarn');
+          if (warn) {
+            warn.style.display = 'block';
+            warn.textContent = 'Your opponent disconnected! Start another room or Quick Match.';
+          }
+        }
+      } else if (evt.t === 'relay' && evt.data) {
+        handleNetRelay(evt.data);
+      }
+    });
+
+    onTap($('onlineCloseBtn'), () => {
+      QF.Audio.blip();
+      $('onlineModal')?.classList.remove('show');
+    });
+    onTap($('quickMatchBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
+      QF.Net.quickMatch($('onlineNameInput')?.value || 'STUDENT', QF.STATE.settings.teamMode);
+    });
+    onTap($('createRoomBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
+      QF.Net.createRoom($('onlineNameInput')?.value || 'PLAYER 1', QF.STATE.settings.teamMode);
+    });
+    onTap($('joinRoomBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
+      QF.Net.joinRoom($('joinCodeInput')?.value || '', $('onlineNameInput')?.value || 'PLAYER 2');
+    });
+    onTap($('copyInviteBtn'), () => {
+      const link = QF.Net.getInviteUrl();
+      if (!link) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(() => {
+          if ($('copyInviteBtn')) $('copyInviteBtn').textContent = '✓ LINK COPIED!';
+          setTimeout(() => { if ($('copyInviteBtn')) $('copyInviteBtn').textContent = '📋 COPY INVITE LINK'; }, 1800);
+        }).catch(() => {});
+      }
+      if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = `Invite: ${link}`;
+    });
+    onTap($('onlineCancelBtn'), () => {
+      QF.Audio.blip();
+      QF.Net.leaveRoom();
+      if ($('onlineForm')) $('onlineForm').style.display = '';
+      if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
+    });
+  }
+
+  function handleNetRelay(data) {
+    if (!data || !data.ev) return;
+    if (data.ev === 'sync_lobby' && QF.Net.isGuest()) {
+      if (typeof data.topicIndex === 'number') QF.STATE.settings.topicIndex = data.topicIndex;
+      if (data.selectedParts) QF.STATE.settings.selectedParts = data.selectedParts;
+      if (data.teamMode) QF.STATE.settings.teamMode = data.teamMode;
+      if (typeof data.powerDraft === 'boolean') QF.STATE.settings.powerDraft = data.powerDraft;
+      if (typeof data.arenaEvents === 'boolean') QF.STATE.settings.arenaEvents = data.arenaEvents;
+      if (data.p0) QF.STATE.players[0] = data.p0;
+      if (data.p1) QF.STATE.players[1] = data.p1;
+      renderSelectScreen();
+    } else if (data.ev === 'pick') {
+      const s = data.side === 1 ? 1 : 0;
+      if (data.player) QF.STATE.players[s] = data.player;
+      renderSelectScreen();
+      if (QF.Net.isHost() && QF.STATE.players[0].ready && QF.STATE.players[1].ready) {
+        QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+        launchVSIntro();
+      }
+    } else if (data.ev === 'vs_intro' && QF.Net.isGuest()) {
+      if (data.p0) QF.STATE.players[0] = data.p0;
+      if (data.p1) QF.STATE.players[1] = data.p1;
+      launchVSIntro(true);
+    } else if (data.ev === 'match_init' && QF.Net.isGuest()) {
+      clearTimeout(vsTimeout);
+      showScreen('battle');
+      QF.Battle.startGuestMatch(data.snap);
+    } else if (data.ev === 'snap' && QF.Net.isGuest()) {
+      if (QF.STATE.screen !== 'battle') showScreen('battle');
+      QF.Battle.applyRemoteSnapshot(data.snap);
+    } else if (data.ev === 'fx' && QF.Net.isGuest()) {
+      QF.Battle.handleRemoteFX(data.fx);
+    } else if (data.ev === 'action' && QF.Net.isHost()) {
+      QF.Battle.handleRemoteAction(data);
+    } else if (data.ev === 'reselect') {
+      QF.Battle.stopMatch();
+      QF.STATE.players[0].ready = false;
+      QF.STATE.players[1].ready = false;
+      renderSelectScreen();
+      showScreen('select');
+    } else if (data.ev === 'rematch' && QF.Net.isHost()) {
+      QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+      launchVSIntro();
+    }
+  }
+
+  function renderSelectSide(sideIdx) {
+    const p = QF.STATE.players[sideIdx];
+    const other = QF.STATE.players[1 - sideIdx];
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const isRelay = teamSize > 1;
+    if (isRelay) sanitizeTeamSelection();
+
+    const activeSlot = isRelay ? Math.min(teamSize - 1, p.activeSlot || 0) : 0;
+    const currentId = isRelay ? p.team[activeSlot] : p.fighterId;
+    p.fighterId = currentId;
+
+    const fighter = QF.FIGHTERS.find(f => f.id === currentId) || QF.FIGHTERS[0];
+    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, 'idle');
+    const el = $(sideIdx === 0 ? 'sel1' : 'sel2');
+    el.classList.toggle('is-relay', isRelay);
+    const arch = (QF.ARCHETYPES && QF.ARCHETYPES[fighter.archetype]) || (QF.ARCHETYPES && QF.ARCHETYPES.balance) || { icon: '⚖️', label: 'BALANCE', color: '#10b981', desc: '' };
+    const trueHp = Math.max(40, Math.round(QF.STATE.settings.hp * (fighter.hpMult || 1)));
+    const st = fighter.stats || { hp: 85, atk: 88, spd: 88 };
+
+    let slotsHtml = '';
+    if (isRelay) {
+      slotsHtml = `
+        <div class="team-slots" aria-label="Team Roster Slots">
+          ${p.team.slice(0, teamSize).map((fid, sIdx) => {
+            const sf = QF.FIGHTERS.find(x => x.id === fid) || QF.FIGHTERS[0];
+            const sfHp = Math.max(40, Math.round(QF.STATE.settings.hp * (sf.hpMult || 1)));
+            const sfArchKey = sf.archetype || 'balance';
+            return `
+              <button type="button" class="team-slot ${sIdx === activeSlot ? 'active' : ''}" data-slot="${sIdx}" data-arch="${sfArchKey}">
+                <span class="ts-num">#${sIdx + 1}</span>
+                <span class="ts-pic face-crop">${faceImgHtml(sf)}</span>
+                <span class="ts-meta"><b>${escapeHtml(sf.short)}</b><small>${sfHp} HP</small></span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    el.innerHTML = `
+      <div class="pn">
+        <b>P${sideIdx + 1}</b>
+        <input type="text" maxlength="16" value="${escapeAttr(p.name)}" aria-label="Player ${sideIdx + 1} Name">
+        <button class="btn small alt kb-open-btn" title="On-screen Keyboard">EDIT</button>
+      </div>
+      <div class="quote-bubble">“${escapeHtml(fighter.quote)}”</div>
+      <div class="sel-hero">
+        <div class="sel-kanji">${fighter.seal}</div>
+        <div class="preview" style="--glow:${fighter.glow}">
+          <div class="sel-ring"></div>
+          <img src="${imgUrl}" alt="${fighter.name}">
+        </div>
+        <div class="cinfo" data-arch="${fighter.archetype || 'balance'}">
+          <div class="cinfo-badges">
+            <span class="arch-tag" data-arch="${fighter.archetype || 'balance'}" style="--ac:${arch.color}">${arch.icon} ${arch.label}</span>
+            <span class="elem-tag" style="background:${fighter.color}">${fighter.element}</span>
+            <span class="hp-tag">${trueHp} HP</span>
+          </div>
+          <h3 style="color:${fighter.accent}">${fighter.name}</h3>
+          <div class="ctitle">${fighter.title}${arch.desc ? ` • <span class="arch-role-note">${escapeHtml(arch.desc)}</span>` : ''}</div>
+          <div class="stat-bars">
+            <div class="sbar"><span>HP</span><i><b style="width:${st.hp}%;background:#22c55e"></b></i></div>
+            <div class="sbar"><span>ATK</span><i><b style="width:${st.atk}%;background:#ef4444"></b></i></div>
+            <div class="sbar"><span>SPD</span><i><b style="width:${st.spd}%;background:#38bdf8"></b></i></div>
+          </div>
+          <div class="movelist">
+            <div class="mv passive"><b>${fighter.passiveIcon || '⭐'} ${fighter.passiveName} • PASSIVE</b><small>${fighter.passiveDesc}</small></div>
+            <div class="mv skill"><b>${fighter.skillIcon} ${fighter.skillName} • 50% SKILL</b><small>${fighter.skillDesc}</small></div>
+            <div class="mv super"><b>${fighter.superIcon} ${fighter.superName} • 100% SUPER</b><small>${fighter.superDesc}</small></div>
+            ${fighter.awaken ? `<div class="mv awaken"><b>${fighter.awaken.badge.split(' ')[0]} ${fighter.awaken.name} • AWAKEN</b><small>${fighter.awaken.desc}</small></div>` : ''}
+          </div>
+        </div>
+      </div>
+      ${slotsHtml}
+      <div class="arch-legend" aria-label="Fighter Attributes">
+        <span class="al-chip" data-arch="attack">⚔️ ATTACK</span>
+        <span class="al-chip" data-arch="defense">🛡️ DEFENSE</span>
+        <span class="al-chip" data-arch="balance">⚖️ BALANCE</span>
+        <span class="al-chip" data-arch="trick">🎲 TRICK</span>
+      </div>
+      <div class="arch-cycle-hint">⚔️ ATTACK &gt; 🎲 TRICK &gt; 🛡️ DEFENSE &gt; ⚔️ ATTACK • ⚖️ BALANCE: +10% ⚡</div>
+      <div class="thumbs"></div>
+      <button class="btn big readybtn ${p.ready ? 'ready' : ''}">${p.ready ? '✓ READY!' : (isRelay ? `LOCK IN TEAM (${teamSize}v${teamSize})` : 'LOCK IN FIGHTER')}</button>
+    `;
+
+    const input = el.querySelector('input');
+    input.addEventListener('input', () => {
+      p.name = input.value.toUpperCase() || `PLAYER ${sideIdx + 1}`;
+    });
+
+    onTap(el.querySelector('.kb-open-btn'), () => openKeyboard(sideIdx));
+
+    if (isRelay) {
+      el.querySelectorAll('.team-slot').forEach(slotBtn => {
+        onTap(slotBtn, () => {
+          QF.Audio.unlock();
+          QF.Audio.blip();
+          p.activeSlot = Number(slotBtn.dataset.slot) || 0;
+          p.fighterId = p.team[p.activeSlot];
+          renderSelectSide(sideIdx);
+        });
+      });
+    }
+
+    const activeIds = new Set();
+    if (isRelay) {
+      p.team.slice(0, teamSize).forEach((id, idx) => { if (idx !== activeSlot) activeIds.add(id); });
+      other.team.slice(0, teamSize).forEach(id => activeIds.add(id));
+    } else {
+      activeIds.add(other.fighterId);
+    }
+
+    const thumbs = el.querySelector('.thumbs');
+    QF.FIGHTERS.forEach(f => {
+      const t = document.createElement('button');
+      const isSelected = f.id === fighter.id;
+      const isTaken = activeIds.has(f.id);
+      const archKey = f.archetype || 'balance';
+      const fArch = (QF.ARCHETYPES && QF.ARCHETYPES[archKey]) || (QF.ARCHETYPES && QF.ARCHETYPES.balance) || { icon: '⚖️', label: 'BALANCE' };
+      t.type = 'button';
+      t.className = `thumb ${isSelected ? 'on' : ''} ${isTaken ? 'taken' : ''}`;
+      t.dataset.arch = archKey;
+      t.innerHTML = `
+        <span class="thumb-arch" title="${escapeAttr(fArch.label)}">${fArch.icon}</span>
+        <span class="thumb-pic face-crop">${faceImgHtml(f)}</span>
+        <span class="thumb-name">${escapeHtml(f.short)}</span>
+      `;
+      onTap(t, () => {
+        QF.Audio.unlock();
+        if (QF.Net && QF.Net.isOnline && QF.Net.isOnline() && sideIdx !== QF.getLocalSide()) return;
+        if (p.ready) p.ready = false;
+        if (isTaken && !isSelected) {
+          QF.Audio.wrong();
+          return;
+        }
+        if (isRelay) {
+          p.team[activeSlot] = f.id;
+          p.activeSlot = (activeSlot + 1) % teamSize;
+          p.fighterId = p.team[p.activeSlot];
+        } else {
+          p.fighterId = f.id;
+        }
+        QF.Audio.select();
+        renderSelectSide(0);
+        renderSelectSide(1);
+        if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+          QF.Net.sendRelay({ ev: 'pick', side: sideIdx, player: QF.STATE.players[sideIdx] });
+        }
+      });
+      thumbs.appendChild(t);
+    });
+
+    onTap(el.querySelector('.readybtn'), () => {
+      QF.Audio.unlock();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline() && sideIdx !== QF.getLocalSide()) return;
+      p.name = (input.value || `TEAM ${sideIdx === 0 ? 'ALPHA' : 'BRAVO'}`).trim().toUpperCase();
+      p.ready = !p.ready;
+      QF.Audio.select();
+      renderSelectSide(sideIdx);
+
+      if (QF.STATE.settings.playMode === 'solo' && sideIdx === 0) {
+        QF.STATE.players[1].ready = true;
+        launchVSIntro();
+        return;
+      }
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        QF.Net.sendRelay({ ev: 'pick', side: sideIdx, player: QF.STATE.players[sideIdx] });
+        if (QF.Net.isHost() && QF.STATE.players[0].ready && QF.STATE.players[1].ready) {
+          QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+          launchVSIntro();
+        }
+        return;
+      }
+      if (QF.STATE.players[0].ready && QF.STATE.players[1].ready) {
+        launchVSIntro();
+      }
+    });
+    updateSelectMatchup();
+    renderRivalBar();
+  }
+
+  function renderRivalBar() {
+    const bar = $('rivalBar');
+    if (!bar) return;
+    const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
+    const localSide = QF.getLocalSide ? QF.getLocalSide() : 0;
+    const rivalSide = 1 - localSide;
+    const rPlayer = QF.STATE.players[rivalSide];
+    const lPlayer = QF.STATE.players[localSide];
+    const ts = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const rfId = ts > 1 ? (rPlayer.team[0] || rPlayer.fighterId) : rPlayer.fighterId;
+    const lfId = ts > 1 ? (lPlayer.team[lPlayer.activeSlot || 0] || lPlayer.fighterId) : lPlayer.fighterId;
+    const rf = QF.FIGHTERS.find(x => x.id === rfId) || QF.FIGHTERS[1];
+    const lf = QF.FIGHTERS.find(x => x.id === lfId) || QF.FIGHTERS[0];
+    const arch = QF.ARCHETYPES[rf.archetype] || QF.ARCHETYPES.balance;
+    const mu = QF.getAttributeMatchup ? QF.getAttributeMatchup(lf.archetype, rf.archetype) : { relation: 'neutral' };
+    const muTag = mu.relation === 'adv'
+      ? '<span class="rb-mu adv">▲ YOU +20% DMG</span>'
+      : mu.relation === 'weak'
+        ? '<span class="rb-mu weak">▼ RIVAL +20% DMG</span>'
+        : mu.relation === 'steady'
+          ? '<span class="rb-mu steady">⚖️ YOU +10% ⚡</span>'
+          : '<span class="rb-mu">⚖️ EVEN</span>';
+    const rightCtrl = pm === 'online'
+      ? `<span class="rb-room">ROOM ${escapeHtml(QF.Net.getRoomCode() || '----')}</span><span class="rb-status ${rPlayer.ready ? 'ok' : ''}">${rPlayer.ready ? '✓ READY' : 'PICKING...'}</span>`
+      : pm === 'solo'
+        ? `<button type="button" id="rerollRivalBtn" class="btn small alt">🎲 RIVAL</button>`
+        : `<span class="rb-status">${escapeHtml(rPlayer.name)}</span>`;
+    bar.innerHTML = `
+      <span class="rb-pic face-crop">${faceImgHtml(rf)}</span>
+      <span class="rb-info"><b>RIVAL: ${escapeHtml(rPlayer.name)}</b><small>${escapeHtml(rf.short)} • ${arch.icon} ${arch.label}</small></span>
+      ${muTag}
+      <span class="rb-right">${rightCtrl}</span>
+    `;
+    const rBtn = $('rerollRivalBtn');
+    if (rBtn) {
+      onTap(rBtn, () => {
+        QF.Audio.unlock();
+        QF.Audio.blip();
+        randomizeSideRoster(1);
+        renderSelectScreen();
+      });
+    }
+  }
+
+  function updateSelectMatchup() {
+    const el = $('selMatchup');
+    if (!el || !QF.getAttributeMatchup) return;
+    const ts = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const p0 = QF.STATE.players[0];
+    const p1 = QF.STATE.players[1];
+    const id0 = ts > 1 ? (p0.team[p0.activeSlot || 0] || p0.fighterId) : p0.fighterId;
+    const id1 = ts > 1 ? (p1.team[p1.activeSlot || 0] || p1.fighterId) : p1.fighterId;
+    const f0 = QF.FIGHTERS.find(f => f.id === id0) || QF.FIGHTERS[0];
+    const f1 = QF.FIGHTERS.find(f => f.id === id1) || QF.FIGHTERS[1];
+    const m0 = QF.getAttributeMatchup(f0.archetype, f1.archetype);
+    const a0 = QF.ARCHETYPES[f0.archetype] || QF.ARCHETYPES.balance;
+    const a1 = QF.ARCHETYPES[f1.archetype] || QF.ARCHETYPES.balance;
+    if (m0.relation === 'adv') {
+      el.dataset.arch = f0.archetype;
+      el.textContent = `← ${a0.icon} P1 +20% DMG`;
+    } else if (m0.relation === 'weak') {
+      el.dataset.arch = f1.archetype;
+      el.textContent = `P2 +20% DMG ${a1.icon} →`;
+    } else if (f0.archetype === 'balance' && f1.archetype !== 'balance') {
+      el.dataset.arch = 'balance';
+      el.textContent = `← ⚖️ P1 +10% ⚡`;
+    } else if (f1.archetype === 'balance' && f0.archetype !== 'balance') {
+      el.dataset.arch = 'balance';
+      el.textContent = `P2 +10% ⚡ ⚖️ →`;
+    } else {
+      el.dataset.arch = 'neutral';
+      el.textContent = `⚖️ EVEN MATCHUP`;
+    }
+  }
+
+  function renderSelectScreen() {
+    renderSelectSide(0);
+    renderSelectSide(1);
+  }
+
+  function enterBattleNow() {
+    clearTimeout(vsTimeout);
+    if (QF.STATE.screen !== 'vsScreen') return;
+    if (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) return;
+    showScreen('battle');
+    QF.Battle.startMatch();
+  }
+
+  function launchVSIntro(isGuestMirror = false) {
+    const p0 = QF.STATE.players[0];
+    const p1 = QF.STATE.players[1];
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(QF.STATE.settings) : 1;
+    const isRelay = teamSize > 1;
+    if (isRelay) sanitizeTeamSelection();
+
+    const getSquadNames = (p, fallback) => {
+      if (!isRelay) return '';
+      const names = p.team.slice(0, teamSize).map(id => (QF.FIGHTERS.find(f => f.id === id) || QF.FIGHTERS[0]).short);
+      return `<div class="vs-squad">SQUAD: ${escapeHtml(names.join(' → '))}</div>`;
+    };
+
+    const f0 = QF.FIGHTERS.find(f => f.id === (isRelay ? p0.team[0] : p0.fighterId)) || QF.FIGHTERS[0];
+    const f1 = QF.FIGHTERS.find(f => f.id === (isRelay ? p1.team[0] : p1.fighterId)) || QF.FIGHTERS[1];
+    const sel = QF.getSelectedDeck(QF.STATE.settings);
+
+    $('vsLeft').innerHTML = `
+      <img src="${QF.Characters.getSpriteUrl(f0.id, 'attack')}" alt="${f0.name}">
+      <div class="vs-meta">
+        <h3>${escapeHtml(p0.name)}</h3>
+        <p>${f0.name} • ${f0.element}</p>
+        ${getSquadNames(p0)}
+        <div class="vsq">“${escapeHtml(f0.quote)}”</div>
+      </div>
+    `;
+    $('vsRight').innerHTML = `
+      <img src="${QF.Characters.getSpriteUrl(f1.id, 'attack')}" alt="${f1.name}">
+      <div class="vs-meta">
+        <h3>${escapeHtml(p1.name)}</h3>
+        <p>${f1.name} • ${f1.element}</p>
+        ${getSquadNames(p1)}
+        <div class="vsq">“${escapeHtml(f1.quote)}”</div>
+      </div>
+    `;
+    const modeTag = isRelay ? `${teamSize}v${teamSize} RELAY • ` : '';
+    $('vsTopic').textContent = `${modeTag}TOPIC: ${sel.name.toUpperCase()} (${sel.questions.length} Qs)`;
+
+    showScreen('vsScreen');
+    QF.Audio.vs();
+
+    clearTimeout(vsTimeout);
+    if (!isGuestMirror) {
+      vsTimeout = setTimeout(enterBattleNow, 2100);
+    }
+  }
+
+  function initKeyboard() {
+    const rows = [
+      ['1','2','3','4','5','6','7','8','9','0'],
+      ['Q','W','E','R','T','Y','U','I','O','P'],
+      ['A','S','D','F','G','H','J','K','L','-'],
+      ['Z','X','C','V','B','N','M','⌫','SPACE','DONE']
+    ];
+    const keysEl = $('kbKeys');
+    rows.forEach(r => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'kb-row';
+      r.forEach(k => {
+        const b = document.createElement('button');
+        b.className = 'kb-key';
+        b.textContent = k === 'SPACE' ? '␣' : k;
+        if (k === 'SPACE' || k === 'DONE' || k === '⌫') b.classList.add('wide');
+        if (k === 'DONE') b.classList.add('ok');
+        onTap(b, () => {
+          QF.Audio.blip();
+          if (k === 'DONE') {
+            commitKeyboard();
+          } else if (k === '⌫') {
+            kbBuffer = kbBuffer.slice(0, -1);
+            $('kbDisplay').textContent = kbBuffer || ' ';
+          } else if (k === 'SPACE') {
+            if (kbBuffer.length < 16) kbBuffer += ' ';
+            $('kbDisplay').textContent = kbBuffer;
+          } else {
+            if (kbBuffer.length < 16) kbBuffer += k;
+            $('kbDisplay').textContent = kbBuffer;
+          }
+        });
+        rowEl.appendChild(b);
+      });
+      keysEl.appendChild(rowEl);
+    });
+
+    const presets = ['TEAM ALPHA', 'TEAM BRAVO', 'GROUP 1', 'GROUP 2', 'POETS', 'SWIFTIES', 'AI LAB', 'LEGENDS'];
+    const pEl = $('kbPresets');
+    presets.forEach(name => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      onTap(b, () => {
+        QF.Audio.select();
+        kbBuffer = name;
+        commitKeyboard();
+      });
+      pEl.appendChild(b);
+    });
+
+    onTap($('kbCloseBtn'), () => $('kbModal').classList.remove('show'));
+  }
+
+  function openKeyboard(sideIdx) {
+    kbTargetSide = sideIdx;
+    kbBuffer = QF.STATE.players[sideIdx].name || '';
+    $('kbTitle').textContent = `ENTER PLAYER ${sideIdx + 1} / TEAM NAME`;
+    $('kbDisplay').textContent = kbBuffer || ' ';
+    $('kbModal').classList.add('show');
+  }
+
+  function commitKeyboard() {
+    const clean = kbBuffer.trim().toUpperCase();
+    if (clean) QF.STATE.players[kbTargetSide].name = clean;
+    $('kbModal').classList.remove('show');
+    renderSelectSide(kbTargetSide);
+  }
+
+  function syncSideIdentity(match, sideIdx) {
+    const s = match.sides[sideIdx];
+    const hpEl = $(sideIdx === 0 ? 'hp1' : 'hp2');
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    const archKey = s.fighter.archetype || 'balance';
+    const arch = (QF.ARCHETYPES && QF.ARCHETYPES[archKey]) || { icon: '⚖️', label: s.fighter.element };
+    hpEl.dataset.arch = archKey;
+    if (panel) panel.dataset.arch = archKey;
+    const barEl = hpEl.querySelector('.bar');
+    if (barEl) {
+      const segs = Math.max(3, Math.round((s.maxHp || 100) / 25));
+      barEl.style.setProperty('--hp-segs', String(segs));
+    }
+    hpEl.querySelector('.hp-titles b').textContent = s.name;
+    $(sideIdx === 0 ? 'hudSub1' : 'hudSub2').textContent = `${s.fighter.short} • ${arch.icon} ${arch.label}`;
+    $(sideIdx === 0 ? 'hudSeal1' : 'hudSeal2').textContent = s.fighter.seal;
+    const picEl = $(sideIdx === 0 ? 'hudPic1' : 'hudPic2');
+    picEl.style.setProperty('--fcolor', s.fighter.color);
+    picEl.style.setProperty('--fglow', s.fighter.glow);
+    const faceEl = picEl.querySelector('.hud-face');
+    const seedActive = (s.awakenTimer || 0) > 0;
+    const targetSrc = QF.Characters.getSpriteUrl(s.fighter.id, 'idle', seedActive);
+    faceEl.classList.add('face-crop');
+    faceEl.style.backgroundImage = 'none';
+    faceEl.dataset.seedSrc = targetSrc;
+    faceEl.innerHTML = faceImgHtml(s.fighter, seedActive);
+  }
+
+  function renderRelayBench(match, s, i) {
+    const hpEl = $(i === 0 ? 'hp1' : 'hp2');
+    const winsEl = hpEl.querySelector('.wins');
+    if (!winsEl) return;
+    if (!match.isRelay) {
+      delete winsEl.dataset.benchSig;
+      if (winsEl.classList.contains('bench-row') || winsEl.children.length !== match.winsRequired) {
+        winsEl.classList.remove('bench-row');
+        winsEl.innerHTML = '';
+        for (let w = 0; w < match.winsRequired; w++) {
+          winsEl.appendChild(document.createElement('i'));
+        }
+      }
+      winsEl.querySelectorAll('i').forEach((orb, idx) => orb.classList.toggle('w', idx < s.wins));
+      return;
+    }
+
+    winsEl.classList.add('bench-row');
+    const sig = s.roster.map(slot => slot.fighter.id).join(',');
+    if (winsEl.dataset.benchSig !== sig) {
+      winsEl.dataset.benchSig = sig;
+      winsEl.innerHTML = s.roster.map((slot, rIdx) => `
+        <button type="button" class="bench-chip" data-slot="${rIdx}" data-arch="${slot.fighter.archetype || 'balance'}" title="${escapeAttr(slot.fighter.short)}">
+          <span class="b-face face-crop">${faceImgHtml(slot.fighter)}</span>
+          <span class="b-hp"><b style="width:100%"></b></span>
+          <em class="b-ko" style="display:none">KO</em>
+        </button>
+      `).join('');
+
+      winsEl.querySelectorAll('.bench-chip').forEach(btn => {
+        onTap(btn, () => {
+          const slotIdx = Number(btn.dataset.slot);
+          const curMatch = QF.Battle.getMatch();
+          const curSide = curMatch && curMatch.sides && curMatch.sides[i];
+          const slot = curSide && curSide.roster && curSide.roster[slotIdx];
+          if (!slot || slotIdx === curSide.activeIdx || slot.ko || slot.hp <= 0) return;
+          QF.Audio.unlock();
+          QF.Battle.tagSwitch(i, slotIdx);
+        });
+      });
+    }
+
+    const chips = winsEl.querySelectorAll('.bench-chip');
+    s.roster.forEach((slot, rIdx) => {
+      const chip = chips[rIdx];
+      if (!chip) return;
+      const isAct = rIdx === s.activeIdx;
+      const pct = Math.max(0, Math.min(100, (slot.hp / slot.maxHp) * 100));
+      const canTap = !isAct && !slot.ko && slot.hp > 0;
+      chip.classList.toggle('active', isAct);
+      chip.classList.toggle('ko', Boolean(slot.ko));
+      chip.classList.toggle('ready-tag', canTap);
+      chip.title = `${slot.fighter.short} (${Math.ceil(slot.hp)}/${slot.maxHp})`;
+      const hpBar = chip.querySelector('.b-hp b');
+      if (hpBar) hpBar.style.width = `${pct}%`;
+      const koEl = chip.querySelector('.b-ko');
+      if (koEl) koEl.style.display = slot.ko ? 'flex' : 'none';
+    });
+  }
+
+  function initBattleHUD(match) {
+    match.sides.forEach((s, i) => {
+      syncSideIdentity(match, i);
+      renderRelayBench(match, s, i);
+    });
+    updateClock(match.roundTimeLeft, match.roundTimeMax);
+    updateBattleHUD(match);
+    syncArenaLayout(true);
+  }
+
+  function renderBuffs(s) {
+    const pills = [];
+    if (s.awakenTimer > 0 && s.fighter.awaken) {
+      pills.push({ text: `🔥 ${s.fighter.awaken.short} ${Math.ceil(s.awakenTimer)}s`, cls: '' });
+    }
+    if (s.shield > 0) pills.push({ text: `🛡️ ${Math.round(s.shield * 100)}% GUARD`, cls: '' });
+    if (s.powerBuff > 0) pills.push({ text: `⚡ +${s.powerBuff} DMG`, cls: '' });
+    if (s.crescendoBonus > 0) pills.push({ text: `🎼 +${s.crescendoBonus} CRESCENDO`, cls: '' });
+    if (s.speedBuffTimer > 0) pills.push({ text: `🚗 TURBO ${Math.ceil(s.speedBuffTimer)}s`, cls: '' });
+    if (s.freezeTimer > 0) pills.push({ text: `⏳ FREEZE ${Math.ceil(s.freezeTimer)}s`, cls: '' });
+    if (s.counterActive) pills.push({ text: `⚡ AMBUSH COUNTER`, cls: '' });
+    if (s.hintReady) pills.push({ text: `🎭 50/50 NEXT`, cls: '' });
+    if (s.fogTimer > 0) pills.push({ text: `🌫️ FOG ${Math.ceil(s.fogTimer)}s`, cls: 'debuff' });
+    if (s.overclockTimer > 0) pills.push({ text: `🔥 OVERCLOCK ${Math.ceil(s.overclockTimer)}s`, cls: 'debuff' });
+    if (s.curseType) pills.push({ text: s.curseType === 'failure' ? `🩴 FAILURE CURSE!` : `🎭 TRAGIC CURSE!`, cls: 'debuff' });
+    $(s.side === 0 ? 'buffs1' : 'buffs2').innerHTML = pills.map(p => `<span class="buff-pill ${p.cls}">${p.text}</span>`).join('');
+  }
+
+  function syncPanelSabotage(sideIdx, s) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel || !s) return;
+    panel.classList.toggle('sabotage-fog', (s.fogTimer || 0) > 0);
+    panel.classList.toggle('sabotage-overclock', (s.overclockTimer || 0) > 0);
+    panel.classList.toggle('sabotage-curse', Boolean(s.curseType));
+  }
+
+  function shuffleChoices(sideIdx) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel) return;
+    const wrap = panel.querySelector('.answers');
+    if (!wrap) return;
+    const btns = Array.from(wrap.querySelectorAll('button'));
+    if (btns.length < 2) return;
+    for (let i = btns.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [btns[i], btns[j]] = [btns[j], btns[i]];
+    }
+    const letters = ['A', 'B', 'C', 'D'];
+    wrap.innerHTML = '';
+    btns.forEach((btn, idx) => {
+      const b = btn.querySelector('b');
+      if (b) b.textContent = letters[idx] || '?';
+      btn.classList.remove('shuffle-pop');
+      void btn.offsetWidth;
+      btn.classList.add('shuffle-pop');
+      wrap.appendChild(btn);
+    });
+  }
+
+  function syncActionButtons(panel, s) {
+    const skBtn = panel.querySelector('.skill-btn');
+    const suBtn = panel.querySelector('.super-btn');
+    const awBtn = panel.querySelector('.awaken-btn');
+    const meter = Math.max(0, Math.min(100, s.meter));
+    if (skBtn) {
+      const ready = meter >= 50 && s.lockout <= 0;
+      const fillPct = Math.min(100, (meter / 50) * 100);
+      const fillEl = skBtn.querySelector('.act-fill');
+      const badgeEl = skBtn.querySelector('.tap-badge');
+      if (fillEl) fillEl.style.width = `${fillPct}%`;
+      if (badgeEl) badgeEl.textContent = ready ? '⚡ TAP!' : `${Math.round(meter)}/50%`;
+      skBtn.classList.toggle('ready', ready);
+    }
+    if (suBtn) {
+      const ready = meter >= 100 && s.lockout <= 0;
+      const fillEl = suBtn.querySelector('.act-fill');
+      const badgeEl = suBtn.querySelector('.tap-badge');
+      if (fillEl) fillEl.style.width = `${meter}%`;
+      if (badgeEl) badgeEl.textContent = ready ? '🔥 TAP!' : `${Math.round(meter)}%`;
+      suBtn.classList.toggle('ready', ready);
+    }
+    if (awBtn && s.fighter.awaken) {
+      const awMeter = Math.max(0, Math.min(100, s.awakenMeter || 0));
+      const isActive = (s.awakenTimer || 0) > 0;
+      const ready = !isActive && awMeter >= 100 && s.lockout <= 0;
+      const fillEl = awBtn.querySelector('.act-fill');
+      const badgeEl = awBtn.querySelector('.tap-badge');
+      const fillPct = isActive ? Math.max(0, Math.min(100, (s.awakenTimer / (s.awakenMax || 14)) * 100)) : awMeter;
+      if (fillEl) fillEl.style.width = `${fillPct}%`;
+      if (badgeEl) {
+        badgeEl.textContent = isActive ? `ACTIVE ${Math.ceil(s.awakenTimer)}s` : ready ? '🔥 AWAKEN!' : `${Math.round(awMeter)}%`;
+      }
+      awBtn.classList.toggle('ready', ready);
+      awBtn.classList.toggle('active', isActive);
+    }
+    const tagBtn = panel.querySelector('.tag-btn');
+    if (tagBtn) {
+      const match = QF.Battle.getMatch();
+      const opp = match && match.sides && match.sides[1 - s.side];
+      const curMatchup = (QF.getAttributeMatchup && opp)
+        ? QF.getAttributeMatchup(s.fighter.archetype, opp.fighter.archetype)
+        : { relation: 'neutral' };
+      const hasAdvBench = (curMatchup.relation === 'weak' && QF.getAttributeMatchup && opp && Array.isArray(s.roster))
+        ? s.roster.some((slot, idx) => idx !== s.activeIdx && !slot.ko && slot.hp > 0 && QF.getAttributeMatchup(slot.fighter.archetype, opp.fighter.archetype).relation === 'adv')
+        : false;
+      const hasBench = Array.isArray(s.roster) && s.roster.some((slot, idx) => idx !== s.activeIdx && !slot.ko && slot.hp > 0);
+      const cd = Math.ceil(s.tagCooldown || 0);
+      const ready = hasBench && cd <= 0 && s.lockout <= 0 && s.hp > 0;
+      tagBtn.classList.toggle('ready', ready);
+      tagBtn.classList.toggle('disabled', !ready);
+      tagBtn.classList.toggle('counter-hint', Boolean(ready && hasAdvBench));
+      tagBtn.textContent = !hasBench ? '🔄 LAST' : cd > 0 ? `🔄 ${cd}s` : (ready && hasAdvBench) ? '🔄 COUNTER!' : '🔄 TAG';
+    }
+    const stanceBtn = panel.querySelector('.stance-btn');
+    const st = s.stance || 'normal';
+    if (stanceBtn) {
+      const disabled = s.lockout > 0 || s.hp <= 0;
+      stanceBtn.dataset.stance = st;
+      stanceBtn.classList.toggle('disabled', disabled);
+      stanceBtn.textContent = st === 'fury' ? '⚔️ FURY' : st === 'guard' ? '🛡️ GRD' : '⚖️ STD';
+      stanceBtn.title = st === 'fury'
+        ? 'Fury Stance: +25% DMG dealt, +20% taken (Tap to switch)'
+        : st === 'guard'
+          ? 'Guard Stance: -30% DMG taken, +25% Chakra (Tap to switch)'
+          : 'Standard Stance (Tap to switch Fury / Guard)';
+    }
+    panel.classList.toggle('stance-fury', st === 'fury');
+    panel.classList.toggle('stance-guard', st === 'guard');
+    const betBtn = panel.querySelector('.bet-btn');
+    if (betBtn) {
+      const canBet = s.lockout <= 0 && s.feedbackTimer <= 0 && Boolean(s.question) && s.hp > 0;
+      betBtn.classList.toggle('on', Boolean(s.betActive));
+      betBtn.classList.toggle('disabled', !canBet);
+    }
+    panel.classList.toggle('bet-on', Boolean(s.betActive));
+  }
+
+  function getSabotageBannerText(s) {
+    const msgs = [];
+    if (s.betActive) msgs.push('🔥 2× ALL-IN ACTIVE — RIGHT: 2× DMG & ⚡ | WRONG: BUST!');
+    if (s.fogTimer > 0) msgs.push(`🌫️ FOG OF WAR (${Math.ceil(s.fogTimer)}s) — ANSWERS BLURRED!`);
+    if (s.overclockTimer > 0) msgs.push(`⏳ TIME WARPED (${Math.ceil(s.overclockTimer)}s) — CLOCK 1.65× FASTER!`);
+    if (s.curseType === 'failure') msgs.push('🩴 FAILURE CURSE — MISSING COSTS -12 HP!');
+    else if (s.curseType === 'tragic') msgs.push('🎭 TRAGIC CURSE — MISSING COSTS -10 HP + LOCKOUT!');
+    return msgs.join('  •  ');
+  }
+
+  function getMatchupBadgeInfo(s) {
+    const match = QF.Battle.getMatch();
+    const opp = match && match.sides && match.sides[1 - s.side];
+    if (!opp || !QF.getAttributeMatchup) return { cls: '', text: '' };
+    const mu = QF.getAttributeMatchup(s.fighter.archetype, opp.fighter.archetype);
+    if (mu.relation === 'adv') return { cls: 'adv', text: '▲ +20%' };
+    if (mu.relation === 'weak') return { cls: 'weak', text: '▼ -15%' };
+    if (mu.relation === 'steady') return { cls: 'steady', text: '+10% ⚡' };
+    return { cls: '', text: '' };
+  }
+
+  function buildIdentityBarHtml(s) {
+    const archKey = s.fighter.archetype || 'balance';
+    const arch = (QF.ARCHETYPES && QF.ARCHETYPES[archKey]) || { icon: '⚖️', label: s.fighter.element, color: '#10b981' };
+    const mu = getMatchupBadgeInfo(s);
+    const pass = QF.Battle.getPassiveStatus ? QF.Battle.getPassiveStatus(s) : { text: s.fighter.passiveName, active: false };
+    const cards = (s.powerCards || []).map(cid => (QF.POWER_CARDS || []).find(c => c.id === cid)).filter(Boolean);
+    const cardsHtml = cards.map(c => `<span class="pid-card" style="--cc:${c.color}" title="${escapeAttr(c.name + ': ' + c.desc)}">${c.icon} ${escapeHtml(c.short)}</span>`).join('');
+    return `
+      <div class="panel-identity-bar">
+        <span class="pid-arch" style="--ac:${arch.color}">${arch.icon} ${escapeHtml(arch.label)}</span>
+        ${mu.text ? `<span class="pid-matchup ${mu.cls}">${mu.text}</span>` : ''}
+        <span class="pid-passive ${pass.active ? 'lit' : ''}">${escapeHtml(pass.text)}</span>
+        ${cardsHtml ? `<span class="pid-cards">${cardsHtml}</span>` : ''}
+      </div>
+    `;
+  }
+
+  function syncPanelMeta(sideIdx, s) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel || !s) return;
+    panel.dataset.arch = s.fighter.archetype || 'balance';
+    panel.classList.toggle('bet-on', Boolean(s.betActive));
+    syncActionButtons(panel, s);
+
+    const idBar = panel.querySelector('.panel-identity-bar');
+    if (idBar) {
+      const archKey = s.fighter.archetype || 'balance';
+      const arch = (QF.ARCHETYPES && QF.ARCHETYPES[archKey]) || { icon: '⚖️', label: s.fighter.element, color: '#10b981' };
+      const archEl = idBar.querySelector('.pid-arch');
+      if (archEl) {
+        archEl.style.setProperty('--ac', arch.color);
+        archEl.textContent = `${arch.icon} ${arch.label}`;
+      }
+      const mu = getMatchupBadgeInfo(s);
+      let muEl = idBar.querySelector('.pid-matchup');
+      if (mu.text) {
+        if (!muEl) {
+          muEl = document.createElement('span');
+          if (archEl && archEl.nextSibling) idBar.insertBefore(muEl, archEl.nextSibling);
+          else idBar.appendChild(muEl);
+        }
+        muEl.className = `pid-matchup ${mu.cls}`;
+        muEl.textContent = mu.text;
+      } else if (muEl) {
+        muEl.remove();
+      }
+      const pass = QF.Battle.getPassiveStatus ? QF.Battle.getPassiveStatus(s) : { text: s.fighter.passiveName, active: false };
+      const passEl = idBar.querySelector('.pid-passive');
+      if (passEl) {
+        passEl.textContent = pass.text;
+        passEl.classList.toggle('lit', Boolean(pass.active));
+      }
+      const cards = (s.powerCards || []).map(cid => (QF.POWER_CARDS || []).find(c => c.id === cid)).filter(Boolean);
+      const cardsHtml = cards.map(c => `<span class="pid-card" style="--cc:${c.color}" title="${escapeAttr(c.name + ': ' + c.desc)}">${c.icon} ${escapeHtml(c.short)}</span>`).join('');
+      let cardsWrap = idBar.querySelector('.pid-cards');
+      if (cardsHtml) {
+        if (!cardsWrap) {
+          cardsWrap = document.createElement('span');
+          cardsWrap.className = 'pid-cards';
+          idBar.appendChild(cardsWrap);
+        }
+        cardsWrap.innerHTML = cardsHtml;
+      } else if (cardsWrap) {
+        cardsWrap.remove();
+      }
+    }
+
+    const bannerEl = panel.querySelector('.sabotage-banner');
+    if (bannerEl) {
+      const txt = getSabotageBannerText(s);
+      bannerEl.textContent = txt;
+      bannerEl.classList.toggle('show', Boolean(txt));
+      bannerEl.classList.toggle('bet', Boolean(s.betActive) && !(s.fogTimer > 0 || s.overclockTimer > 0 || s.curseType));
+    }
+  }
+
+  function showPanelToast(sideIdx, text, color = '#ffd23f') {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel) return;
+    let el = panel.querySelector('.panel-toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'panel-toast';
+      panel.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.setProperty('--pt-col', color);
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(toastTimers[sideIdx]);
+    toastTimers[sideIdx] = setTimeout(() => {
+      if (el) el.classList.remove('show');
+    }, 1350);
+  }
+
+  function buildBetButtonHtml(s) {
+    return `<button type="button" class="bet-btn ${s.betActive ? 'on' : ''}">🔥 2× BET</button>`;
+  }
+
+  function buildStanceButtonHtml(s) {
+    const st = s.stance || 'normal';
+    const lbl = st === 'fury' ? '⚔️ FURY' : st === 'guard' ? '🛡️ GRD' : '⚖️ STD';
+    return `<button type="button" class="stance-btn" data-stance="${st}">${lbl}</button>`;
+  }
+
+  function updateBattleHUD(match) {
+    $('roundLbl').textContent = match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`;
+    match.sides.forEach((s, i) => {
+      const hpEl = $(i === 0 ? 'hp1' : 'hp2');
+      const sideMaxHp = s.maxHp || match.maxHp || 100;
+      const pct = Math.max(0, Math.min(100, (s.hp / sideMaxHp) * 100));
+      const bar = hpEl.querySelector('.bar');
+      const fill = bar.querySelector('.fill');
+      const ghost = bar.querySelector('.ghost');
+      const prevPct = parseFloat(fill.style.width || '100');
+      if (pct > prevPct) {
+        fill.style.transition = 'none';
+        ghost.style.transition = 'none';
+        fill.style.width = `${pct}%`;
+        ghost.style.width = `${pct}%`;
+        void bar.offsetWidth;
+        fill.style.transition = '';
+        ghost.style.transition = '';
+      } else {
+        fill.style.width = `${pct}%`;
+        ghost.style.width = `${pct}%`;
+      }
+      bar.querySelector('.num').textContent = `${Math.ceil(s.hp)} / ${sideMaxHp}`;
+      bar.classList.toggle('low', pct <= 30 && s.hp > 0);
+
+      renderRelayBench(match, s, i);
+      renderBuffs(s);
+
+      const ckBar = $(i === 0 ? 'ck1' : 'ck2');
+      const ckPct = $(i === 0 ? 'ckPct1' : 'ckPct2');
+      const picEl = $(i === 0 ? 'hudPic1' : 'hudPic2');
+      const meterPct = Math.max(0, Math.min(100, s.meter));
+      const skillReady = meterPct >= 50;
+      const awakened = meterPct >= 100;
+      const seedActive = (s.awakenTimer || 0) > 0;
+      if (ckBar) {
+        ckBar.querySelector('.ck-fill').style.width = `${meterPct}%`;
+        ckBar.classList.toggle('ready-skill', skillReady && !awakened);
+        ckBar.classList.toggle('awakened', awakened);
+      }
+      if (ckPct) ckPct.textContent = awakened ? 'MAX' : `${Math.round(meterPct)}%`;
+      if (picEl) {
+        picEl.classList.toggle('awakened', awakened);
+        picEl.classList.toggle('seed-active', seedActive);
+        const faceEl = picEl.querySelector('.hud-face');
+        if (faceEl) {
+          const targetSrc = QF.Characters.getSpriteUrl(s.fighter.id, 'idle', seedActive);
+          if (faceEl.dataset.seedSrc !== targetSrc) {
+            faceEl.dataset.seedSrc = targetSrc;
+            const faceImg = faceEl.querySelector('.face-img');
+            if (faceImg) faceImg.src = targetSrc;
+          }
+        }
+      }
+
+      const panel = $(i === 0 ? 'panel1' : 'panel2');
+      panel.classList.toggle('seed-panel', seedActive);
+      if (seedActive && s.fighter.awaken) {
+        panel.style.setProperty('--seed-color', s.fighter.awaken.color || s.fighter.glow);
+      } else {
+        panel.style.removeProperty('--seed-color');
+      }
+      const pstat = panel.querySelector('.pstat');
+      if (pstat) {
+        pstat.innerHTML = `<span class="ok">✓ ${s.correctCount}</span> / <span class="no">✗ ${s.wrongCount}</span>`;
+      }
+      syncActionButtons(panel, s);
+      syncPanelMeta(i, s);
+    });
+  }
+
+  function updateClock(timeLeft, timeMax) {
+    const numEl = $('clockNum');
+    const box = $('clockBox');
+    if (timeMax <= 0) {
+      numEl.textContent = '∞';
+      box.classList.remove('hurry');
+      return;
+    }
+    const sec = Math.ceil(timeLeft);
+    numEl.textContent = String(sec);
+    box.classList.toggle('hurry', sec <= 10 && sec > 0);
+  }
+
+  function buildActionBarHtml(s) {
+    const meter = Math.max(0, Math.min(100, s.meter));
+    const skReady = meter >= 50 && s.lockout <= 0;
+    const suReady = meter >= 100 && s.lockout <= 0;
+    const skFill = Math.min(100, (meter / 50) * 100);
+    const aw = s.fighter.awaken || { short: 'AWAKEN', badge: '🔥' };
+    const awMeter = Math.max(0, Math.min(100, s.awakenMeter || 0));
+    const awActive = (s.awakenTimer || 0) > 0;
+    const awReady = !awActive && awMeter >= 100 && s.lockout <= 0;
+    const awFill = awActive ? Math.max(0, Math.min(100, (s.awakenTimer / (s.awakenMax || 14)) * 100)) : awMeter;
+    const awBadge = awActive ? `ACTIVE ${Math.ceil(s.awakenTimer)}s` : awReady ? '🔥 AWAKEN!' : `${Math.round(awMeter)}%`;
+    return `
+      <div class="skill-bar">
+        <button class="act-btn skill-btn ${skReady ? 'ready' : ''}">
+          <i class="act-fill" style="width:${skFill}%"></i>
+          <span class="act-label">${s.fighter.skillIcon} ${s.fighter.skillShort}</span>
+          <em class="tap-badge">${skReady ? '⚡ TAP!' : `${Math.round(meter)}/50%`}</em>
+        </button>
+        <button class="act-btn super-btn ${suReady ? 'ready' : ''}">
+          <i class="act-fill" style="width:${meter}%"></i>
+          <span class="act-label">${s.fighter.superIcon} ${s.fighter.superShort}</span>
+          <em class="tap-badge">${suReady ? '🔥 TAP!' : `${Math.round(meter)}%`}</em>
+        </button>
+        <button class="act-btn awaken-btn ${awReady ? 'ready' : ''} ${awActive ? 'active' : ''}">
+          <i class="act-fill" style="width:${awFill}%"></i>
+          <span class="act-label">🔥 ${aw.short}</span>
+          <em class="tap-badge">${awBadge}</em>
+        </button>
+      </div>
+    `;
+  }
+
+  function buildTagButtonHtml(s) {
+    const match = QF.Battle.getMatch();
+    if (!match || !match.isRelay) return '';
+    const hasBench = Array.isArray(s.roster) && s.roster.some((slot, idx) => idx !== s.activeIdx && !slot.ko && slot.hp > 0);
+    const cd = Math.ceil(s.tagCooldown || 0);
+    const ready = hasBench && cd <= 0 && s.lockout <= 0 && s.hp > 0;
+    const lbl = !hasBench ? '🔄 LAST' : cd > 0 ? `🔄 ${cd}s` : '🔄 TAG';
+    return `<button type="button" class="tag-btn ${ready ? 'ready' : 'disabled'}">${lbl}</button>`;
+  }
+
+  function bindActionBar(panel, sideIdx) {
+    const sk = panel.querySelector('.skill-btn');
+    const su = panel.querySelector('.super-btn');
+    const aw = panel.querySelector('.awaken-btn');
+    const tb = panel.querySelector('.tag-btn');
+    const bb = panel.querySelector('.bet-btn');
+    const sb = panel.querySelector('.stance-btn');
+    if (sk) {
+      onTap(sk, () => {
+        QF.Audio.unlock();
+        QF.Battle.activateSkill(sideIdx);
+      });
+    }
+    if (su) {
+      onTap(su, () => {
+        QF.Audio.unlock();
+        QF.Battle.activateSuper(sideIdx);
+      });
+    }
+    if (aw) {
+      onTap(aw, () => {
+        QF.Audio.unlock();
+        QF.Battle.activateAwaken(sideIdx);
+      });
+    }
+    if (tb) {
+      onTap(tb, () => {
+        QF.Audio.unlock();
+        QF.Battle.tagSwitch(sideIdx);
+      });
+    }
+    if (bb) {
+      onTap(bb, () => {
+        QF.Audio.unlock();
+        QF.Battle.toggleBet(sideIdx);
+      });
+    }
+    if (sb) {
+      onTap(sb, () => {
+        QF.Audio.unlock();
+        QF.Battle.cycleStance(sideIdx);
+      });
+    }
+  }
+
+  function clearActionPops() {
+    ['actionPop1', 'actionPop2'].forEach((id, i) => {
+      const el = $(id);
+      if (!el) return;
+      el.className = `action-pop ${i === 0 ? 'p1' : 'p2'}`;
+      el.innerHTML = '';
+    });
+  }
+
+  function showActionPop(sideIdx, fighter, type, title, subtitle = '') {
+    const el = $(sideIdx === 0 ? 'actionPop1' : 'actionPop2');
+    if (!el || !fighter) return;
+    const isAwk = type === 'awaken' || Boolean(QF.Battle.getMatch()?.sides?.[sideIdx]?.awakenTimer > 0);
+    const pose = type === 'wrong' ? 'hit' : type === 'skill' ? 'skill' : 'attack';
+    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, pose, isAwk);
+    el.style.setProperty('--ap-color', (isAwk && fighter.awaken?.color) || fighter.color || '#00e5ff');
+    el.style.setProperty('--ap-glow', (isAwk && fighter.awaken?.glow) || fighter.glow || '#ffd23f');
+    el.style.setProperty('--ap-accent', fighter.accent || '#fde047');
+    el.className = `action-pop ${sideIdx === 0 ? 'p1' : 'p2'}`;
+    el.innerHTML = `
+      <div class="ap-stage">
+        <div class="ap-slash"><span class="ap-kanji">${escapeHtml(fighter.seal || 'VS')}</span></div>
+        <div class="ap-halo"></div>
+        <div class="ap-flip"><img class="ap-sprite" src="${imgUrl}" alt="${escapeAttr(fighter.name)}"></div>
+        <div class="ap-tag">
+          <b>${escapeHtml(title)}</b>
+          ${subtitle ? `<small>${escapeHtml(subtitle)}</small>` : ''}
+        </div>
+      </div>
+    `;
+    void el.offsetWidth;
+    el.onanimationend = () => {
+      el.classList.remove('show', 'act-attack', 'act-skill', 'act-wrong', 'act-super', 'act-awaken');
+    };
+    el.classList.add('show', `act-${type}`);
+  }
+
+  function clearPanels() {
+    clearActionPops();
+    [0, 1].forEach(i => {
+      const panel = $(i === 0 ? 'panel1' : 'panel2');
+      const s = QF.Battle.getMatch()?.sides?.[i];
+      if (!s) {
+        panel.innerHTML = '';
+        return;
+      }
+      panel.classList.remove('locked');
+      panel.innerHTML = `
+        <div class="p-kanji">${s.fighter.seal}</div>
+        <div class="panel-top">
+          <div class="qtimer"><i></i></div>
+          <div class="pstat"><span class="ok">✓ ${s.correctCount}</span> / <span class="no">✗ ${s.wrongCount}</span></div>
+        </div>
+        <div class="qbox">
+          <div class="qtext"><span>GET READY…</span></div>
+        </div>
+        ${buildActionBarHtml(s)}
+        <div class="lock"></div>
+      `;
+    });
+    requestAnimationFrame(() => syncArenaLayout(false));
+  }
+
+  function formatWorksheetSentence(raw) {
+    return escapeHtml(raw)
+      .replace(/\[\[BLANK\]\]/g, '<span class="ex-blank"></span>')
+      .replace(/_{3,}/g, '<span class="ex-blank short"></span>')
+      .replace(/@@([^@]+)@@/g, '<span class="ex-err">$1</span>')
+      .replace(/==([^=]+)==/g, '<span class="ex-ul">$1</span>');
+  }
+
+  function renderQuestionPanel(s) {
+    const panel = $(s.side === 0 ? 'panel1' : 'panel2');
+    const q = s.question;
+    const letters = ['A', 'B', 'C', 'D'];
+    const isWorksheet = Boolean(q.esent);
+    const bodyText = isWorksheet ? q.esent : q.question;
+    const qLen = bodyText.length;
+    const qSizeCls = qLen > 88 ? 'long' : qLen > 54 ? 'med' : '';
+
+    let cardHtml = '';
+    if (isWorksheet) {
+      const hasWb = Array.isArray(q.wordbank) && q.wordbank.length > 0;
+      const wbHtml = hasWb ? `<div class="ex-wb">${escapeHtml(q.wordbank.join(' · '))}</div>` : '';
+      const picHtml = q.pic ? `<img class="ex-pic" src="${escapeAttr(q.pic)}" alt="">` : '';
+      const partLabel = q.part && /^[A-G]$/.test(q.part)
+        ? `Part ${q.part}${q.partName ? `: ${q.partName}` : ''}`
+        : (q.partName || (q.part ? `Part ${q.part}` : ''));
+      const subMeta = [q.unit, partLabel].filter(Boolean).join(' · ');
+      const creditText = q.pageTag || q.book || '';
+      const creditHtml = creditText ? `<span class="ex-credit">${escapeHtml(creditText)}</span>` : '';
+      const promptText = q.wprompt || q.hintTag || '';
+      const promptHtml = promptText ? `<div class="ex-wprompt">${escapeHtml(promptText)}</div>` : '';
+      const noHtml = q.exno ? `<div class="ex-no">${escapeHtml(q.exno)}</div>` : '';
+      cardHtml = `
+        <div class="ex-card ${q.pic ? 'has-pic' : ''}">
+          <div class="ex-meta">
+            <span class="ex-slet">${escapeHtml(q.part || '?')}</span>
+            <span class="ex-part">${escapeHtml(subMeta)}</span>
+            ${creditHtml}
+            ${wbHtml}
+          </div>
+          <div class="ex-body">
+            ${picHtml}
+            ${noHtml}
+            <div class="ex-main">
+              ${promptHtml}
+              <div class="ex-esent ${qSizeCls}">${formatWorksheetSentence(q.esent)}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      cardHtml = `<div class="qtext ${qSizeCls}"><span>${formatQuestionHtml(q.question)}</span></div>`;
+    }
+
+    panel.classList.remove('locked');
+    const warnTxt = getSabotageBannerText(s);
+    panel.innerHTML = `
+      <div class="p-kanji">${s.fighter.seal}</div>
+      <div class="panel-top">
+        <div class="qtimer ${s.freezeTimer > 0 ? 'frozen' : ''}"><i></i></div>
+        ${buildStanceButtonHtml(s)}
+        ${buildBetButtonHtml(s)}
+        ${buildTagButtonHtml(s)}
+        <div class="pstat"><span class="ok">✓ ${s.correctCount}</span> / <span class="no">✗ ${s.wrongCount}</span></div>
+      </div>
+      ${buildIdentityBarHtml(s)}
+      <div class="qbox">
+        <div class="sabotage-banner ${warnTxt ? 'show' : ''}">${escapeHtml(warnTxt)}</div>
+        ${cardHtml}
+        <div class="answers count-${q.choices.length}">
+          ${q.choices.map((ch, idx) => `
+            <button data-choice="${idx}" class="${ch.length > 40 ? 'long xlong' : ch.length > 22 ? 'long' : ''} ${s.eliminatedChoices.includes(idx) ? 'eliminated' : ''}">
+              <b>${letters[idx]}</b><span>${escapeHtml(ch)}</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+      ${buildActionBarHtml(s)}
+      <div class="lock"></div>
+    `;
+
+    syncActionButtons(panel, s);
+    syncPanelSabotage(s.side, s);
+    syncPanelMeta(s.side, s);
+    bindActionBar(panel, s.side);
+    panel.querySelectorAll('.answers button').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        const choiceIdx = Number(btn.dataset.choice);
+        QF.Battle.submitAnswer(s.side, choiceIdx);
+      });
+    });
+    requestAnimationFrame(() => syncArenaLayout(false));
+  }
+
+  function applyEliminatedChoices(sideIdx, eliminated) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    panel.querySelectorAll('.answers button').forEach((btn, idx) => {
+      if (eliminated.includes(idx)) btn.classList.add('eliminated');
+    });
+  }
+
+  function updateQuestionTimer(sideIdx, ratio, frozen = false) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    const qtimer = panel.querySelector('.qtimer');
+    if (qtimer) qtimer.classList.toggle('frozen', frozen);
+    const bar = panel.querySelector('.qtimer i');
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
+  }
+
+  function markAnswerFeedback(sideIdx, chosenIdx, correctIdx, isCorrect) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    const btns = panel.querySelectorAll('.answers button');
+    let correctText = '';
+    btns.forEach((btn, idx) => {
+      if (idx === correctIdx) {
+        const sp = btn.querySelector('span');
+        if (sp) correctText = sp.textContent || '';
+      }
+      if (idx === chosenIdx) {
+        btn.classList.add(isCorrect ? 'right' : 'wrong');
+      } else if (!isCorrect && idx === correctIdx) {
+        btn.classList.add('right');
+      } else {
+        btn.classList.add('dim');
+      }
+    });
+    const blank = panel.querySelector('.ex-blank');
+    if (blank && correctText) {
+      blank.innerHTML = `<span class="ex-ans">${escapeHtml(correctText)}</span>`;
+      blank.classList.add('filled');
+    }
+  }
+
+  function pulsePanel(sideIdx, isCorrect, isBig = false) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel) return;
+    const cls = isCorrect ? 'hit-flash' : 'miss-shake';
+    panel.classList.remove('hit-flash', 'miss-shake');
+    void panel.offsetWidth;
+    panel.classList.add(cls);
+    if (isBig && isCorrect) panel.style.borderColor = '#ffd23f';
+    panel.onanimationend = () => {
+      panel.classList.remove('hit-flash', 'miss-shake');
+      if (isBig && isCorrect) panel.style.removeProperty('border-color');
+    };
+  }
+
+  function setPanelLock(sideIdx, locked, label = '') {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    panel.classList.toggle('locked', locked);
+    const lockEl = panel.querySelector('.lock');
+    if (lockEl && label) lockEl.textContent = label;
+  }
+
+  function showCombo(sideIdx, streak, isSuper) {
+    if (streak < 2 && !isSuper) return;
+    const el = $(sideIdx === 0 ? 'combo1' : 'combo2');
+    el.innerHTML = isSuper ? 'SECRET TECHNIQUE!!' : `<span>${streak}</span> HIT!`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  function showBanner(text, durationMs = 1200, isKO = false) {
+    const b = $('banner');
+    b.textContent = text;
+    b.style.setProperty('--d', `${durationMs}ms`);
+    b.classList.toggle('ko', isKO);
+    b.classList.remove('show');
+    void b.offsetWidth;
+    b.classList.add('show');
+  }
+
+  function renderTagInPanel(s) {
+    const panel = $(s.side === 0 ? 'panel1' : 'panel2');
+    if (!panel) return;
+    panel.classList.remove('locked');
+    panel.innerHTML = `
+      <div class="p-kanji">${s.fighter.seal}</div>
+      <div class="panel-top">
+        <div class="qtimer"><i></i></div>
+        ${buildBetButtonHtml(s)}
+        ${buildTagButtonHtml(s)}
+        <div class="pstat"><span class="ok">✓ ${s.correctCount}</span> / <span class="no">✗ ${s.wrongCount}</span></div>
+      </div>
+      ${buildIdentityBarHtml(s)}
+      <div class="qbox">
+        <div class="qtext"><span>🔥 ${escapeHtml(s.fighter.short)} TAGGING IN!</span></div>
+      </div>
+      ${buildActionBarHtml(s)}
+      <div class="lock"></div>
+    `;
+    syncPanelSabotage(s.side, s);
+    syncPanelMeta(s.side, s);
+    requestAnimationFrame(() => syncArenaLayout(false));
+  }
+
+  function showResultScreen(match, winnerIdx) {
+    const winner = match.sides[winnerIdx];
+    const accWin = winner.totalAnswered ? (winner.correctCount / winner.totalAnswered) * 100 : 0;
+    const sumHp = sd => sd.roster.reduce((sum, slot) => sum + (slot.ko ? 0 : slot.hp), 0);
+    const sumMax = sd => sd.roster.reduce((sum, slot) => sum + slot.maxHp, 0);
+    const hpRatio = match.isRelay
+      ? (sumMax(winner) > 0 ? sumHp(winner) / sumMax(winner) : 0)
+      : ((winner.maxHp || match.maxHp) > 0 ? winner.hp / (winner.maxHp || match.maxHp) : 0);
+    let rank = 'B';
+    let rankCls = 'rank-b';
+    if (accWin >= 90 && hpRatio >= 0.70) {
+      rank = 'S+';
+      rankCls = 'rank-splus';
+    } else if (accWin >= 80) {
+      rank = 'S';
+      rankCls = 'rank-s';
+    } else if (accWin >= 60) {
+      rank = 'A';
+      rankCls = 'rank-a';
+    }
+    const rankEl = $('resRank');
+    rankEl.className = `res-rank ${rankCls}`;
+    rankEl.querySelector('b').textContent = rank;
+
+    $('resFighterImg').src = QF.Characters.getSpriteUrl(winner.fighter.id, 'idle');
+    const squadTxt = match.isRelay
+      ? winner.roster.map(r => r.fighter.short).join(' • ')
+      : winner.fighter.name;
+    $('resWin').innerHTML = `${escapeHtml(winner.name)} WINS!<small>${escapeHtml(squadTxt)} • ${match.topicName}</small>`;
+    $('resQuote').textContent = `“${winner.fighter.winQuote}”`;
+
+    const cards = match.sides.map((s, i) => {
+      const acc = s.totalAnswered ? Math.round((s.correctCount / s.totalAnswered) * 100) : 0;
+      const avg = s.totalAnswered ? (s.totalTimeUsed / s.totalAnswered).toFixed(1) : '0.0';
+      const who = match.isRelay ? s.roster.map(r => r.fighter.short).join(' / ') : s.fighter.short;
+      const extraRelay = match.isRelay ? ` • Tags: <b>${s.tagsUsed || 0}</b>` : '';
+      return `
+        <div class="rs ${i === 0 ? 'a' : 'b'}">
+          <h4>${escapeHtml(s.name)} (${escapeHtml(who)})</h4>
+          <div>${match.isRelay ? 'Remaining HP' : 'Rounds Won'}: <b>${match.isRelay ? `${Math.ceil(sumHp(s))} / ${sumMax(s)}` : s.wins}</b></div>
+          <div>Correct / Total: <b>${s.correctCount} / ${s.totalAnswered}</b> (${acc}%)</div>
+          <div>Avg Response: <b>${avg}s</b></div>
+          <div>Max Combo: <b>${s.maxCombo}</b> • Damage: <b>${s.damageDealt}</b> • Awakenings: <b>${s.awakenActivations || 0}</b>${extraRelay}</div>
+        </div>
+      `;
+    }).join('');
+    $('resStats').innerHTML = cards;
+    showScreen('result');
+  }
+
+  function initBattleControls() {
+    onTap($('vsScreen'), enterBattleNow);
+
+    onTap($('pauseBtn'), () => {
+      QF.Battle.setPaused(true);
+      if (QF.Audio.setPaused) QF.Audio.setPaused(true);
+      $('pauseMenu').classList.add('show');
+    });
+
+    onTap($('resumeBtn'), () => {
+      $('pauseMenu').classList.remove('show');
+      QF.Battle.setPaused(false);
+      if (QF.Audio.setPaused) QF.Audio.setPaused(false);
+    });
+
+    onTap($('restartRoundBtn'), () => {
+      $('pauseMenu').classList.remove('show');
+      if (QF.Audio.setPaused) QF.Audio.setPaused(false);
+      QF.Battle.stopMatch();
+      QF.Battle.startMatch();
+    });
+
+    onTap($('quitBtn'), () => {
+      $('pauseMenu').classList.remove('show');
+      if (QF.Audio.setPaused) QF.Audio.setPaused(false);
+      QF.Battle.stopMatch();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        QF.Net.leaveRoom();
+        QF.STATE.settings.playMode = '2p';
+        syncViewportMode();
+      }
+      showScreen('title');
+    });
+
+    onTap($('muteBtn'), () => {
+      QF.STATE.settings.muted = !QF.STATE.settings.muted;
+      if (!QF.STATE.settings.muted) QF.Audio.unlock();
+      if (QF.Audio.applySettings) QF.Audio.applySettings();
+      syncAudioButtons();
+    });
+
+    onTap($('rematchBtn'), () => {
+      QF.Audio.select();
+      if (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) {
+        QF.Net.sendRelay({ ev: 'rematch' });
+        return;
+      }
+      if (QF.Net && QF.Net.isHost && QF.Net.isHost()) {
+        QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+      }
+      launchVSIntro();
+    });
+
+    onTap($('reselectBtn'), () => {
+      QF.Audio.blip();
+      QF.Battle.stopMatch();
+      QF.STATE.players[0].ready = false;
+      QF.STATE.players[1].ready = false;
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        QF.Net.sendRelay({ ev: 'reselect' });
+      }
+      renderSelectScreen();
+      showScreen('select');
+    });
+
+    onTap($('menuBtn'), () => {
+      QF.Audio.blip();
+      QF.Battle.stopMatch();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        QF.Net.leaveRoom();
+        QF.STATE.settings.playMode = '2p';
+        syncViewportMode();
+      }
+      showScreen('title');
+    });
+  }
+
+  function showDraftOverlay(draftState, match) {
+    const ov = $('draftOverlay');
+    if (!ov || !draftState) return;
+    $('draftTitle').textContent = draftState.title || 'POWER DRAFT — PICK 1 UPGRADE!';
+    [0, 1].forEach(sideIdx => {
+      const col = $(sideIdx === 0 ? 'draftCol0' : 'draftCol1');
+      const s = match && match.sides && match.sides[sideIdx];
+      const f = s && s.fighter;
+      const opts = draftState.options[sideIdx] || [];
+      col.innerHTML = `
+        <div class="draft-player-head">
+          <b>${escapeHtml((s && s.name) || `PLAYER ${sideIdx + 1}`)}</b>
+          <span>${f ? escapeHtml(f.short) : ''}</span>
+        </div>
+        <div class="draft-cards">
+          ${opts.map(card => `
+            <button type="button" class="draft-card" data-card="${card.id}" style="--dc:${card.color}">
+              <span class="dc-icon">${card.icon}</span>
+              <span class="dc-body">
+                <b>${escapeHtml(card.name)}</b>
+                <small>${escapeHtml(card.desc)}</small>
+              </span>
+            </button>
+          `).join('')}
+        </div>
+        <div class="draft-status">TAP 1 CARD TO EQUIP</div>
+      `;
+      col.querySelectorAll('.draft-card').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Battle.pickPowerCard(sideIdx, btn.dataset.card);
+        });
+      });
+    });
+    updateDraftOverlay(draftState);
+    ov.classList.add('show');
+  }
+
+  function updateDraftOverlay(draftState) {
+    if (!draftState) return;
+    const sec = Math.max(0, Math.ceil(draftState.timer || 0));
+    const ratio = Math.max(0, Math.min(1, (draftState.timer || 0) / (draftState.maxTimer || 8)));
+    if ($('draftTimerNum')) $('draftTimerNum').textContent = `${sec}s`;
+    if ($('draftTimerFill')) $('draftTimerFill').style.transform = `scaleX(${ratio})`;
+    [0, 1].forEach(sideIdx => {
+      const col = $(sideIdx === 0 ? 'draftCol0' : 'draftCol1');
+      if (!col) return;
+      const picked = draftState.picks[sideIdx];
+      col.classList.toggle('picked', Boolean(picked));
+      col.querySelectorAll('.draft-card').forEach(btn => {
+        const isOn = btn.dataset.card === picked;
+        btn.classList.toggle('selected', isOn);
+        btn.classList.toggle('dim', Boolean(picked) && !isOn);
+      });
+      const st = col.querySelector('.draft-status');
+      if (st) st.textContent = picked ? '✓ EQUIPPED — WAITING FOR RIVAL' : 'TAP 1 CARD TO EQUIP';
+    });
+  }
+
+  function hideDraftOverlay() {
+    const ov = $('draftOverlay');
+    if (ov) ov.classList.remove('show');
+  }
+
+  function showClashOverlay(clashState, match) {
+    const ov = $('clashOverlay');
+    if (!ov || !clashState || !clashState.question) return;
+    const q = clashState.question;
+    const qBox = $('clashQuestionBox');
+    const subMeta = [q.unit, q.partName, q.pageTag || q.book].filter(Boolean).join(' · ');
+    const promptText = q.wprompt || q.hintTag || '';
+    qBox.innerHTML = `
+      <div class="ex-card">
+        <div class="ex-meta">
+          <span class="ex-slet">${escapeHtml(q.part || '?')}</span>
+          <span class="ex-part">${escapeHtml(subMeta)}</span>
+        </div>
+        <div class="ex-body">
+          ${q.exno ? `<div class="ex-no">${escapeHtml(q.exno)}</div>` : ''}
+          <div class="ex-main">
+            ${promptText ? `<div class="ex-wprompt">${escapeHtml(promptText)}</div>` : ''}
+            <div class="ex-esent">${q.esent ? formatWorksheetSentence(q.esent) : formatQuestionHtml(q.question)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    const letters = ['A', 'B', 'C', 'D'];
+    [0, 1].forEach(sideIdx => {
+      const box = $(sideIdx === 0 ? 'clashAns0' : 'clashAns1');
+      const s = match && match.sides && match.sides[sideIdx];
+      box.classList.remove('busted', 'won');
+      box.innerHTML = `
+        <div class="clash-player-lbl">${escapeHtml((s && s.name) || `P${sideIdx + 1}`)}</div>
+        <div class="clash-btns">
+          ${q.choices.map((ch, idx) => `
+            <button type="button" data-choice="${idx}">
+              <b>${letters[idx]}</b><span>${escapeHtml(ch)}</span>
+            </button>
+          `).join('')}
+        </div>
+      `;
+      box.querySelectorAll('button').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Battle.submitClashAnswer(sideIdx, Number(btn.dataset.choice));
+        });
+      });
+    });
+    updateClashTimer(1);
+    ov.classList.add('show');
+  }
+
+  function updateClashTimer(ratio) {
+    const fill = $('clashTimerFill');
+    if (fill) fill.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
+  }
+
+  function markClashBusted(sideIdx) {
+    const box = $(sideIdx === 0 ? 'clashAns0' : 'clashAns1');
+    if (box) box.classList.add('busted');
+  }
+
+  function resolveClashOverlay(winnerIdx, choiceIdx, correctIdx) {
+    [0, 1].forEach(sideIdx => {
+      const box = $(sideIdx === 0 ? 'clashAns0' : 'clashAns1');
+      if (!box) return;
+      box.classList.toggle('won', sideIdx === winnerIdx);
+      box.querySelectorAll('button').forEach((btn, idx) => {
+        if (idx === correctIdx) btn.classList.add('right');
+        else if (sideIdx === winnerIdx && idx === choiceIdx) btn.classList.add('right');
+        else btn.classList.add('dim');
+      });
+    });
+  }
+
+  function hideClashOverlay() {
+    const ov = $('clashOverlay');
+    if (ov) ov.classList.remove('show');
+  }
+
+  function syncArenaEvent(ev) {
+    const bar = $('arenaEventBar');
+    if (!bar) return;
+    if (!ev) {
+      bar.classList.remove('show');
+      bar.innerHTML = '';
+      return;
+    }
+    const sec = Math.max(0, Math.ceil(ev.timer || 0));
+    const pct = Math.max(0, Math.min(100, ((ev.timer || 0) / (ev.maxTimer || 10)) * 100));
+    bar.style.setProperty('--ev-col', ev.color || '#00e5ff');
+    if (!bar.classList.contains('show') || bar.dataset.evId !== ev.id) {
+      bar.dataset.evId = ev.id;
+      bar.innerHTML = `
+        <span class="ev-tag">${ev.icon} ${escapeHtml(ev.name)}</span>
+        <span class="ev-rule">${escapeHtml(ev.rule)}</span>
+        <span class="ev-time">${sec}s</span>
+        <span class="ev-prog"><i style="width:${pct}%"></i></span>
+      `;
+      bar.classList.add('show');
+    } else {
+      const tm = bar.querySelector('.ev-time');
+      const fill = bar.querySelector('.ev-prog i');
+      if (tm) tm.textContent = `${sec}s`;
+      if (fill) fill.style.width = `${pct}%`;
+    }
+  }
+
+  function formatQuestionHtml(raw) {
+    return escapeHtml(raw)
+      .replace(/_{3,}/g, '<span class="q-blank">$&</span>')
+      .replace(/@@([^@]+)@@/g, '<span class="q-err">$1</span>');
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str);
+  }
+
+  return {
+    init() {
+      initTitleScreen();
+      initKeyboard();
+      initBattleControls();
+      initArenaObserver();
+      const queryRoom = QF.Net && QF.Net.parseRoomFromQuery ? QF.Net.parseRoomFromQuery() : '';
+      if (queryRoom) {
+        QF.STATE.settings.playMode = 'online';
+      } else if (window.innerWidth <= 820 && QF.STATE.settings.playMode === '2p') {
+        QF.STATE.settings.playMode = 'solo';
+      }
+      syncViewportMode();
+      showScreen('title');
+      if (queryRoom) {
+        openOnlineModal(queryRoom, true);
+      }
+    },
+    showScreen,
+    syncArenaLayout,
+    initBattleHUD,
+    syncSideIdentity,
+    updateBattleHUD,
+    updateClock,
+    clearPanels,
+    renderTagInPanel,
+    syncPanelSabotage,
+    syncPanelMeta,
+    showPanelToast,
+    shuffleChoices,
+    showDraftOverlay,
+    updateDraftOverlay,
+    hideDraftOverlay,
+    showClashOverlay,
+    updateClashTimer,
+    markClashBusted,
+    resolveClashOverlay,
+    hideClashOverlay,
+    syncArenaEvent,
+    showActionPop,
+    clearActionPops,
+    renderQuestionPanel,
+    applyEliminatedChoices,
+    updateQuestionTimer,
+    markAnswerFeedback,
+    pulsePanel,
+    setPanelLock,
+    showCombo,
+    showBanner,
+    showResultScreen
+  };
+})();

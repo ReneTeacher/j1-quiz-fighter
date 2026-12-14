@@ -1,0 +1,12 @@
+{
+  "name": "j1-quiz-fighter-online",
+  "version": "2.0.0",
+  "description": "Quiz Fighter Storm Arena (J1 Grammar) — Offline Classroom 2P, Mobile Solo vs AI & Live Online Versus",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

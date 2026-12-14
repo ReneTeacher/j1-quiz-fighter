@@ -1,0 +1,35 @@
+{
+  "name": "Sample Classroom Mix",
+  "questions": [
+    {
+      "question": "Which organelle performs photosynthesis in plant cells?",
+      "choices": ["Mitochondria", "Chloroplast", "Nucleus", "Lysosome"],
+      "answer": "B"
+    },
+    {
+      "question": "What is 18 × 5?",
+      "choices": ["80", "85", "90", "95"],
+      "answer": "C"
+    },
+    {
+      "question": "Which country gifted the Statue of Liberty to the USA?",
+      "choices": ["United Kingdom", "Spain", "France", "Italy"],
+      "answer": "C"
+    },
+    {
+      "question": "What is the freezing point of water in Celsius?",
+      "choices": ["-10 °C", "0 °C", "10 °C", "32 °C"],
+      "answer": "B"
+    },
+    {
+      "question": "Which instrument measures earthquakes?",
+      "choices": ["Barometer", "Seismograph", "Thermometer", "Compass"],
+      "answer": "B"
+    },
+    {
+      "question": "What is the value of Pi rounded to two decimal places?",
+      "choices": ["3.12", "3.14", "3.16", "3.18"],
+      "answer": "B"
+    }
+  ]
+}

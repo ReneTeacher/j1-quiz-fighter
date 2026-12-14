@@ -1,0 +1,2781 @@
+// Battle state machine: 13 asymmetric fighter passives, direct sabotage skills, Awakened Domains, and Tag-Team 2v2/3v3 Relay
+window.QF = window.QF || {};
+
+QF.Battle = (() => {
+  let match = null;
+  let roundTimerHandle = null;
+  let clashResolveHandle = null;
+  let qSeqCounter = 0;
+  let netSyncAcc = 0;
+  let guestRenderedQSeq = -1;
+  let guestRenderedFighter = '';
+
+  function isHostMode() {
+    return Boolean(QF.Net && QF.Net.isHost && QF.Net.isHost());
+  }
+
+  function isGuestMode() {
+    return Boolean(QF.Net && QF.Net.isGuest && QF.Net.isGuest());
+  }
+
+  function emitFX(fx) {
+    if (isHostMode()) {
+      QF.Net.sendRelay({ ev: 'fx', fx });
+    }
+  }
+
+  function buildSnapshot() {
+    if (!match) return null;
+    return {
+      topicName: match.topicName,
+      round: match.round,
+      teamMode: match.teamMode,
+      isRelay: match.isRelay,
+      winsRequired: match.winsRequired,
+      maxHp: match.maxHp,
+      qTimeMax: match.qTimeMax,
+      roundTimeMax: match.roundTimeMax,
+      roundTimeLeft: match.roundTimeLeft,
+      phase: match.phase,
+      paused: Boolean(match.paused),
+      arenaEvent: match.arenaEvent ? {
+        id: match.arenaEvent.id,
+        icon: match.arenaEvent.icon,
+        name: match.arenaEvent.name,
+        rule: match.arenaEvent.rule,
+        color: match.arenaEvent.color,
+        timer: match.arenaEvent.timer,
+        maxTimer: match.arenaEvent.maxTimer
+      } : null,
+      domainClash: match.domainClash,
+      draft: match.draftState ? {
+        timer: match.draftState.timer,
+        maxTimer: match.draftState.maxTimer,
+        picks: match.draftState.picks
+      } : null,
+      clash: match.clashState ? {
+        timer: match.clashState.timer,
+        maxTimer: match.clashState.maxTimer,
+        busted: match.clashState.busted
+      } : null,
+      sides: match.sides.map((s, i) => ({
+        side: i,
+        name: s.name,
+        fighterId: s.fighter.id,
+        activeIdx: s.activeIdx,
+        hp: Math.round(s.hp * 10) / 10,
+        maxHp: s.maxHp,
+        wins: s.wins,
+        streak: s.streak,
+        fastStreak: s.fastStreak,
+        hitsLanded: s.hitsLanded,
+        tagsUsed: s.tagsUsed,
+        meter: Math.round(s.meter * 10) / 10,
+        shield: s.shield,
+        powerBuff: s.powerBuff,
+        crescendoBonus: s.crescendoBonus,
+        speedBuffTimer: s.speedBuffTimer,
+        freezeTimer: s.freezeTimer,
+        fogTimer: s.fogTimer,
+        overclockTimer: s.overclockTimer,
+        curseType: s.curseType,
+        tagCooldown: s.tagCooldown,
+        betActive: s.betActive,
+        stance: s.stance || 'normal',
+        powerCards: s.powerCards.slice(),
+        counterActive: s.counterActive,
+        hintReady: s.hintReady,
+        awakenMeter: Math.round(s.awakenMeter * 10) / 10,
+        awakenTimer: s.awakenTimer,
+        awakenMax: s.awakenMax,
+        awakenActivations: s.awakenActivations,
+        lockout: s.lockout,
+        feedbackTimer: s.feedbackTimer,
+        qTimer: s.qTimer,
+        qMax: getQMax(s),
+        qSeq: s.qSeq || 0,
+        eliminatedChoices: s.eliminatedChoices.slice(),
+        correctCount: s.correctCount,
+        wrongCount: s.wrongCount,
+        totalAnswered: s.totalAnswered,
+        totalTimeUsed: s.totalTimeUsed,
+        damageDealt: s.damageDealt,
+        maxCombo: s.maxCombo,
+        question: i === 1 ? s.question : null,
+        roster: s.roster.map(r => ({
+          id: r.fighter.id,
+          hp: Math.round(r.hp * 10) / 10,
+          maxHp: r.maxHp,
+          ko: Boolean(r.ko)
+        }))
+      }))
+    };
+  }
+
+  function broadcastSnapshot(force = false) {
+    if (!isHostMode() || !match) return;
+    if (force) netSyncAcc = 0;
+    const snap = buildSnapshot();
+    if (snap) QF.Net.sendRelay({ ev: 'snap', snap });
+  }
+
+  function hasCard(s, cardId) {
+    return Boolean(s && Array.isArray(s.powerCards) && s.powerCards.includes(cardId));
+  }
+
+  function getPassiveStatus(s) {
+    if (!s || !s.fighter) return { text: '', active: false };
+    const fid = s.fighter.id;
+    if (fid === 'brucelee') {
+      const dmg = Math.min(12, (s.fastStreak || 0) * 3);
+      return { text: s.fastStreak > 0 ? `🐉 FLOW ×${s.fastStreak} (+${dmg} DMG)` : '🐉 FLOW <4.5s (+3/HIT)', active: s.fastStreak > 0 };
+    }
+    if (fid === 'elon') {
+      return { text: '🚀 FAST RECOVER +15% ⚡', active: s.speedBuffTimer > 0 };
+    }
+    if (fid === 'libai') {
+      return { text: '🍶 +12% DMG (RISK -25% ⚡)', active: s.streak >= 2 };
+    }
+    if (fid === 'churchill') {
+      const low = s.maxHp > 0 && s.hp / s.maxHp <= 0.45;
+      return { text: low ? '✌️ RESOLVE ACTIVE! -20% IN / +5 OUT' : '✌️ <45% HP = RESOLVE ARMOR', active: low };
+    }
+    if (fid === 'luther') {
+      return { text: s.streak >= 2 ? '🔨 IMMUNE TO SABOTAGE!' : `🔨 PLAN IMMUNE (${s.streak}/2 STR)`, active: s.streak >= 2 };
+    }
+    if (fid === 'beethoven') {
+      return { text: `🎼 CRESCENDO +${s.crescendoBonus || 0} DMG`, active: (s.crescendoBonus || 0) > 0 };
+    }
+    if (fid === 'zhugeliang') {
+      const mod = (s.correctCount || 0) % 3;
+      return { text: s.hintReady ? '🪭 MASTER PLAN 50/50 READY!' : `🪭 PLAN ${mod}/3 → 50/50`, active: s.hintReady || mod === 2 };
+    }
+    if (fid === 'einstein') {
+      return { text: s.streak >= 3 ? '🌌 GRAVITY +5 DMG ACTIVE!' : '🌌 0.75× CLOCK • 3-STR +5', active: s.streak >= 3 };
+    }
+    if (fid === 'stevejobs') {
+      const slot = s.roster && s.roster[s.activeIdx];
+      const used = Boolean(slot && slot.oneMoreThingUsed);
+      return { text: used ? '📱 ONE MORE THING: USED' : '📱 <30% HP = +14 HP & 50/50', active: !used && s.maxHp > 0 && s.hp / s.maxHp <= 0.45 };
+    }
+    if (fid === 'stevenhe') {
+      return { text: '🩴 RIVAL MISS = -9 HP ZAP!', active: true };
+    }
+    if (fid === 'taylor') {
+      const ready = (s.streak || 0) % 2 === 1;
+      return { text: ready ? '🎤 NEXT HIT = +4 HP & +15% ⚡!' : '🎤 EVERY 2-HIT = +4 HP & ⚡', active: ready };
+    }
+    if (fid === 'jensen') {
+      return { text: '🟩 <4s ANSWER = 1.25× CRIT!', active: s.powerBuff > 0 };
+    }
+    if (fid === 'shakespeare') {
+      const mod = (s.hitsLanded || 0) % 4;
+      const nextPierce = mod === 3;
+      return { text: nextPierce ? '🎭 NEXT HIT PIERCES SHIELD!' : `🎭 PIERCE ${mod}/4 HITS`, active: nextPierce };
+    }
+    return { text: s.fighter.passiveName || '', active: false };
+  }
+
+  function createActor(side, fighter, w) {
+    const homeX = side === 0 ? w * 0.28 : w * 0.72;
+    return {
+      side,
+      fighter,
+      homeX,
+      x: homeX,
+      yOffset: 0,
+      rot: 0,
+      scaleXOffset: 0,
+      scaleYOffset: 0,
+      state: 'idle',
+      pose: 'idle',
+      flash: 0,
+      blockTimer: 0,
+      superReady: false,
+      awakened: false,
+      transformTimer: 0,
+      ghosts: [],
+      animTimer: 0,
+      animPhase: null,
+      animOpts: null
+    };
+  }
+
+  function resetPositions() {
+    if (!match) return;
+    const { w } = QF.Renderer.getSize();
+    match.actors.forEach((a, i) => {
+      a.homeX = i === 0 ? w * 0.28 : w * 0.72;
+      if (a.state === 'idle') a.x = a.homeX;
+    });
+  }
+  window.addEventListener('resize', resetPositions);
+
+  function calcFighterMaxHp(baseHp, fighter) {
+    return Math.max(40, Math.round(baseHp * (fighter.hpMult || 1)));
+  }
+
+  function buildTeamRosters(p0, p1, teamSize, baseHp) {
+    const used = new Set();
+    const pickFighter = preferredId => {
+      let f = QF.FIGHTERS.find(item => item.id === preferredId);
+      if (!f || used.has(f.id)) {
+        f = QF.FIGHTERS.find(item => !used.has(item.id)) || QF.FIGHTERS[0];
+      }
+      used.add(f.id);
+      return f;
+    };
+
+    const makeSlot = f => {
+      const maxHp = calcFighterMaxHp(baseHp, f);
+      return {
+        fighter: f,
+        hp: maxHp,
+        maxHp,
+        ko: false,
+        benchHealBank: 0,
+        oneMoreThingUsed: false
+      };
+    };
+
+    const list0 = teamSize === 1 ? [p0.fighterId] : (Array.isArray(p0.team) ? p0.team.slice(0, teamSize) : [p0.fighterId]);
+    const list1 = teamSize === 1 ? [p1.fighterId] : (Array.isArray(p1.team) ? p1.team.slice(0, teamSize) : [p1.fighterId]);
+
+    while (list0.length < teamSize) list0.push('');
+    while (list1.length < teamSize) list1.push('');
+
+    const r0 = list0.map(id => makeSlot(pickFighter(id)));
+    const r1 = list1.map(id => makeSlot(pickFighter(id)));
+    return [r0, r1];
+  }
+
+  function syncActiveToRoster(s) {
+    if (!s || !Array.isArray(s.roster) || !s.roster[s.activeIdx]) return;
+    const slot = s.roster[s.activeIdx];
+    slot.hp = Math.max(0, Math.min(slot.maxHp, s.hp));
+    slot.ko = slot.hp <= 0;
+  }
+
+  function clearSabotage(s) {
+    if (!s) return false;
+    const had = s.fogTimer > 0 || s.overclockTimer > 0 || Boolean(s.curseType);
+    s.fogTimer = 0;
+    s.overclockTimer = 0;
+    s.curseType = null;
+    if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(s.side, s);
+    return had;
+  }
+
+  function applySabotage(targetSideIdx, kind, val) {
+    if (!match) return false;
+    const target = match.sides[targetSideIdx];
+    const targetActor = match.actors[targetSideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+
+    // Martin Luther passive: Unshakeable Stand blocks sabotage at 2+ streak
+    if (target.fighter.id === 'luther' && target.streak >= 2) {
+      QF.Audio.shieldBlock();
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '🔨 UNSHAKEABLE!', target.fighter.glow, 0.95);
+      return false;
+    }
+
+    if (kind === 'fog') {
+      target.fogTimer = Math.max(target.fogTimer, val || 5.5);
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '🌫️ FOG OF WAR!', '#5eead4', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(targetSideIdx, '🌫️ SABOTAGED: FOG OF WAR (5.5s)!', '#5eead4');
+    } else if (kind === 'overclock') {
+      target.overclockTimer = Math.max(target.overclockTimer, val || 5.0);
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '⏳ TIME WARPED!', '#f87171', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(targetSideIdx, '⏳ TIME WARPED: 1.65× CLOCK!', '#f97316');
+    } else if (kind === 'timerCut') {
+      if (target.question && target.feedbackTimer <= 0) {
+        target.qTimer = Math.max(2.5, target.qTimer * (val || 0.65));
+      }
+      target.overclockTimer = Math.max(target.overclockTimer, 4.5);
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '🟩 CLOCK OVERCLOCKED!', '#a3e635', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(targetSideIdx, '🟩 OVERCLOCKED: -35% TIMER!', '#a3e635');
+    } else if (kind === 'curse') {
+      target.curseType = val || 'tragic';
+      const txt = target.curseType === 'failure' ? '🩴 FAILURE CURSED!' : '🎭 TRAGIC CURSE!';
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, txt, '#fda4af', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(targetSideIdx, `${txt} MISS = RECOIL!`, '#fb7185');
+    } else if (kind === 'shuffle') {
+      if (target.question && target.feedbackTimer <= 0 && target.lockout <= 0 && QF.UI.shuffleChoices) {
+        QF.UI.shuffleChoices(targetSideIdx);
+      }
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '💃 BEAT SCRAMBLED!', '#f472b6', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(targetSideIdx, '💃 BUTTONS SCRAMBLED!', '#f472b6');
+    }
+
+    if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(targetSideIdx, target);
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(targetSideIdx, target);
+    return true;
+  }
+
+  function startMatch() {
+    const cfg = QF.STATE.settings;
+    const sel = QF.getSelectedDeck(cfg);
+    if (!sel.questions.length) return;
+    const deck = QF.createDeck(sel.questions);
+    const { w } = QF.Renderer.getSize();
+
+    const p0 = QF.STATE.players[0];
+    const p1 = QF.STATE.players[1];
+    const teamSize = QF.getTeamSize ? QF.getTeamSize(cfg) : 1;
+    const isRelay = teamSize > 1;
+    const rosters = buildTeamRosters(p0, p1, teamSize, cfg.hp);
+
+    const makeSide = (side, p, roster) => {
+      const lead = roster[0];
+      return {
+        side,
+        name: p.name || (side === 0 ? 'TEAM ALPHA' : 'TEAM BRAVO'),
+        roster,
+        activeIdx: 0,
+        fighter: lead.fighter,
+        hp: lead.hp,
+        maxHp: lead.maxHp,
+        wins: 0,
+        streak: 0,
+        fastStreak: 0,
+        hitsLanded: 0,
+        tagsUsed: 0,
+        meter: 0,
+        shield: 0,
+        powerBuff: 0,
+        crescendoBonus: 0,
+        roundElapsed: 0,
+        speedBuffTimer: 0,
+        freezeTimer: 0,
+        fogTimer: 0,
+        overclockTimer: 0,
+        curseType: null,
+        tagCooldown: 0,
+        betActive: false,
+        stance: 'normal',
+        powerCards: [],
+        secondWindUsed: false,
+        counterActive: false,
+        hintReady: false,
+        awakenMeter: 0,
+        awakenTimer: 0,
+        awakenMax: lead.fighter.awaken ? lead.fighter.awaken.duration : 14,
+        awakenFreeMissUsed: false,
+        awakenActivations: 0,
+        eliminatedChoices: [],
+        correctCount: 0,
+        wrongCount: 0,
+        totalTimeUsed: 0,
+        totalAnswered: 0,
+        damageDealt: 0,
+        maxCombo: 0,
+        question: null,
+        qSeq: 0,
+        qTimer: cfg.qTime,
+        lockout: 0,
+        feedbackTimer: 0
+      };
+    };
+
+    const s0 = makeSide(0, p0, rosters[0]);
+    const s1 = makeSide(1, p1, rosters[1]);
+
+    match = {
+      topicName: sel.name,
+      deck,
+      round: 1,
+      teamMode: cfg.teamMode || '1v1',
+      teamSize,
+      isRelay,
+      winsRequired: isRelay ? 1 : cfg.winsRequired,
+      maxHp: cfg.hp,
+      qTimeMax: cfg.qTime,
+      roundTimeMax: cfg.roundTime,
+      roundTimeLeft: cfg.roundTime,
+      lastCountdownSec: null,
+      pinchTriggered: false,
+      streakEmberAcc: 0,
+      roundFightElapsed: 0,
+      clashTriggeredThisRound: false,
+      relayMidDraftDone: false,
+      draftState: null,
+      clashState: null,
+      arenaEvent: null,
+      nextEventAt: 12,
+      eventsTriggered: 0,
+      lastEventId: null,
+      phase: 'intro',
+      paused: false,
+      domainClash: { active: false, balance: 0.5, targetBalance: 0.5 },
+      pendingStrikes: [],
+      sides: [s0, s1],
+      actors: [createActor(0, s0.fighter, w), createActor(1, s1.fighter, w)]
+    };
+
+    QF.STATE.match = match;
+    if (QF.AI && QF.AI.reset) QF.AI.reset();
+    qSeqCounter = 0;
+    netSyncAcc = 0;
+    QF.Effects.clear();
+    QF.UI.initBattleHUD(match);
+    if (isHostMode()) {
+      QF.Net.sendRelay({ ev: 'match_init', snap: buildSnapshot() });
+    }
+    if (cfg.powerDraft !== false) {
+      startPowerDraft('OPENING POWER DRAFT — PICK 1 UPGRADE!', () => beginRound());
+    } else {
+      beginRound();
+    }
+  }
+
+  function startPowerDraft(title, onDone) {
+    if (!match || !Array.isArray(QF.POWER_CARDS) || !QF.POWER_CARDS.length) {
+      if (onDone) onDone();
+      return;
+    }
+    const drawOptions = side => {
+      const pool = QF.POWER_CARDS.filter(c => !side.powerCards.includes(c.id));
+      const src = (pool.length >= 3 ? pool : QF.POWER_CARDS).slice();
+      for (let i = src.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [src[i], src[j]] = [src[j], src[i]];
+      }
+      return src.slice(0, 3);
+    };
+
+    match.phase = 'draft';
+    match.draftState = {
+      active: true,
+      title,
+      timer: 8.0,
+      maxTimer: 8.0,
+      options: [drawOptions(match.sides[0]), drawOptions(match.sides[1])],
+      picks: [null, null],
+      onDone
+    };
+    QF.UI.clearPanels();
+    QF.UI.updateBattleHUD(match);
+    if (QF.UI.showDraftOverlay) QF.UI.showDraftOverlay(match.draftState, match);
+    emitFX({ k: 'draft_show', title, options: match.draftState.options, maxTimer: match.draftState.maxTimer });
+    broadcastSnapshot(true);
+  }
+
+  function finishPowerDraft() {
+    if (!match || !match.draftState) return;
+    const ds = match.draftState;
+    for (let i = 0; i < 2; i++) {
+      if (!ds.picks[i] && ds.options[i] && ds.options[i][0]) {
+        ds.picks[i] = ds.options[i][0].id;
+      }
+      const pickedId = ds.picks[i];
+      if (pickedId && !match.sides[i].powerCards.includes(pickedId)) {
+        match.sides[i].powerCards.push(pickedId);
+      }
+      if (hasCard(match.sides[i], 'aegis')) {
+        match.sides[i].shield = Math.max(match.sides[i].shield, 0.35);
+      }
+    }
+    const doneCb = ds.onDone;
+    match.draftState = null;
+    if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
+    emitFX({ k: 'draft_hide' });
+    QF.UI.updateBattleHUD(match);
+    broadcastSnapshot(true);
+    if (doneCb) doneCb();
+  }
+
+  function pickPowerCard(sideIdx, cardId) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('draft', { cardId });
+      return;
+    }
+    if (!match || match.phase !== 'draft' || !match.draftState || !match.draftState.active) return;
+    const ds = match.draftState;
+    if (ds.picks[sideIdx]) return;
+    const valid = ds.options[sideIdx] && ds.options[sideIdx].some(c => c.id === cardId);
+    if (!valid) return;
+    ds.picks[sideIdx] = cardId;
+    QF.Audio.select();
+    if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(ds);
+    emitFX({ k: 'draft_pick', picks: ds.picks.slice() });
+    if (ds.picks[0] && ds.picks[1]) {
+      ds.active = false;
+      setTimeout(() => finishPowerDraft(), 320);
+    }
+  }
+
+  function toggleBet(sideIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('bet', {});
+      return false;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return false;
+    const s = match.sides[sideIdx];
+    if (!s || s.lockout > 0 || s.feedbackTimer > 0 || !s.question || s.hp <= 0) return false;
+    s.betActive = !s.betActive;
+    if (s.betActive) QF.Audio.select();
+    else QF.Audio.blip();
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+    QF.UI.updateBattleHUD(match);
+    broadcastSnapshot(true);
+    return s.betActive;
+  }
+
+  function cycleStance(sideIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('stance', {});
+      return null;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return null;
+    const s = match.sides[sideIdx];
+    if (!s || s.hp <= 0 || s.lockout > 0) return null;
+    const order = ['normal', 'fury', 'guard'];
+    const cur = order.indexOf(s.stance || 'normal');
+    s.stance = order[(cur + 1) % order.length];
+    const actor = match.actors[sideIdx];
+    const hm = QF.Renderer.getArenaMetrics();
+    if (s.stance === 'fury') {
+      QF.Audio.blip();
+      QF.Effects.spawnPopup(actor.x, hm.popupY - 18, '⚔️ FURY STANCE!', '#ef4444', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚔️ FURY STANCE: +25% DMG / +20% TAKEN!', '#f87171');
+    } else if (s.stance === 'guard') {
+      QF.Audio.shieldBlock();
+      QF.Effects.spawnPopup(actor.x, hm.popupY - 18, '🛡️ GUARD STANCE!', '#60a5fa', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🛡️ GUARD STANCE: -30% TAKEN / +25% ⚡!', '#60a5fa');
+    } else {
+      QF.Audio.blip();
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚖️ STANDARD STANCE (EVEN)', '#cbd5e1');
+    }
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+    QF.UI.updateBattleHUD(match);
+    emitFX({ k: 'stance', sideIdx, stance: s.stance });
+    broadcastSnapshot(true);
+    return s.stance;
+  }
+
+  function beginRound() {
+    const { w } = QF.Renderer.getSize();
+    match.phase = 'intro';
+    match.roundTimeLeft = match.roundTimeMax;
+    match.roundFightElapsed = 0;
+    match.clashTriggeredThisRound = false;
+    match.clashState = null;
+    match.arenaEvent = null;
+    match.nextEventAt = 12;
+    match.eventsTriggered = 0;
+    if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(null);
+    match.lastCountdownSec = null;
+    match.pinchTriggered = false;
+    match.domainClash = { active: false, balance: 0.5, targetBalance: 0.5 };
+    match.pendingStrikes = [];
+    if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('battle');
+    if (QF.Audio.setComboHype) QF.Audio.setComboHype(0);
+
+    match.sides.forEach((s, i) => {
+      s.roster.forEach(slot => {
+        slot.hp = slot.maxHp;
+        slot.ko = false;
+        slot.benchHealBank = 0;
+        slot.oneMoreThingUsed = false;
+      });
+      s.activeIdx = 0;
+      s.fighter = s.roster[0].fighter;
+      s.hp = s.roster[0].hp;
+      s.maxHp = s.roster[0].maxHp;
+      s.streak = 0;
+      s.fastStreak = 0;
+      s.hitsLanded = 0;
+      s.meter = 0;
+      s.shield = 0;
+      s.powerBuff = 0;
+      s.crescendoBonus = 0;
+      s.roundElapsed = 0;
+      s.speedBuffTimer = 0;
+      s.freezeTimer = 0;
+      s.fogTimer = 0;
+      s.overclockTimer = 0;
+      s.curseType = null;
+      s.tagCooldown = 0;
+      s.betActive = false;
+      s.stance = 'normal';
+      s.counterActive = false;
+      if (hasCard(s, 'aegis')) s.shield = Math.max(s.shield, 0.35);
+      s.hintReady = false;
+      s.awakenMeter = 0;
+      s.awakenTimer = 0;
+      s.awakenMax = s.fighter.awaken ? s.fighter.awaken.duration : 14;
+      s.awakenFreeMissUsed = false;
+      s.eliminatedChoices = [];
+      s.lockout = 0;
+      s.feedbackTimer = 0;
+      s.question = null;
+      s.qSeq = 0;
+
+      const a = match.actors[i];
+      a.fighter = s.fighter;
+      a.homeX = i === 0 ? w * 0.28 : w * 0.72;
+      a.x = a.homeX;
+      a.yOffset = 0;
+      a.rot = 0;
+      a.scaleXOffset = 0;
+      a.scaleYOffset = 0;
+      a.state = 'idle';
+      a.pose = 'idle';
+      a.flash = 0;
+      a.blockTimer = 0;
+      a.superReady = false;
+      a.awakened = false;
+      a.transformTimer = 0;
+      a.ghosts = [];
+      a.animPhase = null;
+    });
+
+    if (QF.UI.initBattleHUD) QF.UI.initBattleHUD(match);
+    QF.UI.clearPanels();
+    QF.UI.updateBattleHUD(match);
+    const introBanner = match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`;
+    QF.UI.showBanner(introBanner, 1100);
+    QF.Audio.roundStart();
+    emitFX({ k: 'round_intro', banner: introBanner });
+    broadcastSnapshot(true);
+
+    clearTimeout(roundTimerHandle);
+    roundTimerHandle = setTimeout(() => {
+      if (!match || match.phase !== 'intro') return;
+      QF.UI.showBanner('FIGHT!', 850);
+      if (QF.Audio.fightGo) QF.Audio.fightGo();
+      match.phase = 'fight';
+      dealQuestion(0);
+      dealQuestion(1);
+      emitFX({ k: 'fight_go' });
+      broadcastSnapshot(true);
+    }, 1150);
+  }
+
+  function applyHintIfReady(s) {
+    s.eliminatedChoices = [];
+    if (s.hintReady && s.question && Array.isArray(s.question.choices)) {
+      s.hintReady = false;
+      const n = s.question.choices.length;
+      const wrongIdxs = [];
+      for (let i = 0; i < n; i++) {
+        if (i !== s.question.answer) wrongIdxs.push(i);
+      }
+      for (let i = wrongIdxs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [wrongIdxs[i], wrongIdxs[j]] = [wrongIdxs[j], wrongIdxs[i]];
+      }
+      const removeCount = Math.max(1, wrongIdxs.length - 1);
+      s.eliminatedChoices = wrongIdxs.slice(0, removeCount);
+    }
+  }
+
+  function getQMax(s) {
+    return match.qTimeMax + (s.speedBuffTimer > 0 ? 4 : 0) + (s.awakenTimer > 0 && s.fighter.id === 'elon' ? 5 : 0);
+  }
+
+  function applyDomainHint(s) {
+    if (!s.question || !Array.isArray(s.question.choices)) return;
+    const availWrong = [];
+    for (let i = 0; i < s.question.choices.length; i++) {
+      if (i !== s.question.answer && !s.eliminatedChoices.includes(i)) availWrong.push(i);
+    }
+    if (availWrong.length > 1) {
+      const pick = availWrong[Math.floor(Math.random() * availWrong.length)];
+      s.eliminatedChoices.push(pick);
+    }
+  }
+
+  function dealQuestion(sideIdx) {
+    if (!match || match.phase !== 'fight') return;
+    const s = match.sides[sideIdx];
+    if (s.hp <= 0) return;
+    const other = match.sides[1 - sideIdx];
+    let q = match.deck.draw();
+    if (!q) return;
+    if (other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
+      q = match.deck.draw();
+    }
+    s.question = q;
+    s.qSeq = ++qSeqCounter;
+    s.betActive = false;
+    s.qTimer = getQMax(s);
+    s.feedbackTimer = 0;
+    applyHintIfReady(s);
+    if (hasCard(s, 'proofreader') && s.question.choices.length >= 4) {
+      applyDomainHint(s);
+    }
+    if (s.awakenTimer > 0 && (s.fighter.id === 'shakespeare' || s.fighter.id === 'stevejobs' || s.fighter.id === 'zhugeliang')) {
+      applyDomainHint(s);
+    }
+    QF.UI.renderQuestionPanel(s);
+    if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+    if (sideIdx === 1) broadcastSnapshot(true);
+  }
+
+  function checkOneMoreThing(sideIdx) {
+    if (!match) return;
+    const s = match.sides[sideIdx];
+    const slot = s.roster[s.activeIdx];
+    if (!slot || s.fighter.id !== 'stevejobs' || slot.oneMoreThingUsed) return;
+    if (s.hp <= 0 || s.hp / s.maxHp > 0.30) return;
+
+    slot.oneMoreThingUsed = true;
+    const healAmt = Math.min(14, s.maxHp - s.hp);
+    s.hp = Math.min(s.maxHp, s.hp + healAmt);
+    syncActiveToRoster(s);
+
+    const prevMeter = s.meter;
+    s.meter = Math.min(100, s.meter + 25);
+    if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+    else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+    match.actors[sideIdx].superReady = s.meter >= 100;
+
+    s.hintReady = true;
+    if (s.question && s.feedbackTimer <= 0) {
+      applyHintIfReady(s);
+      QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
+    }
+
+    const actor = match.actors[sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    QF.Audio.skill();
+    QF.Effects.spawnRing(actor.x, m.hitY, s.fighter.glow, 150, 7);
+    QF.Effects.spawnPopup(actor.x, m.popupY - 26, '📱 ONE MORE THING! +14 HP', '#38bdf8', 1.05);
+    QF.UI.showActionPop(sideIdx, s.fighter, 'skill', 'ONE MORE THING!', '+14 HP & +25% ⚡');
+  }
+
+  function activateSkill(sideIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('skill', {});
+      return;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return;
+    const s = match.sides[sideIdx];
+    if (s.meter < 50 || s.lockout > 0 || s.hp <= 0) return;
+
+    s.meter = Math.max(0, s.meter - 50);
+    const f = s.fighter;
+    const actor = match.actors[sideIdx];
+    const defActor = match.actors[1 - sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    const oppIdx = 1 - sideIdx;
+
+    QF.Audio.skill();
+    actor.state = 'skill';
+    actor.pose = 'skill';
+    actor.animTimer = 0;
+    actor.animPhase = 'skillHold';
+
+    QF.Effects.spawnRing(actor.x, m.hitY, f.glow, Math.min(175, m.availableH * 0.6), 8);
+    if (QF.Effects.spawnSkillAura) QF.Effects.spawnSkillAura(actor.x, m.floorY - m.spriteHeight * 0.14, f.color, f.glow);
+    QF.Effects.spawnQuoteBubble(actor.x, m.quoteY, f.skillCallout, f.glow, sideIdx);
+    QF.UI.showActionPop(sideIdx, f, 'skill', f.skillName, f.skillShort);
+
+    if (f.skillType === 'surge_blitz') {
+      // Bruce Lee: No shield — instant guard-piercing +10 dash +4s timer +6 next hit
+      if (s.question) s.qTimer += 4;
+      s.powerBuff += 6;
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🥋 ONE-INCH BLITZ!', f.glow, 0.9);
+      QF.Effects.spawnInventionEffect({
+        kind: getAttackEffectKind(f.id, false),
+        fromX: actor.x,
+        fromY: m.hitY,
+        toX: defActor.x,
+        toY: m.hitY,
+        color: f.color,
+        accent: f.accent,
+        duration: 0.44,
+        hitAt: 0.16,
+        onHit: () => dealDirectHit(sideIdx, 10, 'heavy', 5, { pierceShield: true, customLabel: 'PIERCE BLITZ' })
+      });
+    } else if (f.skillType === 'shield_speed') {
+      // Elon Musk: 50% Guard + +4s timer + 9s turbo Chakra
+      s.shield = Math.max(s.shield, 0.50);
+      s.speedBuffTimer = 9;
+      if (s.question) s.qTimer += 4;
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🚗 SELF-DRIVE +4s!', f.glow, 0.85);
+    } else if (f.skillType === 'wine_gamble') {
+      // Li Bai: No shield — all-out +30% Chakra & +6 next-hit DMG
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + 30);
+      s.powerBuff += 6;
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🍶 WINE SURGE +30% ⚡ +6 DMG!', f.glow, 0.9);
+    } else if (f.skillType === 'shield_counter') {
+      // Churchill: 75% Guard + 8 Counter DMG + cleanse sabotage
+      s.shield = Math.max(s.shield, 0.75);
+      s.counterActive = true;
+      const cleansed = clearSabotage(s);
+      QF.Effects.spawnPopup(actor.x, m.popupY, cleansed ? '🛡️ CLEANSED + COUNTER!' : '🛡️ NEVER SURRENDER!', f.glow, 0.9);
+    } else if (f.skillType === 'shield_freeze') {
+      // Luther: 6s Freeze + 60% Guard + cleanse sabotage
+      s.shield = Math.max(s.shield, 0.60);
+      s.freezeTimer = 6;
+      const cleansed = clearSabotage(s);
+      QF.Effects.spawnPopup(actor.x, m.popupY, cleansed ? '🔨 CLEANSED + FREEZE 6s!' : '⏳ PRINTING PRESS 6s!', f.glow, 0.9);
+    } else if (f.skillType === 'pure_heal') {
+      // Beethoven: +16 HP heal + cleanse sabotage (no shield)
+      const healed = Math.min(16, s.maxHp - s.hp);
+      s.hp = Math.min(s.maxHp, s.hp + healed);
+      syncActiveToRoster(s);
+      clearSabotage(s);
+      QF.Effects.spawnPopup(actor.x, m.popupY, healed > 0 ? `🎵 ODE TO JOY +${Math.round(healed)} HP!` : '🎵 CLEANSED!', '#4ade80', 0.95);
+    } else if (f.skillType === 'sabotage_fog') {
+      // Zhuge Liang: Mists rival answer text 5.5s + 8 DMG Ambush Counter
+      s.counterActive = true;
+      applySabotage(oppIdx, 'fog', 5.5);
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🪭 EMPTY FORT AMBUSH!', f.glow, 0.85);
+    } else if (f.skillType === 'time_warp') {
+      // Einstein: Freezes own timer 6s + speeds rival timer 1.65x for 6s
+      s.freezeTimer = 6;
+      applySabotage(oppIdx, 'overclock', 6.0);
+      QF.Effects.spawnPopup(actor.x, m.popupY, '⏳ RELATIVITY WARP!', f.glow, 0.9);
+    } else if (f.skillType === 'hint_focus') {
+      // Steve Jobs: 50/50 Hint + +20% Chakra + 45% Guard
+      s.shield = Math.max(s.shield, 0.45);
+      s.hintReady = true;
+      if (s.question && s.feedbackTimer <= 0) {
+        applyHintIfReady(s);
+        QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
+      }
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + 20);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      QF.Effects.spawnPopup(actor.x, m.popupY, '💡 THINK 50/50 +20% ⚡!', f.glow, 0.9);
+    } else if (f.skillType === 'sabotage_steal') {
+      // Steven He: Steals 25% Chakra + curses rival (-12 HP on next miss)
+      const defSide = match.sides[oppIdx];
+      const stolen = Math.min(25, defSide.meter);
+      defSide.meter = Math.max(0, defSide.meter - stolen);
+      match.actors[oppIdx].superReady = defSide.meter >= 100;
+      const gainAmt = Math.max(10, stolen);
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + gainAmt);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      applySabotage(oppIdx, 'curse', 'failure');
+      QF.Effects.spawnPopup(actor.x, m.popupY, `🩴 STOLE +${Math.round(gainAmt)}% ⚡!`, f.glow, 0.9);
+    } else if (f.skillType === 'sabotage_shuffle') {
+      // Taylor Swift: Scrambles rival A/B/C/D buttons + +25% Chakra
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + 25);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      applySabotage(oppIdx, 'shuffle');
+      QF.Effects.spawnPopup(actor.x, m.popupY, '💃 SHAKE & SWAP +25% ⚡!', f.glow, 0.9);
+    } else if (f.skillType === 'sabotage_overclock') {
+      // Jensen Huang: Cuts 35% of rival timer + +8 next-hit DMG
+      s.powerBuff += 8;
+      applySabotage(oppIdx, 'timerCut', 0.65);
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🟩 OVERCLOCK +8 DMG!', f.glow, 0.9);
+    } else if (f.skillType === 'sabotage_curse') {
+      // Shakespeare: Own 50/50 Hint + curses rival (-10 HP & extra lock on miss)
+      s.hintReady = true;
+      if (s.question && s.feedbackTimer <= 0) {
+        applyHintIfReady(s);
+        QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
+      }
+      applySabotage(oppIdx, 'curse', 'tragic');
+      QF.Effects.spawnPopup(actor.x, m.popupY, '🎭 50/50 + TRAGIC CURSE!', f.glow, 0.9);
+    }
+
+    actor.superReady = s.meter >= 100;
+    QF.UI.updateBattleHUD(match);
+    emitFX({ k: 'skill', sideIdx });
+    broadcastSnapshot(true);
+  }
+
+  function activateSuper(sideIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('super', {});
+      return;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return;
+    const s = match.sides[sideIdx];
+    if (s.meter < 100 || s.lockout > 0 || s.hp <= 0) return;
+
+    s.meter = 0;
+    match.actors[sideIdx].superReady = false;
+    const bonus = s.powerBuff + (s.crescendoBonus || 0);
+    s.powerBuff = 0;
+    const baseSuper = s.fighter.superDmg || 28;
+    const dmg = Math.round(baseSuper * (s.fighter.atkMult || 1)) + bonus;
+    const pierceShield = s.fighter.id === 'shakespeare';
+    QF.UI.showCombo(sideIdx, Math.max(3, s.streak), true);
+    executeAttack(sideIdx, dmg, 'super', 0, { pierceShield });
+    QF.UI.updateBattleHUD(match);
+  }
+
+  function activateAwaken(sideIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('awaken', {});
+      return;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return;
+    const s = match.sides[sideIdx];
+    const f = s.fighter;
+    const aw = f.awaken;
+    if (!aw || s.awakenMeter < 100 || s.awakenTimer > 0 || s.lockout > 0 || s.hp <= 0) return;
+
+    const actor = match.actors[sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+
+    s.awakenMeter = 0;
+    s.awakenMax = aw.duration || 14;
+    s.awakenTimer = s.awakenMax;
+    s.awakenFreeMissUsed = false;
+    s.awakenActivations++;
+    actor.awakened = true;
+    actor.transformTimer = 0.95;
+
+    if (QF.Audio.awakenTransform) QF.Audio.awakenTransform(f.id);
+    if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
+    if (QF.Effects.spawnTransformBurst) {
+      QF.Effects.spawnTransformBurst(actor.x, m.floorY - m.spriteHeight * 0.14, aw.color, aw.glow);
+    }
+    if (QF.Effects.spawnDomainWave) {
+      QF.Effects.spawnDomainWave(actor.x, m.hitY, aw.color, aw.glow);
+    }
+    if (QF.Effects.triggerAwakenCutin) {
+      const cutImg = QF.Renderer.getPoseImage(f, 'awakened', true);
+      QF.Effects.triggerAwakenCutin(sideIdx, f, cutImg);
+    }
+    QF.Effects.spawnQuoteBubble(actor.x, m.quoteY, aw.callout, aw.glow, sideIdx);
+    QF.UI.showActionPop(sideIdx, f, 'awaken', aw.name, '🔥 AWAKEN OVERDRIVE!');
+
+    if ((f.id === 'shakespeare' || f.id === 'stevejobs' || f.id === 'zhugeliang') && s.question && s.feedbackTimer <= 0) {
+      applyDomainHint(s);
+      QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
+    }
+    if (f.id === 'elon' && s.question) {
+      s.qTimer += 5;
+    } else if (f.id === 'luther' || f.id === 'zhugeliang') {
+      s.shield = Math.max(s.shield, 0.40);
+    }
+
+    const other = match.sides[1 - sideIdx];
+    if (other && other.awakenTimer > 0) {
+      match.domainClash = { active: true, balance: 0.5, targetBalance: 0.5 };
+      if (QF.Audio.domainClash) QF.Audio.domainClash();
+      if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('clash');
+      QF.UI.showBanner('⚡ DOMAIN CLASH! ⚡', 1250);
+      QF.Effects.cam.shake = 22;
+    }
+
+    QF.UI.updateBattleHUD(match);
+    emitFX({ k: 'awaken', sideIdx });
+    broadcastSnapshot(true);
+  }
+
+  function tagSwitch(sideIdx, targetSlotIdx = null, isForcedKO = false) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('tag', { slotIdx: targetSlotIdx });
+      return false;
+    }
+    if (!match || !match.isRelay || match.paused) return false;
+    if (!isForcedKO && match.phase !== 'fight') return false;
+    const s = match.sides[sideIdx];
+    if (!s || !Array.isArray(s.roster) || s.roster.length < 2) return false;
+    if (!isForcedKO && (s.lockout > 0 || s.tagCooldown > 0 || s.hp <= 0)) return false;
+
+    let nextIdx = -1;
+    if (targetSlotIdx !== null && targetSlotIdx !== undefined && targetSlotIdx !== s.activeIdx) {
+      const cand = s.roster[targetSlotIdx];
+      if (cand && !cand.ko && cand.hp > 0) nextIdx = targetSlotIdx;
+    }
+    if (nextIdx === -1) {
+      for (let step = 1; step < s.roster.length; step++) {
+        const idx = (s.activeIdx + step) % s.roster.length;
+        const cand = s.roster[idx];
+        if (cand && !cand.ko && cand.hp > 0) {
+          nextIdx = idx;
+          break;
+        }
+      }
+    }
+    if (nextIdx === -1 || nextIdx === s.activeIdx) return false;
+
+    const outgoing = s.roster[s.activeIdx];
+    if (!isForcedKO && outgoing) {
+      outgoing.hp = Math.max(0, s.hp);
+      outgoing.benchHealBank = Math.min(20, Math.max(0, outgoing.maxHp - outgoing.hp));
+    }
+
+    const incoming = s.roster[nextIdx];
+    s.activeIdx = nextIdx;
+    s.fighter = incoming.fighter;
+    s.hp = incoming.hp;
+    s.maxHp = incoming.maxHp;
+
+    // Reset per-character transient buffs/debuffs cleanly on tag-in
+    s.awakenTimer = 0;
+    s.awakenMax = incoming.fighter.awaken ? incoming.fighter.awaken.duration : 14;
+    s.awakenFreeMissUsed = false;
+    s.shield = isForcedKO ? 0.35 : (hasCard(s, 'aegis') ? 0.35 : 0);
+    s.powerBuff = 0;
+    s.betActive = false;
+    s.stance = 'normal';
+    s.counterActive = false;
+    s.speedBuffTimer = 0;
+    s.freezeTimer = 0;
+    s.fastStreak = 0;
+    s.crescendoBonus = 0;
+    s.roundElapsed = 0;
+    clearSabotage(s);
+
+    if (isForcedKO) {
+      s.meter = Math.max(50, s.meter);
+      s.awakenMeter = Math.min(100, s.awakenMeter + 40);
+      s.tagCooldown = 6;
+    } else {
+      s.meter = Math.max(25, Math.round(s.meter * 0.60));
+      s.tagCooldown = 10;
+    }
+    s.tagsUsed++;
+
+    const { w } = QF.Renderer.getSize();
+    const m = QF.Renderer.getArenaMetrics();
+    const actor = match.actors[sideIdx];
+    actor.fighter = incoming.fighter;
+    actor.awakened = false;
+    actor.transformTimer = 0;
+    actor.superReady = s.meter >= 100;
+    actor.state = 'idle';
+    actor.pose = 'idle';
+    actor.flash = 0;
+    actor.rot = 0;
+    actor.yOffset = 0;
+    actor.x = sideIdx === 0 ? -40 : w + 40;
+
+    if (!match.sides.some(sd => sd.awakenTimer > 0)) {
+      if (match.domainClash) match.domainClash.active = false;
+      if (QF.Audio.setMusicMode) QF.Audio.setMusicMode(match.pinchTriggered ? 'pinch' : 'battle');
+    }
+
+    QF.Audio.skill();
+    QF.Effects.spawnRing(actor.homeX, m.hitY, incoming.fighter.glow, 150, 7);
+    QF.Effects.spawnQuoteBubble(actor.homeX, m.quoteY, `${incoming.fighter.short} TAGGED IN!`, incoming.fighter.glow, sideIdx);
+    QF.UI.showActionPop(sideIdx, incoming.fighter, 'skill', `${incoming.fighter.short}`, isForcedKO ? 'KO RELAY SURGE!' : 'TACTICAL TAG-IN!');
+
+    if (QF.UI.syncSideIdentity) QF.UI.syncSideIdentity(match, sideIdx);
+
+    if (isForcedKO) {
+      s.lockout = 0;
+      s.question = null;
+      s.feedbackTimer = 0.65;
+      QF.UI.setPanelLock(sideIdx, false);
+      if (QF.UI.renderTagInPanel) QF.UI.renderTagInPanel(s);
+    } else {
+      s.lockout = 0;
+      QF.UI.setPanelLock(sideIdx, false);
+      if (s.question) QF.UI.renderQuestionPanel(s);
+      else dealQuestion(sideIdx);
+    }
+
+    QF.UI.updateBattleHUD(match);
+    if (QF.UI.syncPanelMeta) {
+      QF.UI.syncPanelMeta(0, match.sides[0]);
+      QF.UI.syncPanelMeta(1, match.sides[1]);
+    }
+    emitFX({ k: 'tag', sideIdx, fighterId: incoming.fighter.id, isForcedKO: Boolean(isForcedKO) });
+    broadcastSnapshot(true);
+    return true;
+  }
+
+  function handleSideKO(winnerIdx, loserIdx) {
+    if (!match || (match.phase !== 'fight' && match.phase !== 'clash')) return;
+    const loserSide = match.sides[loserIdx];
+
+    // Second Wind Power Card: survive fatal KO once per match!
+    if (hasCard(loserSide, 'second_wind') && !loserSide.secondWindUsed) {
+      loserSide.secondWindUsed = true;
+      loserSide.hp = Math.min(loserSide.maxHp, 15);
+      loserSide.meter = 100;
+      match.actors[loserIdx].superReady = true;
+      syncActiveToRoster(loserSide);
+      const actor = match.actors[loserIdx];
+      const m = QF.Renderer.getArenaMetrics();
+      if (QF.Audio.awakenTransform) QF.Audio.awakenTransform(loserSide.fighter.id);
+      QF.Effects.spawnRing(actor.x, m.hitY, '#ec4899', 165, 8);
+      QF.Effects.spawnPopup(actor.x, m.popupY - 28, '💫 SECOND WIND! 15 HP + 100% ⚡', '#f472b6', 1.05);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(loserIdx, '💫 SECOND WIND REVIVE! 100% CHAKRA!', '#f472b6');
+      QF.UI.updateBattleHUD(match);
+      if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(loserIdx, loserSide);
+      return;
+    }
+
+    loserSide.hp = 0;
+    syncActiveToRoster(loserSide);
+
+    if (match.isRelay) {
+      const nextIdx = loserSide.roster.findIndex((m, idx) => idx !== loserSide.activeIdx && !m.ko && m.hp > 0);
+      if (nextIdx !== -1) {
+        const nextMember = loserSide.roster[nextIdx];
+        const m = QF.Renderer.getArenaMetrics();
+        QF.Audio.ko();
+        QF.Effects.triggerKO(match.actors[loserIdx].x, m.hitY, match.actors[winnerIdx].fighter.color);
+        QF.UI.showBanner(`TAG IN: ${nextMember.fighter.short}!`, 1200, true);
+        tagSwitch(loserIdx, nextIdx, true);
+
+        if (!match.relayMidDraftDone && QF.STATE.settings.powerDraft !== false) {
+          match.relayMidDraftDone = true;
+          startPowerDraft('MID-RELAY SURGE — PICK 2ND UPGRADE!', () => {
+            if (!match) return;
+            match.phase = 'fight';
+            for (let sideI = 0; sideI < 2; sideI++) {
+              const sd = match.sides[sideI];
+              sd.feedbackTimer = 0;
+              sd.lockout = 0;
+              QF.UI.setPanelLock(sideI, false);
+              dealQuestion(sideI);
+            }
+          });
+        }
+        return;
+      }
+    }
+
+    triggerRoundKO(winnerIdx, loserIdx);
+  }
+
+  function triggerGoldenClash() {
+    if (!match || match.phase !== 'fight') return;
+    const q = match.deck.draw();
+    if (!q) return;
+    match.phase = 'clash';
+    match.clashState = {
+      active: true,
+      question: q,
+      timer: 12,
+      maxTimer: 12,
+      busted: [false, false],
+      resolved: false
+    };
+    if (QF.Audio.domainClash) QF.Audio.domainClash();
+    if (QF.UI.showClashOverlay) QF.UI.showClashOverlay(match.clashState, match);
+    emitFX({ k: 'clash_show', question: q, names: [match.sides[0].name, match.sides[1].name] });
+    broadcastSnapshot(true);
+  }
+
+  function finishClashResolution(winnerIdx) {
+    if (!match) return;
+    const cs = match.clashState;
+    match.clashState = null;
+    if (QF.UI.hideClashOverlay) QF.UI.hideClashOverlay();
+    emitFX({ k: 'clash_hide' });
+    if (match.phase !== 'clash') return;
+    match.phase = 'fight';
+
+    if (winnerIdx === 0 || winnerIdx === 1) {
+      const ws = match.sides[winnerIdx];
+      const wa = match.actors[winnerIdx];
+      const hm = QF.Renderer.getArenaMetrics();
+      const heal = Math.min(12, ws.maxHp - ws.hp);
+      ws.hp = Math.min(ws.maxHp, ws.hp + heal);
+      syncActiveToRoster(ws);
+      if (ws.awakenTimer <= 0) {
+        ws.awakenMeter = Math.min(100, ws.awakenMeter + 50);
+      }
+      QF.Effects.spawnPopup(wa.x, hm.popupY - 28, '⚡ CLASH WIN +12 HP +50% 🔥', '#ffd23f', 1.05);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(winnerIdx, '⚡ CLASH WINNER! +12 HP +22 DMG!', '#ffd23f');
+      dealDirectHit(winnerIdx, 22, 'super', 5, { customLabel: '⚡ CLASH STRIKE' });
+    } else {
+      QF.UI.showBanner('CLASH DRAW!', 900);
+    }
+
+    if (match && match.phase === 'fight') {
+      QF.UI.updateBattleHUD(match);
+      for (let i = 0; i < 2; i++) {
+        const sd = match.sides[i];
+        if (!sd.question && sd.lockout <= 0 && sd.feedbackTimer <= 0 && sd.hp > 0) {
+          dealQuestion(i);
+        }
+      }
+    }
+    void cs;
+  }
+
+  function submitClashAnswer(sideIdx, choiceIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('clash', { choiceIdx });
+      return;
+    }
+    if (!match || match.phase !== 'clash' || match.paused || !match.clashState) return;
+    const cs = match.clashState;
+    if (!cs.active || cs.resolved || cs.busted[sideIdx]) return;
+    const q = cs.question;
+    if (!q || choiceIdx < 0 || choiceIdx >= q.choices.length) return;
+
+    if (choiceIdx === q.answer) {
+      cs.resolved = true;
+      cs.active = false;
+      if (QF.Audio.superMove) QF.Audio.superMove();
+      if (QF.UI.resolveClashOverlay) QF.UI.resolveClashOverlay(sideIdx, choiceIdx, q.answer);
+      emitFX({ k: 'clash_resolve', winnerIdx: sideIdx, choiceIdx, answer: q.answer });
+      clearTimeout(clashResolveHandle);
+      clashResolveHandle = setTimeout(() => finishClashResolution(sideIdx), 950);
+    } else {
+      cs.busted[sideIdx] = true;
+      QF.Audio.wrong();
+      if (QF.UI.markClashBusted) QF.UI.markClashBusted(sideIdx);
+      emitFX({ k: 'clash_busted', sideIdx });
+      if (cs.busted[0] && cs.busted[1]) {
+        cs.resolved = true;
+        cs.active = false;
+        if (QF.UI.resolveClashOverlay) QF.UI.resolveClashOverlay(-1, -1, q.answer);
+        emitFX({ k: 'clash_resolve', winnerIdx: -1, choiceIdx: -1, answer: q.answer });
+        clearTimeout(clashResolveHandle);
+        clashResolveHandle = setTimeout(() => finishClashResolution(-1), 850);
+      }
+    }
+  }
+
+  function submitAnswer(sideIdx, choiceIdx) {
+    if (isGuestMode()) {
+      if (sideIdx === 1) QF.Net.sendAction('answer', { choiceIdx });
+      return;
+    }
+    if (!match || match.phase !== 'fight' || match.paused) return;
+    const s = match.sides[sideIdx];
+    if (s.lockout > 0 || s.feedbackTimer > 0 || !s.question || s.hp <= 0) return;
+    if (choiceIdx < 0 || choiceIdx >= s.question.choices.length) return;
+    if (s.eliminatedChoices.includes(choiceIdx)) return;
+
+    const qMax = getQMax(s);
+    const elapsed = Math.max(0.2, qMax - s.qTimer);
+    s.totalAnswered++;
+    s.totalTimeUsed += elapsed;
+
+    const correct = choiceIdx === s.question.answer;
+    QF.UI.markAnswerFeedback(sideIdx, choiceIdx, s.question.answer, correct);
+
+    if (correct) {
+      s.correctCount++;
+      s.streak++;
+      s.hitsLanded++;
+      if (s.streak > s.maxCombo) s.maxCombo = s.streak;
+
+      // Correct answer cleanses active curse
+      if (s.curseType) {
+        s.curseType = null;
+        if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
+      }
+
+      // Luther 3-streak cleanse passive
+      if (s.fighter.id === 'luther' && s.streak > 0 && s.streak % 3 === 0) {
+        if (clearSabotage(s)) {
+          QF.Effects.spawnPopup(match.actors[sideIdx].x, QF.Renderer.getArenaMetrics().popupY - 24, '🔨 CLEANSED!', '#fde68a', 0.9);
+        }
+      }
+
+      const m = QF.Renderer.getArenaMetrics();
+      const actor = match.actors[sideIdx];
+      const defActor = match.actors[1 - sideIdx];
+      const isAwk = s.awakenTimer > 0;
+      const f = s.fighter;
+      if (QF.Audio.correct) QF.Audio.correct(s.streak);
+
+      const speedRatio = Math.max(0, Math.min(1, s.qTimer / match.qTimeMax));
+      const speedBonus = Math.round(speedRatio * 5 * (f.spdBonusMult || 1));
+      const awkGainMult = (isAwk && f.id === 'stevejobs') ? 1.25 : 1;
+      let passiveChakraBonus = 0;
+
+      // Taylor Swift passive: Every 2-streak heals +4 HP & +15% Chakra
+      if (f.id === 'taylor' && s.streak % 2 === 0) {
+        const heal = Math.min(4, s.maxHp - s.hp);
+        s.hp = Math.min(s.maxHp, s.hp + heal);
+        syncActiveToRoster(s);
+        passiveChakraBonus = 15;
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '🎤 ENCORE +4 HP +15% ⚡', '#f472b6', 0.9);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎤 ENCORE RHYTHM: +4 HP +15% ⚡!', '#f472b6');
+      }
+
+      // Vampire Grammar Power Card: Heal +6 HP on every 2-hit streak
+      if (hasCard(s, 'vampire') && s.streak > 0 && s.streak % 2 === 0) {
+        const vHeal = Math.min(6, s.maxHp - s.hp);
+        s.hp = Math.min(s.maxHp, s.hp + vHeal);
+        syncActiveToRoster(s);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🩸 VAMPIRE: +${Math.round(vHeal)} HP!`, '#ef4444');
+      }
+
+      const wasBet = Boolean(s.betActive);
+      s.betActive = false;
+      const oppSideObj = match.sides[1 - sideIdx];
+      const matchup = (QF.getAttributeMatchup && oppSideObj)
+        ? QF.getAttributeMatchup(f.archetype, oppSideObj.fighter.archetype)
+        : { relation: 'neutral', mult: 1.0, chakraBonus: 1.0 };
+      const activeEv = match.arenaEvent;
+      const stanceChakraMult = s.stance === 'guard' ? 1.25 : 1.0;
+      const evChakraMult = (activeEv && activeEv.id === 'overdrive') ? 2.0 : 1.0;
+      const cardChakraMult = hasCard(s, 'storm_battery') ? 1.35 : 1.0;
+      const betChakraMult = wasBet ? 2.0 : 1.0;
+      const gain = Math.round((34 + Math.round(speedRatio * 12) + (s.speedBuffTimer > 0 ? 10 : 0)) * (f.chakraMult || 1) * awkGainMult * cardChakraMult * betChakraMult * (matchup.chakraBonus || 1) * stanceChakraMult * evChakraMult) + passiveChakraBonus;
+
+      if (!isAwk) {
+        const prevAwk = s.awakenMeter;
+        const baseAwk = 25 + (speedRatio > 0.65 || s.streak >= 3 ? 10 : 0);
+        const awkGain = Math.round((f.id === 'libai' ? baseAwk * 1.12 : baseAwk) * cardChakraMult * evChakraMult);
+        s.awakenMeter = Math.min(100, s.awakenMeter + awkGain);
+        if (prevAwk < 100 && s.awakenMeter >= 100 && QF.Audio.awakenReady) {
+          QF.Audio.awakenReady();
+          QF.Effects.spawnPopup(actor.x, m.popupY, '🔥 AWAKEN READY!', '#ffd23f', 0.95);
+        }
+      }
+
+      const prevMeter = s.meter;
+      const isSuper = s.meter >= 100;
+      if (isSuper) {
+        s.meter = 0;
+      } else {
+        s.meter = Math.min(100, s.meter + gain);
+        if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      }
+
+      if (QF.Audio.fighterAttack) QF.Audio.fighterAttack(f.id, isSuper);
+      if (QF.Effects.spawnChakraOrbs) {
+        QF.Effects.spawnChakraOrbs(actor.x, m.arenaTop + 20, actor.x, m.floorY - m.spriteHeight * 0.14, f.color, f.glow, speedRatio > 0.65 ? 10 : 6);
+      }
+      if (s.streak === 3 || s.streak === 5 || s.streak === 8) {
+        if (QF.Audio.comboMilestone) QF.Audio.comboMilestone(s.streak);
+        if (QF.Effects.spawnCelebrationBurst) QF.Effects.spawnCelebrationBurst(actor.x, m.hitY, f.color, f.glow);
+        QF.Effects.spawnPopup(actor.x, m.popupY, s.streak >= 5 ? `${s.streak} HIT ON FIRE!` : `${s.streak} HIT STREAK!`, '#ffd23f', 1.05);
+      } else if (speedBonus >= 4 && QF.Effects.spawnCelebrationBurst && !isSuper) {
+        QF.Effects.spawnBurst(actor.x, m.hitY - m.spriteHeight * 0.08, '#ffd23f', '#ffffff', 12, 340, 'star');
+      }
+
+      const powerExtra = s.powerBuff;
+      s.powerBuff = 0;
+
+      const isHeavy = !isSuper && speedRatio > 0.65;
+      const baseRaw = isSuper ? (f.superDmg || 28) : (isHeavy ? 15 : 11);
+      let totalDmg = Math.round(baseRaw * (f.atkMult || 1)) + speedBonus + powerExtra + (s.crescendoBonus || 0);
+      let pierceShield = false;
+      let isCrit = false;
+
+      // Fighter Passive Hooks
+      if (f.id === 'brucelee') {
+        if (elapsed < 4.5) {
+          s.fastStreak++;
+          const flow = Math.min(12, s.fastStreak * 3);
+          totalDmg += flow;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 24, `🐉 FLOW +${flow}!`, '#fde047', 0.9);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🐉 ONE-INCH FLOW ×${s.fastStreak} (+${flow} DMG)!`, '#fde047');
+        } else {
+          s.fastStreak = 0;
+        }
+      } else if (f.id === 'churchill' && s.hp / s.maxHp <= 0.45) {
+        totalDmg += 5;
+      } else if (f.id === 'zhugeliang' && s.correctCount % 3 === 0) {
+        s.hintReady = true;
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '🪭 MASTER PLAN 50/50!', '#2dd4bf', 0.9);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🪭 MASTER PLAN: NEXT 50/50 FREE!', '#2dd4bf');
+      } else if (f.id === 'einstein' && s.streak >= 3) {
+        totalDmg += 5;
+      } else if (f.id === 'jensen' && elapsed < 4.0) {
+        totalDmg = Math.round(totalDmg * 1.25);
+        isCrit = true;
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '🟩 CUDA CRIT 1.25×!', '#a3e635', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🟩 CUDA OVERCLOCK 1.25× CRIT!', '#a3e635');
+      } else if (f.id === 'shakespeare' && (isSuper || s.hitsLanded % 4 === 0)) {
+        pierceShield = true;
+        if (match.sides[1 - sideIdx].shield > 0) totalDmg += 4;
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎭 TRAGIC IRONY: SHIELD PIERCE!', '#c084fc');
+      }
+
+      // Power Card Offensive Hooks
+      if (hasCard(s, 'glass_blade')) totalDmg += 7;
+      if (hasCard(s, 'sniper') && elapsed >= 5 && !isSuper) {
+        totalDmg += 6;
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎯 SNIPER FOCUS +6 DMG!', '#818cf8');
+      }
+      if (hasCard(s, 'aegis') && s.hitsLanded % 2 === 0) {
+        s.shield = Math.max(s.shield, 0.35);
+      }
+      if (hasCard(s, 'time_thief') && elapsed < 5) {
+        const opp = match.sides[1 - sideIdx];
+        if (opp && opp.question && opp.feedbackTimer <= 0) {
+          opp.qTimer = Math.max(2.5, opp.qTimer - 2.0);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(1 - sideIdx, '⏱️ TIME THIEF: -2s STOLEN!', '#22d3ee');
+        }
+      }
+      if (wasBet) {
+        const mult = hasCard(s, 'high_roller') ? 2.5 : 2.0;
+        totalDmg = Math.round(totalDmg * mult);
+        isCrit = true;
+        QF.Effects.spawnBurst(actor.x, m.hitY, '#ffd23f', '#ff4a1c', 18, 420, 'star');
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🔥 ALL-IN JACKPOT! ${mult}× DMG!`, '#ffd23f');
+      }
+
+      // Stance & Arena Event Damage Modifiers
+      if (s.stance === 'fury') totalDmg = Math.round(totalDmg * 1.25);
+      else if (s.stance === 'guard') totalDmg = Math.max(2, Math.round(totalDmg * 0.80));
+      if (activeEv && activeEv.id === 'combo_fever') {
+        totalDmg += Math.min(20, s.streak * 4);
+      } else if (activeEv && activeEv.id === 'blood_moon') {
+        totalDmg = Math.round(totalDmg * 1.50);
+        isCrit = true;
+      }
+
+      // Character Awakened Combat Powers (all 13 legends)
+      if (isAwk) {
+        const fid = f.id;
+        if (fid === 'elon') {
+          totalDmg += 6;
+        } else if (fid === 'shakespeare') {
+          totalDmg += 5;
+          pierceShield = true;
+        } else if (fid === 'taylor') {
+          s.hp = Math.min(s.maxHp, s.hp + 5);
+          syncActiveToRoster(s);
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '+5 HP ♪', '#4ade80', 0.9);
+          totalDmg += Math.min(10, s.streak * 3);
+        } else if (fid === 'jensen') {
+          if (elapsed < 5) {
+            totalDmg = Math.round(totalDmg * 1.4);
+            isCrit = true;
+            QF.Effects.spawnPopup(actor.x, m.popupY - 26, 'CRIT 1.4×!', '#a3e635', 1.0);
+          }
+          const ghostDmg = Math.max(4, Math.round(totalDmg * 0.45));
+          match.pendingStrikes.push({
+            delay: 0.38,
+            attackerIdx: sideIdx,
+            dmg: ghostDmg,
+            fromX: actor.x,
+            toX: defActor.x,
+            color: '#76b900',
+            accent: '#bef264'
+          });
+        } else if (fid === 'libai') {
+          totalDmg += 7;
+          s.awakenTimer = Math.min(s.awakenMax, s.awakenTimer + 1.5);
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '+1.5s REALM!', '#bae6fd', 0.9);
+        } else if (fid === 'luther') {
+          s.shield = Math.max(s.shield, 0.40);
+          totalDmg += 5;
+        } else if (fid === 'churchill' && s.hp / s.maxHp <= 0.50) {
+          totalDmg += 8;
+        } else if (fid === 'einstein') {
+          if (elapsed < 5) {
+            totalDmg = Math.round(totalDmg * 1.45);
+            isCrit = true;
+            QF.Effects.spawnPopup(actor.x, m.popupY - 26, 'RELATIVITY 1.45×!', '#c4b5fd', 1.0);
+          }
+        } else if (fid === 'brucelee') {
+          pierceShield = true;
+          const dragonBonus = Math.min(12, s.streak * 3);
+          totalDmg += dragonBonus;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, `DRAGON +${dragonBonus} PIERCE!`, '#fde047', 0.95);
+        } else if (fid === 'beethoven') {
+          s.hp = Math.min(s.maxHp, s.hp + 5);
+          syncActiveToRoster(s);
+          totalDmg += 6;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '+5 HP 🎹 +6 DMG!', '#fde047', 0.95);
+        } else if (fid === 'stevejobs') {
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, 'KEYNOTE +25% ⚡', '#67e8f9', 0.85);
+        } else if (fid === 'zhugeliang') {
+          s.shield = Math.max(s.shield, 0.40);
+          totalDmg += 5;
+        } else if (fid === 'stevenhe') {
+          const defSide = match.sides[1 - sideIdx];
+          const drain = Math.min(10, defSide.meter);
+          defSide.meter = Math.max(0, defSide.meter - drain);
+          match.actors[1 - sideIdx].superReady = defSide.meter >= 100;
+          if (!isSuper && drain > 0) {
+            s.meter = Math.min(100, s.meter + drain);
+          }
+          totalDmg += 8;
+          isCrit = true;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, drain > 0 ? `EMOTIONAL CRIT +${Math.round(drain)}% ⚡!` : 'EMOTIONAL CRIT +8!', '#f87171', 1.0);
+        }
+      }
+
+      if (match.domainClash && match.domainClash.active) {
+        if (sideIdx === 0) {
+          match.domainClash.targetBalance = Math.min(0.82, match.domainClash.targetBalance + 0.11);
+          if (match.domainClash.targetBalance >= 0.62) totalDmg += 4;
+        } else {
+          match.domainClash.targetBalance = Math.max(0.18, match.domainClash.targetBalance - 0.11);
+          if (match.domainClash.targetBalance <= 0.38) totalDmg += 4;
+        }
+      }
+
+      if (QF.Audio.setComboHype) {
+        QF.Audio.setComboHype(Math.max(match.sides[0].streak, match.sides[1].streak));
+      }
+      if (QF.UI.pulsePanel) QF.UI.pulsePanel(sideIdx, true, isSuper || isCrit || isAwk);
+
+      match.actors[sideIdx].superReady = s.meter >= 100;
+      QF.UI.showCombo(sideIdx, s.streak, isSuper);
+      if (!isSuper) {
+        const subLbl = isAwk ? (f.awaken?.short || 'AWAKENED!') : (isHeavy ? 'FAST STRIKE!' : 'DIRECT HIT!');
+        QF.UI.showActionPop(sideIdx, f, 'attack', f.attackName, subLbl);
+      }
+      executeAttack(sideIdx, totalDmg, isSuper ? 'super' : (isHeavy ? 'heavy' : 'light'), speedBonus, { pierceShield, isCrit });
+      s.feedbackTimer = isSuper ? 0.95 : 0.55;
+    } else {
+      handleWrongOrTimeout(sideIdx, false);
+    }
+
+    if (match) {
+      if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+      QF.UI.updateBattleHUD(match);
+    }
+  }
+
+  function handleWrongOrTimeout(sideIdx, isTimeout) {
+    if (!match || match.phase !== 'fight') return;
+    const s = match.sides[sideIdx];
+    if (s.hp <= 0) return;
+    const oppSide = match.sides[1 - sideIdx];
+    const actor = match.actors[sideIdx];
+    const oppActor = match.actors[1 - sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+
+    if (s.awakenTimer > 0 && s.fighter.id === 'elon' && !s.awakenFreeMissUsed) {
+      s.awakenFreeMissUsed = true;
+      s.betActive = false;
+      s.wrongCount++;
+      QF.Audio.shieldBlock();
+      QF.Effects.spawnPopup(actor.x, m.popupY, 'MECHA AUTO-RECOVER!', '#38d6ff', 0.95);
+      QF.UI.showActionPop(sideIdx, s.fighter, 'skill', 'MECHA GUARD', 'ZERO LOCKOUT!');
+      s.feedbackTimer = 0.45;
+      if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+      QF.UI.updateBattleHUD(match);
+      return;
+    }
+
+    const wasBet = Boolean(s.betActive);
+    s.betActive = false;
+    s.wrongCount++;
+    s.streak = 0;
+    s.fastStreak = 0;
+    const meterLoss = s.fighter.id === 'libai' ? 25 : 15;
+    s.meter = Math.max(0, s.meter - meterLoss);
+    match.actors[sideIdx].superReady = s.meter >= 100;
+    QF.Audio.wrong();
+    if (QF.Audio.setComboHype) {
+      QF.Audio.setComboHype(Math.max(match.sides[0].streak, match.sides[1].streak));
+    }
+    if (QF.UI.pulsePanel) QF.UI.pulsePanel(sideIdx, false, false);
+
+    actor.blockTimer = 0.7;
+    if (QF.Effects.spawnMissPuff) QF.Effects.spawnMissPuff(actor.x, m.floorY - 12);
+    QF.Effects.spawnPopup(actor.x, m.popupY, isTimeout ? 'TIME OUT!' : 'MISS!', '#ff7070', 0.85);
+    QF.UI.showActionPop(sideIdx, s.fighter, 'wrong', isTimeout ? 'TIME OUT!' : 'BLOCKED!', 'RECOVERING...');
+
+    let extraPenalty = 0;
+    let extraLock = 0;
+    if (QF.STATE.settings.wrongPenalty === 'selfdmg') {
+      extraPenalty += 6;
+    }
+    if (wasBet) {
+      const betPen = hasCard(s, 'high_roller') ? 5 : 10;
+      extraPenalty += betPen;
+      extraLock += 0.45;
+      QF.Effects.spawnPopup(actor.x, m.popupY - 22, `GAMBLE BUST -${betPen}!`, '#f87171', 1.0);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `💀 ALL-IN BUST! -${betPen} HP!`, '#f87171');
+    }
+    if (hasCard(s, 'glass_blade')) {
+      extraPenalty += 6;
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🗡️ GLASS BLADE RECOIL -6 HP!', '#fb923c');
+    }
+    if (s.curseType) {
+      const cDmg = s.curseType === 'failure' ? 12 : 10;
+      extraPenalty += cDmg;
+      if (s.curseType === 'tragic') extraLock += 0.60;
+      QF.Effects.spawnPopup(actor.x, m.popupY - 22, `CURSE RECOIL -${cDmg}!`, '#fda4af', 0.95);
+      s.curseType = null;
+      if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
+    }
+
+    // Frozen Clock Arena Event: missing heals rival +8 HP!
+    if (match.arenaEvent && match.arenaEvent.id === 'frozen_clock' && oppSide.hp > 0) {
+      const fHeal = Math.min(8, oppSide.maxHp - oppSide.hp);
+      if (fHeal > 0) {
+        oppSide.hp = Math.min(oppSide.maxHp, oppSide.hp + fHeal);
+        syncActiveToRoster(oppSide);
+        QF.Effects.spawnPopup(oppActor.x, m.popupY - 22, `🧊 FROST HEAL +${Math.round(fHeal)} HP!`, '#38bdf8', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(1 - sideIdx, `🧊 FROZEN CLOCK HEAL +${Math.round(fHeal)} HP!`, '#38bdf8');
+      }
+    }
+
+    // Steven He passive: zaps rival for -9 HP on miss or timeout!
+    if (oppSide.fighter.id === 'stevenhe' && oppSide.hp > 0) {
+      const emoDmg = 9;
+      extraPenalty += emoDmg;
+      oppSide.damageDealt += emoDmg;
+      QF.Effects.spawnInventionEffect({
+        kind: 'slipper_toss',
+        fromX: oppActor.x,
+        fromY: m.hitY,
+        toX: actor.x,
+        toY: m.hitY,
+        color: oppActor.fighter.color,
+        accent: oppActor.fighter.accent,
+        duration: 0.42,
+        hitAt: 0.14
+      });
+      QF.Effects.spawnPopup(actor.x, m.popupY - 38, '🩴 EMOTIONAL DAMAGE -9!', '#f87171', 1.0);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🩴 STEVEN HE ZAP: -9 EMOTIONAL HP!', '#f87171');
+    }
+
+    if (extraPenalty > 0) {
+      s.hp = Math.max(0, s.hp - extraPenalty);
+      syncActiveToRoster(s);
+      actor.flash = 0.75;
+      actor.pose = 'hit';
+      actor.state = 'hit';
+      actor.animPhase = 'recoil';
+      actor.animTimer = 0;
+      checkOneMoreThing(sideIdx);
+      if (s.hp <= 0) {
+        QF.UI.updateBattleHUD(match);
+        handleSideKO(1 - sideIdx, sideIdx);
+        return;
+      }
+    }
+
+    const baseLock = (s.awakenTimer > 0 && s.fighter.id === 'taylor') ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
+    const lockDur = baseLock + extraLock;
+    s.lockout = lockDur;
+    s.feedbackTimer = lockDur;
+    QF.UI.setPanelLock(sideIdx, true, isTimeout ? 'TIME OUT!' : 'MISS! RECOVERING...');
+    if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+    QF.UI.updateBattleHUD(match);
+    emitFX({ k: 'wrong', sideIdx, isTimeout: Boolean(isTimeout) });
+    broadcastSnapshot(true);
+  }
+
+  function getAttackEffectKind(fighterId, isSuper) {
+    if (fighterId === 'shakespeare') return isSuper ? 'stage_super' : 'quill';
+    if (fighterId === 'taylor') return isSuper ? 'encore_super' : 'music';
+    if (fighterId === 'elon') return isSuper ? 'spacex' : 'starlink';
+    if (fighterId === 'jensen') return isSuper ? 'raytrace_super' : 'gpu_chips';
+    if (fighterId === 'libai') return isSuper ? 'waterfall_super' : 'moon_slash';
+    if (fighterId === 'luther') return isSuper ? 'reformation_super' : 'theses_scrolls';
+    if (fighterId === 'churchill') return isSuper ? 'finest_hour_super' : 'victory_wave';
+    if (fighterId === 'einstein') return isSuper ? 'blackhole' : 'relativity';
+    if (fighterId === 'brucelee') return isSuper ? 'dragon_super' : 'dragon_strike';
+    if (fighterId === 'beethoven') return isSuper ? 'symphony_super' : 'symphony_wave';
+    if (fighterId === 'stevejobs') return isSuper ? 'spotlight' : 'retina';
+    if (fighterId === 'zhugeliang') return isSuper ? 'eastwind_super' : 'gale_fan';
+    if (fighterId === 'stevenhe') return isSuper ? 'emotional_super' : 'slipper_toss';
+    return 'quill';
+  }
+
+  function dealDirectHit(attackerIdx, rawDmg, power, speedBonus, opts = {}) {
+    if (!match || match.phase !== 'fight') return;
+    const defenderIdx = 1 - attackerIdx;
+    const atkActor = match.actors[attackerIdx];
+    const defActor = match.actors[defenderIdx];
+    const atkSide = match.sides[attackerIdx];
+    const defSide = match.sides[defenderIdx];
+    if (defSide.hp <= 0) return;
+
+    const hm = QF.Renderer.getArenaMetrics();
+    const dir = attackerIdx === 0 ? 1 : -1;
+
+    let finalDmg = rawDmg;
+    let shielded = false;
+    let pierced = false;
+    if (defSide.shield > 0) {
+      if (opts.pierceShield) {
+        defSide.shield = 0;
+        pierced = true;
+      } else {
+        finalDmg = Math.max(2, Math.round(rawDmg * (1 - defSide.shield)));
+        defSide.shield = 0;
+        shielded = true;
+      }
+    }
+
+    let fortressGuarded = false;
+    if (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill') {
+      finalDmg = Math.max(2, Math.round(finalDmg * 0.50));
+      fortressGuarded = true;
+    } else if (defSide.fighter.id === 'churchill' && defSide.hp / defSide.maxHp <= 0.45) {
+      finalDmg = Math.max(2, Math.round(finalDmg * 0.80));
+      fortressGuarded = true;
+    }
+
+    const matchup = (!opts.isThorns && QF.getAttributeMatchup)
+      ? QF.getAttributeMatchup(atkSide.fighter.archetype, defSide.fighter.archetype)
+      : { relation: 'neutral', mult: 1.0 };
+    if (matchup.mult && matchup.mult !== 1) {
+      finalDmg = Math.max(2, Math.round(finalDmg * matchup.mult));
+    }
+
+    let stanceGuarded = false;
+    if (!opts.isThorns) {
+      if (defSide.stance === 'guard') {
+        finalDmg = Math.max(2, Math.round(finalDmg * 0.70));
+        stanceGuarded = true;
+      } else if (defSide.stance === 'fury') {
+        finalDmg = Math.round(finalDmg * 1.20);
+      }
+    }
+
+    defSide.hp = Math.max(0, defSide.hp - finalDmg);
+    syncActiveToRoster(defSide);
+    atkSide.damageDealt += finalDmg;
+
+    if (defSide.awakenTimer <= 0 && defSide.hp > 0) {
+      const prevDefAwk = defSide.awakenMeter;
+      const dmgAwk = Math.min(26, Math.round(14 + finalDmg * 0.45));
+      defSide.awakenMeter = Math.min(100, defSide.awakenMeter + dmgAwk);
+      if (prevDefAwk < 100 && defSide.awakenMeter >= 100 && QF.Audio.awakenReady) {
+        QF.Audio.awakenReady();
+        QF.Effects.spawnPopup(defActor.x, hm.popupY - 26, '🔥 AWAKEN READY!', '#ffd23f', 0.95);
+      }
+    }
+
+    const hitTier = power === 'super' ? 'super' : (opts.isCrit || atkSide.awakenTimer > 0) ? 'crit' : power;
+    const hitOpts = {
+      fighterId: atkActor.fighter.id,
+      streak: atkSide.streak,
+      isCrit: Boolean(opts.isCrit),
+      isAwakened: atkSide.awakenTimer > 0,
+      shielded: shielded || fortressGuarded,
+      pierced
+    };
+    if (shielded || fortressGuarded || stanceGuarded) QF.Audio.shieldBlock();
+    QF.Audio.hit(hitTier, hitOpts);
+
+    const hitX = defActor.x;
+    const hitY = hm.hitY;
+    QF.Effects.triggerHitImpact(hitX, hitY, dir, atkActor.fighter, hitTier, hitOpts);
+    emitFX({ k: 'hit', attackerIdx, defenderIdx, finalDmg, power, isCrit: Boolean(opts.isCrit), shielded: Boolean(shielded || fortressGuarded || stanceGuarded), pierced: Boolean(pierced) });
+
+    if (matchup.relation === 'adv' && !opts.customLabel) {
+      QF.Effects.spawnPopup(hitX, hm.popupY - 26, '▲ SUPER EFFECTIVE!', '#fde047', 0.88);
+    } else if (matchup.relation === 'weak' && !opts.customLabel) {
+      QF.Effects.spawnPopup(hitX, hm.popupY - 26, '▼ RESISTED', '#94a3b8', 0.82);
+    }
+    if (stanceGuarded) {
+      QF.Effects.spawnPopup(hitX, hm.popupY - 46, '🛡️ GUARD -30%', '#60a5fa', 0.84);
+    }
+
+    const label = opts.customLabel
+      ? `${opts.customLabel} -${finalDmg}`
+      : pierced
+        ? `ENCORE PIERCE -${finalDmg}!`
+        : fortressGuarded
+          ? `RESOLVE -${finalDmg}`
+          : shielded
+            ? `SHIELDED -${finalDmg}`
+            : power === 'super'
+              ? `SUPER -${finalDmg}!`
+              : speedBonus >= 4 ? `FAST! -${finalDmg}` : `-${finalDmg}`;
+    QF.Effects.spawnPopup(
+      hitX,
+      hm.popupY,
+      label,
+      pierced ? '#fda4af' : (shielded || fortressGuarded) ? '#7dd3fc' : power === 'super' ? '#ffe04d' : '#ffffff',
+      power === 'super' ? 1.25 : 1.0
+    );
+
+    defActor.state = 'hit';
+    defActor.pose = 'hit';
+    defActor.flash = 0.95;
+    defActor.animPhase = 'recoil';
+    defActor.animTimer = 0;
+    defActor.animOpts = { dir, heavy: power !== 'light', isKO: defSide.hp <= 0 };
+
+    checkOneMoreThing(defenderIdx);
+
+    // Thorns Aura Power Card: reflects 5 DMG back to attacker safely without recursion
+    if (!opts.isThorns && defSide.hp > 0 && hasCard(defSide, 'thorns')) {
+      const thDmg = 5;
+      atkSide.hp = Math.max(0, atkSide.hp - thDmg);
+      syncActiveToRoster(atkSide);
+      defSide.damageDealt += thDmg;
+      QF.Effects.spawnPopup(atkActor.x, hm.popupY - 24, '💥 THORNS -5!', '#10b981', 0.9);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(defenderIdx, '💥 THORNS REFLECTED -5 DMG!', '#34d399');
+      atkActor.flash = 0.55;
+      checkOneMoreThing(attackerIdx);
+      if (atkSide.hp <= 0) {
+        QF.UI.updateBattleHUD(match);
+        handleSideKO(defenderIdx, attackerIdx);
+        return;
+      }
+    }
+
+    if ((defSide.counterActive || (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill')) && defSide.hp > 0) {
+      defSide.counterActive = false;
+      const counterDmg = 8;
+      atkSide.hp = Math.max(0, atkSide.hp - counterDmg);
+      syncActiveToRoster(atkSide);
+      defSide.damageDealt += counterDmg;
+      QF.Effects.spawnInventionEffect({
+        kind: getAttackEffectKind(defActor.fighter.id, false),
+        fromX: defActor.x,
+        fromY: hitY,
+        toX: atkActor.x,
+        toY: hitY,
+        color: defActor.fighter.color,
+        accent: defActor.fighter.accent,
+        duration: 0.45,
+        hitAt: 0.1
+      });
+      QF.Effects.spawnPopup(atkActor.x, hm.popupY, `COUNTER -${counterDmg}!`, defActor.fighter.glow, 0.95);
+      atkActor.flash = 0.7;
+      checkOneMoreThing(attackerIdx);
+      if (atkSide.hp <= 0) {
+        QF.UI.updateBattleHUD(match);
+        handleSideKO(defenderIdx, attackerIdx);
+        return;
+      }
+    }
+
+    QF.UI.updateBattleHUD(match);
+
+    if (defSide.hp <= 0) {
+      handleSideKO(attackerIdx, defenderIdx);
+    }
+  }
+
+  function executeAttack(attackerIdx, rawDmg, power, speedBonus, opts = {}) {
+    const defenderIdx = 1 - attackerIdx;
+    const atkActor = match.actors[attackerIdx];
+    const defActor = match.actors[defenderIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    const w = m.w;
+    const dir = attackerIdx === 0 ? 1 : -1;
+
+    const callouts = atkActor.fighter.callouts;
+    const quoteText = power === 'super'
+      ? `${atkActor.fighter.superName}!`
+      : callouts[Math.floor(Math.random() * callouts.length)];
+    QF.Effects.spawnQuoteBubble(atkActor.x, m.quoteY, quoteText, atkActor.fighter.glow, attackerIdx);
+    emitFX({ k: 'attack', attackerIdx, power, quoteText });
+
+    const applyHit = () => dealDirectHit(attackerIdx, rawDmg, power, speedBonus, opts);
+    const kind = getAttackEffectKind(atkActor.fighter.id, power === 'super');
+
+    if (power === 'super') {
+      QF.Audio.superMove();
+      const cutImg = QF.Renderer.getPoseImage(atkActor.fighter, 'attack', Boolean(atkActor.awakened));
+      QF.Effects.triggerSuperCutin(attackerIdx, atkActor.fighter, cutImg);
+      QF.UI.showActionPop(attackerIdx, atkActor.fighter, 'super', atkActor.fighter.superName, 'SECRET TECHNIQUE!');
+
+      atkActor.state = 'super';
+      atkActor.pose = 'attack';
+      atkActor.animPhase = 'superWindup';
+      atkActor.animTimer = 0;
+      atkActor.animOpts = {
+        dir,
+        onImpact: () => {
+          const im = QF.Renderer.getArenaMetrics();
+          QF.Effects.spawnInventionEffect({
+            kind,
+            fromX: atkActor.x + dir * 60,
+            fromY: im.hitY,
+            toX: defActor.x,
+            toY: im.hitY,
+            color: atkActor.fighter.color,
+            accent: atkActor.fighter.accent,
+            duration: 0.78,
+            hitAt: 0.32,
+            onHit: applyHit
+          });
+        }
+      };
+    } else {
+      atkActor.state = 'attack';
+      atkActor.pose = 'attack';
+      atkActor.animPhase = 'dash';
+      atkActor.animTimer = 0;
+      atkActor.animOpts = {
+        targetX: defActor.homeX - dir * (w * 0.14),
+        dir,
+        heavy: power === 'heavy',
+        onImpact: () => {
+          const im = QF.Renderer.getArenaMetrics();
+          QF.Effects.spawnInventionEffect({
+            kind,
+            fromX: atkActor.x + dir * 55,
+            fromY: im.hitY,
+            toX: defActor.x,
+            toY: im.hitY,
+            color: atkActor.fighter.color,
+            accent: atkActor.fighter.accent,
+            duration: 0.52,
+            hitAt: 0.28,
+            onHit: applyHit
+          });
+        }
+      };
+    }
+  }
+
+  function triggerRoundKO(winnerIdx, loserIdx) {
+    match.phase = 'roundOver';
+    const winner = match.sides[winnerIdx];
+    const loserActor = match.actors[loserIdx];
+    const winActor = match.actors[winnerIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    const { w, h } = m;
+
+    winner.wins++;
+    QF.Audio.ko();
+    QF.Effects.triggerKO(loserActor.x, m.hitY, winActor.fighter.color);
+    if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 56);
+    QF.Effects.spawnQuoteBubble(winActor.x, m.quoteY, `${winActor.fighter.short} VICTORY!`, '#ffd23f', winnerIdx);
+
+    loserActor.state = 'ko';
+    loserActor.pose = 'hit';
+    loserActor.animPhase = 'koFall';
+    loserActor.animTimer = 0;
+    loserActor.animOpts = { dir: winnerIdx === 0 ? 1 : -1 };
+
+    winActor.state = 'victory';
+    winActor.pose = 'skill';
+    winActor.x = winActor.homeX;
+    winActor.rot = 0;
+    winActor.yOffset = 0;
+
+    QF.UI.clearPanels();
+    QF.UI.updateBattleHUD(match);
+    const koTxt = match.isRelay ? 'TEAM K.O.!' : 'K.O.!';
+    QF.UI.showBanner(koTxt, 1600, true);
+    emitFX({ k: 'ko', winnerIdx, loserIdx, banner: koTxt });
+    broadcastSnapshot(true);
+
+    clearTimeout(roundTimerHandle);
+    roundTimerHandle = setTimeout(() => {
+      if (!match) return;
+      if (winner.wins >= match.winsRequired) {
+        finishMatch(winnerIdx);
+      } else {
+        match.round++;
+        if (QF.STATE.settings.powerDraft !== false && match.sides[0].powerCards.length < match.round) {
+          startPowerDraft(`ROUND ${match.round} POWER DRAFT — PICK UPGRADE!`, () => beginRound());
+        } else {
+          beginRound();
+        }
+      }
+    }, 2200);
+  }
+
+  function triggerTimeUp() {
+    match.phase = 'roundOver';
+    const sumTeamHp = s => s.roster.reduce((sum, slot) => sum + (slot.ko ? 0 : slot.hp), 0);
+    const hp0 = match.isRelay ? sumTeamHp(match.sides[0]) : match.sides[0].hp;
+    const hp1 = match.isRelay ? sumTeamHp(match.sides[1]) : match.sides[1].hp;
+    QF.UI.clearPanels();
+
+    if (Math.abs(hp0 - hp1) < 0.5) {
+      QF.UI.showBanner('DRAW!', 1500);
+      clearTimeout(roundTimerHandle);
+      roundTimerHandle = setTimeout(() => {
+        if (!match) return;
+        match.round++;
+        beginRound();
+      }, 1900);
+      return;
+    }
+
+    const winnerIdx = hp0 > hp1 ? 0 : 1;
+    const loserIdx = 1 - winnerIdx;
+    match.sides[winnerIdx].wins++;
+    match.actors[winnerIdx].state = 'victory';
+    match.actors[winnerIdx].pose = 'skill';
+    match.actors[loserIdx].state = 'hit';
+    match.actors[loserIdx].pose = 'hit';
+    QF.Audio.win();
+    QF.UI.updateBattleHUD(match);
+    QF.UI.showBanner('TIME UP!', 1500);
+    emitFX({ k: 'time_up', winnerIdx, loserIdx });
+    broadcastSnapshot(true);
+
+    clearTimeout(roundTimerHandle);
+    roundTimerHandle = setTimeout(() => {
+      if (!match) return;
+      if (match.sides[winnerIdx].wins >= match.winsRequired) {
+        finishMatch(winnerIdx);
+      } else {
+        match.round++;
+        if (QF.STATE.settings.powerDraft !== false && match.sides[0].powerCards.length < match.round) {
+          startPowerDraft(`ROUND ${match.round} POWER DRAFT — PICK UPGRADE!`, () => beginRound());
+        } else {
+          beginRound();
+        }
+      }
+    }, 2000);
+  }
+
+  function finishMatch(winnerIdx) {
+    match.phase = 'matchOver';
+    const { w, h } = QF.Renderer.getSize();
+    if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 72);
+    QF.Audio.win();
+    emitFX({ k: 'result', winnerIdx, snap: buildSnapshot() });
+    QF.UI.showResultScreen(match, winnerIdx);
+  }
+
+  function updateActor(actor, dt) {
+    actor.flash = Math.max(0, actor.flash - dt * 3.8);
+    actor.transformTimer = Math.max(0, (actor.transformTimer || 0) - dt);
+    actor.blockTimer = Math.max(0, actor.blockTimer - dt);
+
+    for (let i = actor.ghosts.length - 1; i >= 0; i--) {
+      actor.ghosts[i].alpha -= dt * 4.5;
+      if (actor.ghosts[i].alpha <= 0) actor.ghosts.splice(i, 1);
+    }
+
+    if (actor.state === 'idle') {
+      actor.x += (actor.homeX - actor.x) * Math.min(1, dt * 10);
+      actor.yOffset *= Math.pow(0.05, dt);
+      actor.rot *= Math.pow(0.05, dt);
+      actor.scaleXOffset = 0;
+      actor.scaleYOffset = 0;
+      actor.pose = 'idle';
+      return;
+    }
+
+    actor.animTimer += dt;
+    const dir = actor.side === 0 ? 1 : -1;
+    const m = QF.Renderer.getArenaMetrics();
+    const jumpScale = Math.min(1, m.availableH / 260);
+
+    if (actor.animPhase === 'skillHold') {
+      if (actor.animTimer < 0.55) {
+        actor.yOffset = -12 * jumpScale * Math.sin((actor.animTimer / 0.55) * Math.PI);
+      } else {
+        actor.state = 'idle';
+        actor.pose = 'idle';
+        actor.yOffset = 0;
+      }
+    } else if (actor.animPhase === 'dash') {
+      const t = actor.animTimer;
+      if (t < 0.14) {
+        const k = t / 0.14;
+        actor.x = actor.homeX + (actor.animOpts.targetX - actor.homeX) * (1 - Math.pow(1 - k, 2));
+        actor.rot = dir * 0.08;
+        actor.scaleXOffset = 0.06;
+        if (Math.random() < 0.7) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: actor.pose, alpha: 0.8 });
+      } else if (!actor.animOpts.struck) {
+        actor.animOpts.struck = true;
+        actor.x = actor.animOpts.targetX;
+        if (actor.animOpts.onImpact) actor.animOpts.onImpact();
+      } else if (t < 0.42) {
+        actor.rot = dir * 0.04;
+      } else if (t < 0.65) {
+        const k = (t - 0.42) / 0.23;
+        actor.x = actor.animOpts.targetX + (actor.homeX - actor.animOpts.targetX) * k;
+        actor.yOffset = -Math.sin(k * Math.PI) * 24 * jumpScale;
+        actor.rot = 0;
+        actor.pose = 'idle';
+      } else {
+        actor.state = 'idle';
+        actor.pose = 'idle';
+        actor.x = actor.homeX;
+        actor.yOffset = 0;
+        actor.rot = 0;
+      }
+    } else if (actor.animPhase === 'superWindup') {
+      const t = actor.animTimer;
+      if (t < 0.55) {
+        actor.yOffset = -14 * jumpScale * Math.sin((t / 0.55) * Math.PI * 0.5);
+        actor.rot = -dir * 0.06;
+        actor.scaleXOffset = 0.05;
+        actor.scaleYOffset = 0.05;
+      } else if (!actor.animOpts.launched) {
+        actor.animOpts.launched = true;
+        actor.x = actor.homeX + dir * 75;
+        actor.rot = dir * 0.1;
+        actor.yOffset = 0;
+        if (actor.animOpts.onImpact) actor.animOpts.onImpact();
+      } else if (t < 1.25) {
+        actor.rot = dir * 0.06;
+      } else {
+        actor.state = 'idle';
+        actor.pose = 'idle';
+        actor.x = actor.homeX;
+        actor.rot = 0;
+        actor.scaleXOffset = 0;
+        actor.scaleYOffset = 0;
+      }
+    } else if (actor.animPhase === 'recoil') {
+      const t = actor.animTimer;
+      const knock = actor.animOpts?.heavy ? 58 : 34;
+      if (t < 0.18) {
+        const k = t / 0.18;
+        actor.x = actor.homeX - dir * knock * k;
+        actor.rot = -dir * 0.2 * k;
+        actor.yOffset = -Math.sin(k * Math.PI) * 16 * jumpScale;
+      } else if (t < 0.45) {
+        const k = (t - 0.18) / 0.27;
+        actor.x = actor.homeX - dir * knock * (1 - k);
+        actor.rot = -dir * 0.2 * (1 - k);
+        actor.yOffset = 0;
+      } else if (!actor.animOpts?.isKO) {
+        actor.state = 'idle';
+        actor.pose = 'idle';
+        actor.x = actor.homeX;
+        actor.rot = 0;
+      }
+    } else if (actor.animPhase === 'koFall') {
+      const t = actor.animTimer;
+      const kDir = actor.animOpts.dir;
+      if (t < 0.75) {
+        const k = t / 0.75;
+        actor.x = actor.homeX + kDir * 105 * k;
+        actor.yOffset = -Math.sin(k * Math.PI) * 110 * jumpScale + k * 24 * jumpScale;
+        actor.rot = kDir * (1.25 * k);
+      } else {
+        actor.x = actor.homeX + kDir * 105;
+        actor.yOffset = 24 * jumpScale;
+        actor.rot = kDir * 1.25;
+      }
+    } else if (actor.state === 'victory') {
+      actor.yOffset = -Math.abs(Math.sin(actor.animTimer * 4.2)) * 16 * jumpScale;
+      actor.rot = 0;
+    }
+  }
+
+  function update(rawDt) {
+    if (!match || match.paused) return;
+    const { w, h } = QF.Renderer.getSize();
+    const stage = QF.STAGES[QF.STATE.settings.stageIndex] || QF.STAGES[0];
+    const dt = QF.Effects.update(rawDt, w, h, stage.id);
+
+    for (const actor of match.actors) {
+      updateActor(actor, dt);
+    }
+
+    if (isGuestMode()) {
+      return;
+    }
+
+    if (QF.STATE.settings.playMode === 'solo' && QF.AI && QF.AI.update) {
+      QF.AI.update(match, rawDt);
+    }
+
+    if (isHostMode()) {
+      netSyncAcc += rawDt;
+      if (netSyncAcc >= 0.12) {
+        netSyncAcc = 0;
+        broadcastSnapshot(false);
+      }
+    }
+
+    if (match.phase === 'draft' && match.draftState && match.draftState.active) {
+      match.draftState.timer = Math.max(0, match.draftState.timer - rawDt);
+      if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+      if (match.draftState.timer <= 0) {
+        match.draftState.active = false;
+        finishPowerDraft();
+      }
+      return;
+    }
+
+    if (match.phase === 'clash' && match.clashState && match.clashState.active) {
+      match.clashState.timer = Math.max(0, match.clashState.timer - rawDt);
+      if (QF.UI.updateClashTimer) QF.UI.updateClashTimer(match.clashState.timer / match.clashState.maxTimer, match.clashState.timer);
+      if (match.clashState.timer <= 0) {
+        match.clashState.resolved = true;
+        match.clashState.active = false;
+        if (QF.UI.resolveClashOverlay) QF.UI.resolveClashOverlay(-1, -1, match.clashState.question.answer);
+        clearTimeout(clashResolveHandle);
+        clashResolveHandle = setTimeout(() => finishClashResolution(-1), 850);
+      }
+      return;
+    }
+
+    if (match.phase === 'fight') {
+      match.roundFightElapsed = (match.roundFightElapsed || 0) + rawDt;
+      if (!match.clashTriggeredThisRound && match.roundFightElapsed >= 22 && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
+        match.clashTriggeredThisRound = true;
+        triggerGoldenClash();
+        return;
+      }
+      if (QF.STATE.settings.arenaEvents !== false && Array.isArray(QF.ARENA_EVENTS) && QF.ARENA_EVENTS.length) {
+        if (match.arenaEvent) {
+          match.arenaEvent.timer = Math.max(0, match.arenaEvent.timer - rawDt);
+          if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
+          if (match.arenaEvent.timer <= 0) {
+            match.arenaEvent = null;
+            if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(null);
+          }
+        } else if (match.eventsTriggered < 2 && match.roundFightElapsed >= match.nextEventAt && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
+          const pool = QF.ARENA_EVENTS.filter(ev => ev.id !== match.lastEventId);
+          const pick = (pool.length ? pool : QF.ARENA_EVENTS)[Math.floor(Math.random() * (pool.length || QF.ARENA_EVENTS.length))];
+          match.arenaEvent = { ...pick, timer: pick.duration, maxTimer: pick.duration };
+          match.lastEventId = pick.id;
+          match.eventsTriggered++;
+          match.nextEventAt = match.roundFightElapsed + 24;
+          QF.Audio.skill();
+          QF.UI.showBanner(`${pick.icon} ${pick.name}!`, 1350);
+          if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
+        }
+      }
+      if (match.roundTimeMax > 0) {
+        match.roundTimeLeft = Math.max(0, match.roundTimeLeft - rawDt);
+        QF.UI.updateClock(match.roundTimeLeft, match.roundTimeMax);
+        const secLeft = Math.ceil(match.roundTimeLeft);
+        if (secLeft >= 1 && secLeft <= 5 && secLeft !== match.lastCountdownSec) {
+          match.lastCountdownSec = secLeft;
+          if (QF.Audio.countdownTick) QF.Audio.countdownTick(secLeft);
+        }
+        if (match.roundTimeLeft <= 0) {
+          triggerTimeUp();
+          return;
+        }
+      }
+
+      if (!match.pinchTriggered) {
+        const lowTime = match.roundTimeMax > 0 && match.roundTimeLeft <= 10;
+        const lowHp = match.sides.some(sd => sd.hp > 0 && sd.hp / sd.maxHp <= 0.30);
+        if (lowTime || lowHp) {
+          match.pinchTriggered = true;
+          const anyAwk = match.sides.some(sd => sd.awakenTimer > 0);
+          if (!anyAwk && QF.Audio.setMusicMode) QF.Audio.setMusicMode('pinch');
+        }
+      }
+
+      match.streakEmberAcc = (match.streakEmberAcc || 0) + rawDt;
+      if (match.streakEmberAcc >= 0.14) {
+        match.streakEmberAcc = 0;
+        const m = QF.Renderer.getArenaMetrics();
+        for (let i = 0; i < 2; i++) {
+          if (match.sides[i].streak >= 3 && QF.Effects.spawnStreakEmber) {
+            QF.Effects.spawnStreakEmber(match.actors[i].x, m.floorY - 10, match.sides[i].fighter.color, match.sides[i].fighter.glow);
+          }
+        }
+      }
+
+      let buffChanged = false;
+
+      if (match.domainClash && match.domainClash.active) {
+        match.domainClash.balance += (match.domainClash.targetBalance - match.domainClash.balance) * Math.min(1, rawDt * 6);
+      }
+
+      for (let pi = match.pendingStrikes.length - 1; pi >= 0; pi--) {
+        const ps = match.pendingStrikes[pi];
+        ps.delay -= rawDt;
+        if (ps.delay <= 0) {
+          match.pendingStrikes.splice(pi, 1);
+          const defIdx = 1 - ps.attackerIdx;
+          const atkS = match.sides[ps.attackerIdx];
+          const defS = match.sides[defIdx];
+          const defA = match.actors[defIdx];
+          const pm = QF.Renderer.getArenaMetrics();
+          if (defS.hp > 0) {
+            const gDmg = (defS.awakenTimer > 0 && defS.fighter.id === 'churchill') ? Math.max(2, Math.round(ps.dmg * 0.5)) : ps.dmg;
+            defS.hp = Math.max(0, defS.hp - gDmg);
+            syncActiveToRoster(defS);
+            atkS.damageDealt += gDmg;
+            QF.Effects.spawnInventionEffect({
+              kind: 'gpu_chips',
+              fromX: ps.fromX,
+              fromY: pm.hitY,
+              toX: defA.x,
+              toY: pm.hitY,
+              color: ps.color,
+              accent: ps.accent,
+              duration: 0.42,
+              hitAt: 0.14
+            });
+            QF.Effects.spawnPopup(defA.x, pm.popupY, `DLSS ECHO -${gDmg}!`, '#a3e635', 0.95);
+            defA.flash = 0.75;
+            checkOneMoreThing(defIdx);
+            buffChanged = true;
+            if (defS.hp <= 0) {
+              QF.UI.updateBattleHUD(match);
+              handleSideKO(ps.attackerIdx, defIdx);
+              return;
+            }
+          }
+        }
+      }
+
+      for (let i = 0; i < 2; i++) {
+        const s = match.sides[i];
+        s.roundElapsed += rawDt;
+
+        // Beethoven Crescendo scaling: +2 DMG every 12s up to +10
+        if (s.fighter.id === 'beethoven') {
+          const newCresc = Math.min(10, Math.floor(s.roundElapsed / 12) * 2);
+          if (newCresc !== s.crescendoBonus) {
+            s.crescendoBonus = newCresc;
+            buffChanged = true;
+            if (QF.UI.showPanelToast) QF.UI.showPanelToast(i, `🎼 CRESCENDO: +${newCresc} DMG!`, '#818cf8');
+            if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(i, s);
+          }
+        }
+
+        // Tag-Team bench red-life recovery (+1.5 HP/s)
+        if (match.isRelay) {
+          if (s.tagCooldown > 0) {
+            const prevSec = Math.ceil(s.tagCooldown);
+            s.tagCooldown = Math.max(0, s.tagCooldown - rawDt);
+            if (Math.ceil(s.tagCooldown) !== prevSec) buffChanged = true;
+          }
+          s.roster.forEach((slot, rIdx) => {
+            if (rIdx !== s.activeIdx && !slot.ko && slot.benchHealBank > 0 && slot.hp < slot.maxHp) {
+              const heal = Math.min(rawDt * 1.5, slot.benchHealBank, slot.maxHp - slot.hp);
+              slot.hp += heal;
+              slot.benchHealBank -= heal;
+            }
+          });
+        }
+
+        if (s.awakenTimer > 0) {
+          const prevSec = Math.ceil(s.awakenTimer);
+          s.awakenTimer = Math.max(0, s.awakenTimer - rawDt);
+          if (Math.ceil(s.awakenTimer) !== prevSec) buffChanged = true;
+          if (s.awakenTimer <= 0) {
+            match.actors[i].awakened = false;
+            buffChanged = true;
+            const anyAwk = match.sides.some(sd => sd.awakenTimer > 0);
+            if (!anyAwk) {
+              if (match.domainClash) match.domainClash.active = false;
+              if (QF.Audio.setMusicMode) QF.Audio.setMusicMode(match.pinchTriggered ? 'pinch' : 'battle');
+            } else {
+              if (match.domainClash) match.domainClash.active = false;
+              if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
+            }
+          }
+        }
+        if (s.speedBuffTimer > 0) {
+          s.speedBuffTimer = Math.max(0, s.speedBuffTimer - rawDt);
+          if (s.speedBuffTimer === 0) buffChanged = true;
+        }
+        if (s.freezeTimer > 0) {
+          s.freezeTimer = Math.max(0, s.freezeTimer - rawDt);
+          if (s.freezeTimer === 0) buffChanged = true;
+        }
+        if (s.fogTimer > 0) {
+          const prevF = Math.ceil(s.fogTimer);
+          s.fogTimer = Math.max(0, s.fogTimer - rawDt);
+          if (s.fogTimer === 0 || Math.ceil(s.fogTimer) !== prevF) {
+            buffChanged = true;
+            if (s.fogTimer === 0 && QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(i, s);
+          }
+        }
+        if (s.overclockTimer > 0) {
+          const prevO = Math.ceil(s.overclockTimer);
+          s.overclockTimer = Math.max(0, s.overclockTimer - rawDt);
+          if (s.overclockTimer === 0 || Math.ceil(s.overclockTimer) !== prevO) {
+            buffChanged = true;
+            if (s.overclockTimer === 0 && QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(i, s);
+          }
+        }
+
+        if (s.lockout > 0) {
+          s.lockout = Math.max(0, s.lockout - rawDt);
+          if (s.lockout <= 0) {
+            QF.UI.setPanelLock(i, false);
+            dealQuestion(i);
+          }
+        } else if (s.feedbackTimer > 0) {
+          s.feedbackTimer = Math.max(0, s.feedbackTimer - rawDt);
+          if (s.feedbackTimer <= 0) {
+            dealQuestion(i);
+          }
+        } else if (s.question) {
+          const eventFrozen = Boolean(match.arenaEvent && match.arenaEvent.id === 'frozen_clock');
+          const isFrozen = s.freezeTimer > 0 || eventFrozen;
+          if (!isFrozen) {
+            let timerRate = 1.0;
+            if (s.fighter.id === 'einstein') timerRate *= 0.75;
+            if (s.awakenTimer > 0 && (s.fighter.id === 'luther' || s.fighter.id === 'einstein')) timerRate *= 0.5;
+            if (s.overclockTimer > 0) timerRate *= 1.65;
+            s.qTimer = Math.max(0, s.qTimer - rawDt * timerRate);
+          }
+          const qMax = getQMax(s);
+          QF.UI.updateQuestionTimer(i, s.qTimer / qMax, isFrozen);
+          if (s.qTimer <= 0) {
+            handleWrongOrTimeout(i, true);
+          }
+        }
+      }
+      if (buffChanged) QF.UI.updateBattleHUD(match);
+    }
+  }
+
+  function setPaused(val) {
+    if (match) match.paused = val;
+  }
+
+  function stopMatch() {
+    clearTimeout(roundTimerHandle);
+    clearTimeout(clashResolveHandle);
+    match = null;
+    QF.STATE.match = null;
+    guestRenderedQSeq = -1;
+    guestRenderedFighter = '';
+    if (QF.Audio.setComboHype) QF.Audio.setComboHype(0);
+    QF.Effects.clear();
+    QF.UI.clearActionPops();
+    if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
+    if (QF.UI.hideClashOverlay) QF.UI.hideClashOverlay();
+    if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(null);
+  }
+
+  function handleRemoteAction(msg) {
+    if (!isHostMode() || !match || !msg) return;
+    const p = msg.payload || {};
+    const t = msg.actionType;
+    if (t === 'answer') submitAnswer(1, Number(p.choiceIdx));
+    else if (t === 'skill') activateSkill(1);
+    else if (t === 'super') activateSuper(1);
+    else if (t === 'awaken') activateAwaken(1);
+    else if (t === 'tag') tagSwitch(1, p.slotIdx);
+    else if (t === 'bet') toggleBet(1);
+    else if (t === 'stance') cycleStance(1);
+    else if (t === 'draft') pickPowerCard(1, p.cardId);
+    else if (t === 'clash') submitClashAnswer(1, Number(p.choiceIdx));
+  }
+
+  function makeGuestSide(ss) {
+    const f = QF.FIGHTERS.find(x => x.id === ss.fighterId) || QF.FIGHTERS[0];
+    const roster = (ss.roster || []).map(r => {
+      const rf = QF.FIGHTERS.find(x => x.id === r.id) || f;
+      return { fighter: rf, hp: r.hp, maxHp: r.maxHp, ko: Boolean(r.ko) };
+    });
+    return {
+      side: ss.side,
+      name: ss.name,
+      roster: roster.length ? roster : [{ fighter: f, hp: ss.hp, maxHp: ss.maxHp, ko: false }],
+      activeIdx: ss.activeIdx || 0,
+      fighter: f,
+      hp: ss.hp,
+      maxHp: ss.maxHp,
+      wins: ss.wins || 0,
+      streak: ss.streak || 0,
+      fastStreak: ss.fastStreak || 0,
+      hitsLanded: ss.hitsLanded || 0,
+      tagsUsed: ss.tagsUsed || 0,
+      meter: ss.meter || 0,
+      shield: ss.shield || 0,
+      powerBuff: ss.powerBuff || 0,
+      crescendoBonus: ss.crescendoBonus || 0,
+      speedBuffTimer: ss.speedBuffTimer || 0,
+      freezeTimer: ss.freezeTimer || 0,
+      fogTimer: ss.fogTimer || 0,
+      overclockTimer: ss.overclockTimer || 0,
+      curseType: ss.curseType || null,
+      tagCooldown: ss.tagCooldown || 0,
+      betActive: Boolean(ss.betActive),
+      stance: ss.stance || 'normal',
+      powerCards: Array.isArray(ss.powerCards) ? ss.powerCards.slice() : [],
+      counterActive: Boolean(ss.counterActive),
+      hintReady: Boolean(ss.hintReady),
+      awakenMeter: ss.awakenMeter || 0,
+      awakenTimer: ss.awakenTimer || 0,
+      awakenMax: ss.awakenMax || 14,
+      awakenActivations: ss.awakenActivations || 0,
+      eliminatedChoices: Array.isArray(ss.eliminatedChoices) ? ss.eliminatedChoices.slice() : [],
+      correctCount: ss.correctCount || 0,
+      wrongCount: ss.wrongCount || 0,
+      totalAnswered: ss.totalAnswered || 0,
+      totalTimeUsed: ss.totalTimeUsed || 0,
+      damageDealt: ss.damageDealt || 0,
+      maxCombo: ss.maxCombo || 0,
+      question: ss.question || null,
+      qSeq: ss.qSeq || 0,
+      qTimer: ss.qTimer || 15,
+      qMax: ss.qMax || 15,
+      lockout: ss.lockout || 0,
+      feedbackTimer: ss.feedbackTimer || 0
+    };
+  }
+
+  function startGuestMatch(snap) {
+    if (!snap || !Array.isArray(snap.sides) || snap.sides.length < 2) return;
+    stopMatch();
+    const { w } = QF.Renderer.getSize();
+    const s0 = makeGuestSide(snap.sides[0]);
+    const s1 = makeGuestSide(snap.sides[1]);
+    match = {
+      topicName: snap.topicName || 'ONLINE DUEL',
+      round: snap.round || 1,
+      teamMode: snap.teamMode || '1v1',
+      isRelay: Boolean(snap.isRelay),
+      winsRequired: snap.winsRequired || 2,
+      maxHp: snap.maxHp || 100,
+      qTimeMax: snap.qTimeMax || 15,
+      roundTimeMax: snap.roundTimeMax || 60,
+      roundTimeLeft: snap.roundTimeLeft || 60,
+      phase: snap.phase || 'intro',
+      paused: Boolean(snap.paused),
+      arenaEvent: snap.arenaEvent || null,
+      domainClash: snap.domainClash || { active: false, balance: 0.5, targetBalance: 0.5 },
+      draftState: null,
+      clashState: null,
+      sides: [s0, s1],
+      actors: [createActor(0, s0.fighter, w), createActor(1, s1.fighter, w)]
+    };
+    QF.STATE.match = match;
+    QF.UI.initBattleHUD(match);
+    QF.UI.clearPanels();
+    applyRemoteSnapshot(snap);
+  }
+
+  function applyRemoteSnapshot(snap) {
+    if (!snap) return;
+    if (!match) {
+      startGuestMatch(snap);
+      return;
+    }
+    match.round = snap.round;
+    match.roundTimeMax = snap.roundTimeMax;
+    match.roundTimeLeft = snap.roundTimeLeft;
+    match.phase = snap.phase;
+    match.paused = Boolean(snap.paused);
+    match.arenaEvent = snap.arenaEvent || null;
+    match.domainClash = snap.domainClash || { active: false, balance: 0.5, targetBalance: 0.5 };
+
+    if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
+    QF.UI.updateClock(match.roundTimeLeft, match.roundTimeMax);
+
+    if (snap.draft && match.draftState) {
+      match.draftState.timer = snap.draft.timer;
+      match.draftState.maxTimer = snap.draft.maxTimer;
+      match.draftState.picks = snap.draft.picks;
+      if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+    }
+    if (snap.clash && match.clashState) {
+      match.clashState.timer = snap.clash.timer;
+      match.clashState.maxTimer = snap.clash.maxTimer;
+      match.clashState.busted = snap.clash.busted;
+      if (QF.UI.updateClashTimer) QF.UI.updateClashTimer(snap.clash.timer / (snap.clash.maxTimer || 12), snap.clash.timer);
+    }
+
+    snap.sides.forEach((rs, idx) => {
+      const ms = match.sides[idx];
+      const f = QF.FIGHTERS.find(x => x.id === rs.fighterId) || ms.fighter;
+      const fighterChanged = ms.fighter.id !== f.id;
+      ms.name = rs.name;
+      ms.fighter = f;
+      ms.activeIdx = rs.activeIdx;
+      ms.hp = rs.hp;
+      ms.maxHp = rs.maxHp;
+      ms.wins = rs.wins;
+      ms.streak = rs.streak;
+      ms.fastStreak = rs.fastStreak;
+      ms.hitsLanded = rs.hitsLanded;
+      ms.tagsUsed = rs.tagsUsed;
+      ms.meter = rs.meter;
+      ms.shield = rs.shield;
+      ms.powerBuff = rs.powerBuff;
+      ms.crescendoBonus = rs.crescendoBonus;
+      ms.speedBuffTimer = rs.speedBuffTimer;
+      ms.freezeTimer = rs.freezeTimer;
+      ms.fogTimer = rs.fogTimer;
+      ms.overclockTimer = rs.overclockTimer;
+      ms.curseType = rs.curseType;
+      ms.tagCooldown = rs.tagCooldown;
+      ms.betActive = rs.betActive;
+      ms.stance = rs.stance;
+      ms.powerCards = rs.powerCards || [];
+      ms.counterActive = rs.counterActive;
+      ms.hintReady = rs.hintReady;
+      ms.awakenMeter = rs.awakenMeter;
+      ms.awakenTimer = rs.awakenTimer;
+      ms.awakenMax = rs.awakenMax;
+      ms.awakenActivations = rs.awakenActivations;
+      ms.lockout = rs.lockout;
+      ms.feedbackTimer = rs.feedbackTimer;
+      ms.qTimer = rs.qTimer;
+      ms.qMax = rs.qMax || 15;
+      ms.eliminatedChoices = rs.eliminatedChoices || [];
+      ms.correctCount = rs.correctCount;
+      ms.wrongCount = rs.wrongCount;
+      ms.totalAnswered = rs.totalAnswered;
+      ms.totalTimeUsed = rs.totalTimeUsed;
+      ms.damageDealt = rs.damageDealt;
+      ms.maxCombo = rs.maxCombo;
+      if (Array.isArray(rs.roster)) {
+        ms.roster = rs.roster.map(rr => ({
+          fighter: QF.FIGHTERS.find(x => x.id === rr.id) || f,
+          hp: rr.hp,
+          maxHp: rr.maxHp,
+          ko: rr.ko
+        }));
+      }
+
+      const actor = match.actors[idx];
+      if (actor) {
+        actor.fighter = f;
+        actor.superReady = ms.meter >= 100;
+        actor.awakened = ms.awakenTimer > 0;
+      }
+      if (fighterChanged && QF.UI.syncSideIdentity) {
+        QF.UI.syncSideIdentity(match, idx);
+      }
+      if (idx === 1) {
+        ms.qSeq = rs.qSeq || 0;
+        if (rs.question && (ms.qSeq !== guestRenderedQSeq || f.id !== guestRenderedFighter)) {
+          ms.question = rs.question;
+          guestRenderedQSeq = ms.qSeq;
+          guestRenderedFighter = f.id;
+          QF.UI.renderQuestionPanel(ms);
+        } else if (ms.question) {
+          QF.UI.applyEliminatedChoices(1, ms.eliminatedChoices);
+        }
+        const wasLocked = document.getElementById('panel2')?.classList.contains('locked');
+        if (ms.lockout > 0 && !wasLocked) QF.UI.setPanelLock(1, true, 'RECOVERING...');
+        else if (ms.lockout <= 0 && wasLocked) QF.UI.setPanelLock(1, false);
+        const isFrozen = ms.freezeTimer > 0 || Boolean(match.arenaEvent && match.arenaEvent.id === 'frozen_clock');
+        QF.UI.updateQuestionTimer(1, ms.qTimer / (ms.qMax || 15), isFrozen);
+        if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(1, ms);
+        if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(1, ms);
+      }
+    });
+
+    QF.UI.updateBattleHUD(match);
+  }
+
+  function handleRemoteFX(fx) {
+    if (!fx || !fx.k) return;
+    if (!match && fx.k !== 'result') return;
+    const m = QF.Renderer.getArenaMetrics();
+    if (fx.k === 'draft_show') {
+      match.phase = 'draft';
+      match.draftState = { active: true, title: fx.title, timer: fx.maxTimer || 8, maxTimer: fx.maxTimer || 8, options: fx.options, picks: [null, null] };
+      QF.UI.clearPanels();
+      if (QF.UI.showDraftOverlay) QF.UI.showDraftOverlay(match.draftState, match);
+    } else if (fx.k === 'draft_pick' && match.draftState) {
+      match.draftState.picks = fx.picks || match.draftState.picks;
+      if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+    } else if (fx.k === 'draft_hide') {
+      match.draftState = null;
+      if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
+    } else if (fx.k === 'round_intro') {
+      guestRenderedQSeq = -1;
+      QF.UI.clearPanels();
+      QF.UI.showBanner(fx.banner || `ROUND ${match.round}`, 1100);
+      QF.Audio.roundStart();
+    } else if (fx.k === 'fight_go') {
+      QF.UI.showBanner('FIGHT!', 850);
+      if (QF.Audio.fightGo) QF.Audio.fightGo();
+    } else if (fx.k === 'attack') {
+      const a = match.actors[fx.attackerIdx];
+      const d = match.actors[1 - fx.attackerIdx];
+      if (!a || !d) return;
+      const dir = fx.attackerIdx === 0 ? 1 : -1;
+      const kind = getAttackEffectKind(a.fighter.id, fx.power === 'super');
+      if (QF.Audio.fighterAttack) QF.Audio.fighterAttack(a.fighter.id, fx.power === 'super');
+      if (fx.quoteText) QF.Effects.spawnQuoteBubble(a.x, m.quoteY, fx.quoteText, a.fighter.glow, fx.attackerIdx);
+      if (fx.power === 'super') {
+        QF.Audio.superMove();
+        QF.UI.showActionPop(fx.attackerIdx, a.fighter, 'super', a.fighter.superName, 'SECRET TECHNIQUE!');
+        a.state = 'super'; a.pose = 'attack'; a.animPhase = 'superWindup'; a.animTimer = 0;
+        a.animOpts = { dir, onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 55, fromY: m.hitY, toX: d.x, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.75, hitAt: 0.30 }) };
+      } else {
+        a.state = 'attack'; a.pose = 'attack'; a.animPhase = 'dash'; a.animTimer = 0;
+        a.animOpts = { targetX: d.homeX - dir * (m.w * 0.14), dir, heavy: fx.power === 'heavy', onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 50, fromY: m.hitY, toX: d.x, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.48, hitAt: 0.25 }) };
+      }
+    } else if (fx.k === 'hit') {
+      const a = match.actors[fx.attackerIdx];
+      const d = match.actors[fx.defenderIdx];
+      if (!a || !d) return;
+      const dir = fx.attackerIdx === 0 ? 1 : -1;
+      const tier = fx.power === 'super' ? 'super' : fx.isCrit ? 'crit' : (fx.power || 'light');
+      if (fx.shielded) QF.Audio.shieldBlock();
+      QF.Audio.hit(tier, { fighterId: a.fighter.id, isCrit: fx.isCrit, shielded: fx.shielded, pierced: fx.pierced });
+      QF.Effects.triggerHitImpact(d.x, m.hitY, dir, a.fighter, tier, {});
+      QF.Effects.spawnPopup(d.x, m.popupY, `-${fx.finalDmg}`, tier === 'super' ? '#ffe04d' : '#fff', tier === 'super' ? 1.25 : 1.0);
+      d.state = 'hit'; d.pose = 'hit'; d.flash = 0.9; d.animPhase = 'recoil'; d.animTimer = 0; d.animOpts = { dir, heavy: fx.power !== 'light', isKO: false };
+    } else if (fx.k === 'skill') {
+      const a = match.actors[fx.sideIdx];
+      if (!a) return;
+      QF.Audio.skill();
+      a.state = 'skill'; a.pose = 'skill'; a.animTimer = 0; a.animPhase = 'skillHold';
+      QF.Effects.spawnRing(a.x, m.hitY, a.fighter.glow, 140, 7);
+      QF.UI.showActionPop(fx.sideIdx, a.fighter, 'skill', a.fighter.skillName, a.fighter.skillShort);
+    } else if (fx.k === 'awaken') {
+      const a = match.actors[fx.sideIdx];
+      if (!a) return;
+      a.awakened = true; a.transformTimer = 0.95;
+      if (QF.Audio.awakenTransform) QF.Audio.awakenTransform(a.fighter.id);
+      if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
+      const aw = a.fighter.awaken || {};
+      if (QF.Effects.spawnTransformBurst) QF.Effects.spawnTransformBurst(a.x, m.floorY - m.spriteHeight * 0.14, aw.color || a.fighter.color, aw.glow || a.fighter.glow);
+      QF.UI.showActionPop(fx.sideIdx, a.fighter, 'awaken', aw.name || 'AWAKENED', '🔥 AWAKEN OVERDRIVE!');
+    } else if (fx.k === 'wrong') {
+      const a = match.actors[fx.sideIdx];
+      if (a) {
+        a.blockTimer = 0.7;
+        QF.Effects.spawnPopup(a.x, m.popupY, fx.isTimeout ? 'TIME OUT!' : 'MISS!', '#ff7070', 0.85);
+      }
+      QF.Audio.wrong();
+    } else if (fx.k === 'tag') {
+      const a = match.actors[fx.sideIdx];
+      const f = QF.FIGHTERS.find(x => x.id === fx.fighterId);
+      if (a && f) {
+        a.fighter = f;
+        a.x = fx.sideIdx === 0 ? -40 : m.w + 40;
+        QF.Effects.spawnRing(a.homeX, m.hitY, f.glow, 140, 7);
+        QF.UI.showActionPop(fx.sideIdx, f, 'skill', f.short, fx.isForcedKO ? 'KO RELAY SURGE!' : 'TACTICAL TAG-IN!');
+      }
+      QF.Audio.skill();
+    } else if (fx.k === 'clash_show') {
+      match.phase = 'clash';
+      match.clashState = { active: true, question: fx.question, timer: 12, maxTimer: 12, busted: [false, false], resolved: false };
+      if (QF.Audio.domainClash) QF.Audio.domainClash();
+      if (QF.UI.showClashOverlay) QF.UI.showClashOverlay(match.clashState, match);
+    } else if (fx.k === 'clash_busted') {
+      QF.Audio.wrong();
+      if (QF.UI.markClashBusted) QF.UI.markClashBusted(fx.sideIdx);
+    } else if (fx.k === 'clash_resolve') {
+      if (fx.winnerIdx >= 0 && QF.Audio.superMove) QF.Audio.superMove();
+      if (QF.UI.resolveClashOverlay) QF.UI.resolveClashOverlay(fx.winnerIdx, fx.choiceIdx, fx.answer);
+    } else if (fx.k === 'clash_hide') {
+      match.clashState = null;
+      if (QF.UI.hideClashOverlay) QF.UI.hideClashOverlay();
+    } else if (fx.k === 'ko' || fx.k === 'time_up') {
+      const la = match.actors[fx.loserIdx];
+      const wa = match.actors[fx.winnerIdx];
+      if (la && fx.k === 'ko') {
+        la.state = 'ko'; la.pose = 'hit'; la.animPhase = 'koFall'; la.animTimer = 0; la.animOpts = { dir: fx.winnerIdx === 0 ? 1 : -1 };
+        QF.Audio.ko();
+        QF.Effects.triggerKO(la.x, m.hitY, wa ? wa.fighter.color : '#ffd23f');
+      } else {
+        QF.Audio.win();
+      }
+      if (wa) { wa.state = 'victory'; wa.pose = 'skill'; }
+      QF.UI.clearPanels();
+      QF.UI.showBanner(fx.banner || (fx.k === 'time_up' ? 'TIME UP!' : 'K.O.!'), 1500, fx.k === 'ko');
+    } else if (fx.k === 'result') {
+      if (fx.snap) applyRemoteSnapshot(fx.snap);
+      if (match) {
+        match.phase = 'matchOver';
+        const sz = QF.Renderer.getSize();
+        if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(sz.w, sz.h, 72);
+        QF.Audio.win();
+        QF.UI.showResultScreen(match, fx.winnerIdx);
+      }
+    }
+  }
+
+  return {
+    startMatch,
+    startGuestMatch,
+    applyRemoteSnapshot,
+    handleRemoteAction,
+    handleRemoteFX,
+    submitAnswer,
+    activateSkill,
+    activateSuper,
+    activateAwaken,
+    tagSwitch,
+    toggleBet,
+    cycleStance,
+    pickPowerCard,
+    submitClashAnswer,
+    getPassiveStatus,
+    update,
+    setPaused,
+    stopMatch,
+    getMatch: () => match
+  };
+})();
