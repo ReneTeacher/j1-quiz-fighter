@@ -665,13 +665,63 @@
             </optgroup>
           </select>
         </div>
+        <div id="lbAuthBar" class="lb-auth-bar" style="display:none">
+          <span class="lb-auth-lbl">🔐 TEACHER PIN</span>
+          <input id="lbPinInput" type="password" maxlength="24" placeholder="Enter PIN..." autocomplete="off">
+          <button id="lbPinSubmitBtn" class="btn small" type="button">UNLOCK</button>
+          <button id="lbPinCancelBtn" class="btn small alt" type="button">CANCEL</button>
+          <span id="lbPinErr" class="lb-pin-err"></span>
+        </div>
+
+        <div id="lbAdminBar" class="lb-admin-bar" style="display:none">
+          <span class="lb-admin-badge">🔓 TEACHER MODE</span>
+          <div class="lb-admin-actions">
+            <button id="lbAddBtn" class="btn small" type="button">➕ ADD / EDIT</button>
+            <a id="csvExportBtn" class="btn small alt" href="#" download>⬇ EXPORT CSV</a>
+            <button id="lbResetBtn" class="btn small alt lb-danger" type="button">🗑 RESET ALL</button>
+            <button id="lbLockBtn" class="btn small alt" type="button">🔒 LOCK</button>
+          </div>
+        </div>
+
+        <div id="lbEditForm" class="lb-edit-form" style="display:none">
+          <input id="lbEdOrigKey" type="hidden" value="">
+          <div class="lb-ed-grid">
+            <label><span>NAME</span><input id="lbEdName" type="text" maxlength="20" placeholder="Student Name"></label>
+            <label><span>CLASS</span>
+              <select id="lbEdClass">
+                <optgroup label="Original Class">
+                  <option value="Junior 1A">Junior 1A</option>
+                  <option value="Junior 1B">Junior 1B</option>
+                  <option value="Junior 1C">Junior 1C</option>
+                  <option value="Junior 1D">Junior 1D</option>
+                </optgroup>
+                <optgroup label="Streaming Class">
+                  <option value="J1 Class 1">J1 Class 1</option>
+                  <option value="J1 Class 2">J1 Class 2</option>
+                  <option value="J1 Class 3">J1 Class 3</option>
+                  <option value="J1 Class 4">J1 Class 4</option>
+                </optgroup>
+              </select>
+            </label>
+            <label><span>HERO</span><input id="lbEdHero" type="text" maxlength="16" placeholder="ELON"></label>
+            <label><span>POINTS</span><input id="lbEdPoints" type="number" min="0" max="999999"></label>
+            <label><span>WINS</span><input id="lbEdWins" type="number" min="0" max="9999"></label>
+            <label><span>BOSSES</span><input id="lbEdBoss" type="number" min="0" max="9999"></label>
+            <label><span>ACC %</span><input id="lbEdAcc" type="number" min="0" max="100"></label>
+          </div>
+          <div class="lb-ed-btns">
+            <button id="lbEdSaveBtn" class="btn small" type="button">✓ SAVE RECORD</button>
+            <button id="lbEdCancelBtn" class="btn small alt" type="button">CANCEL</button>
+          </div>
+        </div>
+
         <div id="lbClassView" class="lb-class-view"></div>
         <div id="lbPlayerView" class="lb-player-view" style="display:none"></div>
         <div class="lb-footer">
           <span class="lb-hint">Earn points in Solo, 2P Board, Online VS & Boss Raids!</span>
           <div class="lb-foot-btns">
             <button id="lbRefreshBtn" class="btn small alt" type="button">↻ REFRESH</button>
-            <a id="csvExportBtn" class="btn small alt" href="/api/leaderboard.csv" download>⬇ EXPORT CSV</a>
+            <button id="lbTeacherBtn" class="btn small alt" type="button">🔒 TEACHER</button>
           </div>
         </div>
       </div>

@@ -443,6 +443,58 @@ QF.UI = (() => {
 
   let lbDataCache = null;
   let activeLbTab = 'classes';
+  let lbResetConfirmTimer = null;
+  let lbResetArmed = false;
+
+  function syncTeacherModalUI() {
+    const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+    const adminBar = $('lbAdminBar');
+    const authBar = $('lbAuthBar');
+    const tBtn = $('lbTeacherBtn');
+    const csvBtn = $('csvExportBtn');
+    const editForm = $('lbEditForm');
+    if (adminBar) adminBar.style.display = isT ? 'flex' : 'none';
+    if (tBtn) tBtn.style.display = isT ? 'none' : '';
+    if (isT && authBar) authBar.style.display = 'none';
+    if (!isT && editForm) editForm.style.display = 'none';
+    if (csvBtn) {
+      const hasSrv = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
+      const tok = (QF.Net && QF.Net.getTeacherToken && QF.Net.getTeacherToken()) || '';
+      if (isT && hasSrv && tok) {
+        csvBtn.href = '/api/leaderboard.csv?token=' + encodeURIComponent(tok);
+        csvBtn.style.display = 'inline-flex';
+      } else {
+        csvBtn.href = '#';
+        csvBtn.style.display = 'none';
+      }
+    }
+    if (lbDataCache) renderLeaderboard(lbDataCache);
+  }
+
+  function openLbEditForm(player) {
+    const form = $('lbEditForm');
+    if (!form) return;
+    $('lbEdOrigKey').value = (player && player.key) || '';
+    $('lbEdName').value = (player && player.name) || '';
+    $('lbEdClass').value = (player && player.className) || 'Junior 1A';
+    $('lbEdHero').value = (player && player.fighterShort) || 'ELON';
+    $('lbEdPoints').value = String((player && player.points) ?? 0);
+    $('lbEdWins').value = String((player && player.wins) ?? 0);
+    $('lbEdBoss').value = String((player && player.bossClears) ?? 0);
+    $('lbEdAcc').value = String((player && player.accuracy) ?? 100);
+    form.style.display = 'flex';
+    // Switch to Top Players tab so edited row is immediately visible below
+    const pTab = document.querySelector('#lbTabs button[data-tab="players"]');
+    if (pTab && activeLbTab !== 'players') {
+      activeLbTab = 'players';
+      document.querySelectorAll('#lbTabs button').forEach(x => x.classList.toggle('on', x === pTab));
+      if ($('lbClassView')) $('lbClassView').style.display = 'none';
+      if ($('lbPlayerView')) $('lbPlayerView').style.display = '';
+      if ($('lbFilterClass')) $('lbFilterClass').style.display = '';
+      if (lbDataCache) renderLeaderboard(lbDataCache);
+    }
+    $('lbEdName').focus();
+  }
 
   function renderHubHero() {
     if (!Array.isArray(QF.FIGHTERS) || !QF.FIGHTERS.length) return;
@@ -630,6 +682,86 @@ QF.UI = (() => {
         if (lbDataCache) renderLeaderboard(lbDataCache);
       });
     }
+
+    // Teacher-Only Leaderboard Controls
+    if ($('lbTeacherBtn')) onTap($('lbTeacherBtn'), () => {
+      QF.Audio.blip();
+      if ($('lbPinErr')) $('lbPinErr').textContent = '';
+      if ($('lbPinInput')) { $('lbPinInput').value = ''; }
+      if ($('lbAuthBar')) $('lbAuthBar').style.display = 'flex';
+      setTimeout(() => $('lbPinInput')?.focus(), 20);
+    });
+    if ($('lbPinCancelBtn')) onTap($('lbPinCancelBtn'), () => {
+      QF.Audio.blip();
+      if ($('lbAuthBar')) $('lbAuthBar').style.display = 'none';
+      if ($('lbPinErr')) $('lbPinErr').textContent = '';
+    });
+    const submitPin = () => {
+      QF.Audio.unlock();
+      if ($('lbPinErr')) $('lbPinErr').textContent = '';
+      const pin = $('lbPinInput') ? $('lbPinInput').value : '';
+      if (QF.Net && QF.Net.teacherLogin) QF.Net.teacherLogin(pin);
+    };
+    if ($('lbPinSubmitBtn')) onTap($('lbPinSubmitBtn'), submitPin);
+    if ($('lbPinInput')) {
+      $('lbPinInput').addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); submitPin(); }
+      });
+    }
+    if ($('lbLockBtn')) onTap($('lbLockBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.teacherLogout) QF.Net.teacherLogout();
+    });
+    if ($('lbAddBtn')) onTap($('lbAddBtn'), () => {
+      QF.Audio.blip();
+      openLbEditForm(null);
+    });
+    if ($('lbEdCancelBtn')) onTap($('lbEdCancelBtn'), () => {
+      QF.Audio.blip();
+      if ($('lbEditForm')) $('lbEditForm').style.display = 'none';
+    });
+    if ($('lbEdSaveBtn')) onTap($('lbEdSaveBtn'), () => {
+      QF.Audio.select();
+      const name = ($('lbEdName')?.value || '').trim();
+      if (!name) {
+        QF.Audio.wrong();
+        $('lbEdName')?.focus();
+        return;
+      }
+      if (QF.Net && QF.Net.teacherUpsertPlayer) {
+        QF.Net.teacherUpsertPlayer({
+          origKey: $('lbEdOrigKey')?.value || '',
+          name,
+          className: $('lbEdClass')?.value || 'Junior 1A',
+          fighterShort: $('lbEdHero')?.value || 'HERO',
+          points: Number($('lbEdPoints')?.value) || 0,
+          wins: Number($('lbEdWins')?.value) || 0,
+          bossClears: Number($('lbEdBoss')?.value) || 0,
+          accuracy: Number($('lbEdAcc')?.value) || 0
+        });
+      }
+      if ($('lbEditForm')) $('lbEditForm').style.display = 'none';
+    });
+    if ($('lbResetBtn')) onTap($('lbResetBtn'), () => {
+      const btn = $('lbResetBtn');
+      if (!lbResetArmed) {
+        QF.Audio.blip();
+        lbResetArmed = true;
+        btn.textContent = '⚠ CONFIRM RESET?';
+        clearTimeout(lbResetConfirmTimer);
+        lbResetConfirmTimer = setTimeout(() => {
+          lbResetArmed = false;
+          if (btn) btn.textContent = '🗑 RESET ALL';
+        }, 4000);
+        return;
+      }
+      lbResetArmed = false;
+      clearTimeout(lbResetConfirmTimer);
+      btn.textContent = '🗑 RESET ALL';
+      QF.Audio.select();
+      if (QF.Net && QF.Net.teacherResetLeaderboard) QF.Net.teacherResetLeaderboard();
+    });
+    syncTeacherModalUI();
   }
 
   function openLeaderboardModal() {
@@ -674,30 +806,52 @@ QF.UI = (() => {
 
     const pView = $('lbPlayerView');
     if (pView) {
+      const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
       const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
       const rows = (data.players || []).filter(p => filterCls === 'all' || p.className === filterCls);
       if (!rows.length) {
         pView.innerHTML = '<div class="lb-empty">No match scores recorded here yet — finish a battle or Boss Raid to claim #1!</div>';
       } else {
         pView.innerHTML = `
-          <div class="lb-player-table">
+          <div class="lb-player-table ${isT ? 'teacher-on' : ''}">
             <div class="lb-pr-head">
-              <span>#</span><span>STUDENT</span><span>CLASS</span><span>HERO</span><span>W</span><span>👹</span><span>ACC</span><span>PTS</span>
+              <span>#</span><span>STUDENT</span><span>CLASS</span><span>HERO</span><span>W</span><span>👹</span><span>ACC</span><span>PTS</span>${isT ? '<span>EDIT</span>' : ''}
             </div>
-            ${rows.slice(0, 60).map((p, idx) => `
-              <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
-                <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
-                <span class="lb-pname">${escapeHtml(p.name)}</span>
-                <span class="lb-pcls">${escapeHtml(p.className)}</span>
-                <span class="lb-phero">${escapeHtml(p.fighterShort || '')}</span>
-                <span>${p.wins || 0}</span>
-                <span>${p.bossClears || 0}</span>
-                <span>${p.accuracy || 0}%</span>
-                <span class="lb-ppts">${(p.points || 0).toLocaleString()}</span>
-              </div>
-            `).join('')}
+            ${rows.slice(0, 60).map((p, idx) => {
+              const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
+              return `
+                <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
+                  <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
+                  <span class="lb-pname">${escapeHtml(p.name)}</span>
+                  <span class="lb-pcls">${escapeHtml(p.className)}</span>
+                  <span class="lb-phero">${escapeHtml(p.fighterShort || '')}</span>
+                  <span>${p.wins || 0}</span>
+                  <span>${p.bossClears || 0}</span>
+                  <span>${p.accuracy || 0}%</span>
+                  <span class="lb-ppts">${(p.points || 0).toLocaleString()}</span>
+                  ${isT ? `<span class="lb-row-act"><button type="button" class="lb-act-btn edit" data-key="${escapeAttr(pk)}" title="Edit Student">✎</button><button type="button" class="lb-act-btn del" data-key="${escapeAttr(pk)}" title="Delete Student">✕</button></span>` : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
         `;
+        if (isT) {
+          pView.querySelectorAll('.lb-act-btn.edit').forEach(btn => {
+            onTap(btn, () => {
+              QF.Audio.blip();
+              const k = btn.dataset.key;
+              const matchP = rows.find(r => (r.key || `${String(r.name || '').toLowerCase()}|${r.className}`) === k);
+              if (matchP) openLbEditForm({ ...matchP, key: k });
+            });
+          });
+          pView.querySelectorAll('.lb-act-btn.del').forEach(btn => {
+            onTap(btn, () => {
+              QF.Audio.blip();
+              const k = btn.dataset.key;
+              if (k && QF.Net && QF.Net.teacherDeletePlayer) QF.Net.teacherDeletePlayer(k);
+            });
+          });
+        }
       }
     }
   }
@@ -917,6 +1071,13 @@ QF.UI = (() => {
         if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
+      } else if (evt.t === 'teacher_auth_ok') {
+        syncTeacherModalUI();
+      } else if (evt.t === 'teacher_auth_err') {
+        if ($('lbPinErr')) $('lbPinErr').textContent = evt.message || 'Incorrect Teacher PIN.';
+        QF.Audio.wrong();
+      } else if (evt.t === 'teacher_logged_out') {
+        syncTeacherModalUI();
       } else if (evt.t === 'unavailable' || evt.t === 'err') {
         const warn = $('onlineWarn');
         if (warn) {

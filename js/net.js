@@ -11,6 +11,7 @@ QF.Net = (() => {
   let localName = 'STUDENT';
   let pendingQueue = [];
   let listeners = [];
+  let teacherToken = '';
   const LB_CACHE_KEY = 'qf_leaderboard_v1';
 
   function getEmptyClasses() {
@@ -195,6 +196,21 @@ QF.Net = (() => {
         return;
       }
 
+      if (msg.t === 'teacher_auth_ok') {
+        teacherToken = String(msg.token || '');
+        emit({ t: 'teacher_auth_ok', token: teacherToken });
+        return;
+      }
+      if (msg.t === 'teacher_auth_err') {
+        emit({ t: 'teacher_auth_err', message: msg.message || 'Incorrect Teacher PIN.' });
+        return;
+      }
+      if (msg.t === 'teacher_logged_out') {
+        teacherToken = '';
+        emit({ t: 'teacher_logged_out' });
+        return;
+      }
+
       if (msg.t === 'room_ready') {
         role = msg.side === 1 ? 'guest' : 'host';
         roomCode = msg.code || '';
@@ -246,6 +262,7 @@ QF.Net = (() => {
       ws = null;
       role = null;
       roomCode = '';
+      teacherToken = '';
       status = 'disconnected';
       pendingQueue = [];
       emit({ t: 'disconnected', wasMatched });
@@ -302,6 +319,99 @@ QF.Net = (() => {
     return loadLocalLeaderboard();
   }
 
+  function recalcLocalClasses(data) {
+    const sc = (window.QF && window.QF.SCHOOL_CLASSES) || {
+      original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+      streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+    };
+    const players = data.players || [];
+    const buildTrack = list => list.map(className => {
+      const members = players.filter(p => p.className === className);
+      return {
+        className,
+        totalPoints: members.reduce((s, p) => s + (p.points || 0), 0),
+        totalWins: members.reduce((s, p) => s + (p.wins || 0), 0),
+        bossClears: members.reduce((s, p) => s + (p.bossClears || 0), 0),
+        playerCount: members.length,
+        avgAccuracy: members.length ? Math.round(members.reduce((s, p) => s + (p.accuracy || 0), 0) / members.length) : 0
+      };
+    }).sort((a, b) => (b.totalPoints - a.totalPoints) || (b.totalWins - a.totalWins));
+    data.classes = { original: buildTrack(sc.original), streaming: buildTrack(sc.streaming) };
+    saveLocalLeaderboard(data);
+    return data;
+  }
+
+  function teacherLogin(pin) {
+    const clean = String(pin || '').trim();
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_auth', pin: clean });
+    } else if (clean === 'J1TEACHER') {
+      teacherToken = 'offline_teacher';
+      emit({ t: 'teacher_auth_ok', token: teacherToken });
+    } else {
+      emit({ t: 'teacher_auth_err', message: 'Incorrect Teacher PIN.' });
+    }
+  }
+
+  function teacherLogout() {
+    teacherToken = '';
+    if (isServerAvailable() && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: 'teacher_logout' }));
+    }
+    emit({ t: 'teacher_logged_out' });
+  }
+
+  function teacherUpsertPlayer(entry) {
+    if (!entry) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_upsert_player', entry });
+      return;
+    }
+    const data = loadLocalLeaderboard();
+    const cleanName = String(entry.name || '').trim().slice(0, 20);
+    if (!cleanName) return;
+    const cls = entry.className || 'Junior 1A';
+    const newKey = `${cleanName.toLowerCase()}|${cls}`;
+    const origKey = entry.origKey || '';
+    data.players = (data.players || []).filter(p => {
+      const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
+      return pk !== newKey && (!origKey || pk !== origKey);
+    });
+    data.players.push({
+      key: newKey,
+      name: cleanName,
+      className: cls,
+      fighterShort: String(entry.fighterShort || 'HERO').trim().toUpperCase().slice(0, 16) || 'HERO',
+      points: Math.max(0, Math.round(Number(entry.points) || 0)),
+      wins: Math.max(0, Math.round(Number(entry.wins) || 0)),
+      bossClears: Math.max(0, Math.round(Number(entry.bossClears) || 0)),
+      accuracy: Math.max(0, Math.min(100, Math.round(Number(entry.accuracy) || 0)))
+    });
+    data.players.sort((a, b) => (b.points - a.points) || (b.wins - a.wins));
+    emit({ t: 'leaderboard', data: recalcLocalClasses(data) });
+  }
+
+  function teacherDeletePlayer(key) {
+    if (!key) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_delete_player', key });
+      return;
+    }
+    const data = loadLocalLeaderboard();
+    data.players = (data.players || []).filter(p => (p.key || `${String(p.name || '').toLowerCase()}|${p.className}`) !== key);
+    emit({ t: 'leaderboard', data: recalcLocalClasses(data) });
+  }
+
+  function teacherResetLeaderboard() {
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_reset_leaderboard' });
+      return;
+    }
+    const data = { classes: getEmptyClasses(), players: [], totalMatches: 0, updatedAt: Date.now() };
+    saveLocalLeaderboard(data);
+    emit({ t: 'leaderboard', data });
+  }
+
   function leaveRoom() {
     role = null;
     roomCode = '';
@@ -354,6 +464,13 @@ QF.Net = (() => {
     submitScore,
     requestLeaderboard,
     getCachedLeaderboard,
+    isTeacher: () => Boolean(teacherToken),
+    getTeacherToken: () => teacherToken,
+    teacherLogin,
+    teacherLogout,
+    teacherUpsertPlayer,
+    teacherDeletePlayer,
+    teacherResetLeaderboard,
     getInviteUrl,
     parseRoomFromQuery,
     onEvent

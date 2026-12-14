@@ -14,6 +14,9 @@ const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
+const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
+const TEACHER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+const teacherTokens = new Map();
 
 const SCHOOL_CLASSES = {
   original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
@@ -48,6 +51,40 @@ let leaderboardState = { players: {}, totalMatches: 0, updatedAt: Date.now() };
 function clampInt(val, min, max) {
   const n = Math.round(Number(val) || 0);
   return Math.max(min, Math.min(max, n));
+}
+
+function verifyPin(inputPin) {
+  const a = crypto.createHash('sha256').update(String(inputPin || '').trim()).digest();
+  const b = crypto.createHash('sha256').update(TEACHER_PIN).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function pruneTeacherTokens() {
+  const now = Date.now();
+  for (const [tok, exp] of teacherTokens.entries()) {
+    if (exp <= now) teacherTokens.delete(tok);
+  }
+}
+
+function issueTeacherToken() {
+  pruneTeacherTokens();
+  const tok = crypto.randomBytes(24).toString('hex');
+  teacherTokens.set(tok, Date.now() + TEACHER_TOKEN_TTL_MS);
+  return tok;
+}
+
+function isValidTeacherToken(tok) {
+  if (!tok || typeof tok !== 'string') return false;
+  pruneTeacherTokens();
+  const exp = teacherTokens.get(tok);
+  return Boolean(exp && exp > Date.now());
+}
+
+function broadcastLeaderboard() {
+  const payload = buildLeaderboardPayload();
+  for (const c of clients) {
+    sendJson(c, { t: 'leaderboard', data: payload });
+  }
 }
 
 function upstashRequest(pathname, bodyStr, cb) {
@@ -199,6 +236,7 @@ function buildClassList(classNames) {
 function buildLeaderboardPayload() {
   const players = Object.values(leaderboardState.players || {})
     .map(p => ({
+      key: `${String(p.name || '').toLowerCase()}|${p.className}`,
       name: p.name,
       className: p.className,
       fighterId: p.fighterId,
@@ -222,6 +260,58 @@ function buildLeaderboardPayload() {
     totalMatches: leaderboardState.totalMatches || 0,
     updatedAt: leaderboardState.updatedAt || Date.now()
   };
+}
+
+function teacherUpsertPlayer(raw) {
+  if (!raw || typeof raw !== 'object') return false;
+  const cleanName = String(raw.name || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20);
+  if (!cleanName) return false;
+  const cls = ALL_CLASSES.includes(raw.className) ? raw.className : 'Junior 1A';
+  const newKey = `${cleanName.toLowerCase()}|${cls}`;
+  const origKey = typeof raw.origKey === 'string' ? raw.origKey : '';
+
+  const prev = (origKey && leaderboardState.players[origKey]) || leaderboardState.players[newKey] || null;
+  if (origKey && origKey !== newKey && leaderboardState.players[origKey]) {
+    delete leaderboardState.players[origKey];
+  }
+
+  const acc = clampInt(raw.accuracy, 0, 100);
+  const fShort = String(raw.fighterShort || (prev && prev.fighterShort) || 'HERO').replace(/[\r\n\t]+/g, ' ').trim().toUpperCase().slice(0, 16) || 'HERO';
+  const fId = String((prev && prev.fighterId) || 'elon').replace(/[^a-z0-9_]/gi, '').slice(0, 24) || 'elon';
+
+  leaderboardState.players[newKey] = {
+    name: cleanName,
+    className: cls,
+    fighterId: fId,
+    fighterShort: fShort,
+    points: clampInt(raw.points, 0, 999999),
+    wins: clampInt(raw.wins, 0, 9999),
+    matches: Math.max(1, Number(prev && prev.matches) || 1),
+    correct: acc,
+    total: 100,
+    bestCombo: clampInt(raw.bestCombo !== undefined ? raw.bestCombo : (prev && prev.bestCombo), 0, 999),
+    bossClears: clampInt(raw.bossClears, 0, 9999),
+    updatedAt: Date.now()
+  };
+  if (!leaderboardState.totalMatches) leaderboardState.totalMatches = 1;
+  leaderboardState.updatedAt = Date.now();
+  saveLeaderboard();
+  return true;
+}
+
+function teacherDeletePlayer(key) {
+  if (!key || typeof key !== 'string') return false;
+  if (!leaderboardState.players[key]) return false;
+  delete leaderboardState.players[key];
+  leaderboardState.updatedAt = Date.now();
+  saveLeaderboard();
+  return true;
+}
+
+function teacherResetLeaderboard() {
+  leaderboardState = { players: {}, totalMatches: 0, updatedAt: Date.now() };
+  saveLeaderboard();
+  return true;
 }
 
 function csvCell(val) {
@@ -349,10 +439,56 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'submit_score') {
     recordScore(msg.entry);
-    const payload = buildLeaderboardPayload();
-    for (const c of clients) {
-      sendJson(c, { t: 'leaderboard', data: payload });
+    broadcastLeaderboard();
+    return;
+  }
+
+  if (msg.t === 'teacher_auth') {
+    const now = Date.now();
+    if ((client.authLockUntil || 0) > now) {
+      sendJson(client, { t: 'teacher_auth_err', message: 'Too many attempts — wait 30 seconds.' });
+      return;
     }
+    if (verifyPin(msg.pin)) {
+      client.isTeacher = true;
+      client.teacherToken = issueTeacherToken();
+      client.authFails = 0;
+      sendJson(client, { t: 'teacher_auth_ok', token: client.teacherToken });
+    } else {
+      client.authFails = (client.authFails || 0) + 1;
+      if (client.authFails >= 5) {
+        client.authLockUntil = now + 30000;
+        client.authFails = 0;
+      }
+      sendJson(client, { t: 'teacher_auth_err', message: 'Incorrect Teacher PIN.' });
+    }
+    return;
+  }
+
+  if (msg.t === 'teacher_logout') {
+    if (client.teacherToken) teacherTokens.delete(client.teacherToken);
+    client.isTeacher = false;
+    client.teacherToken = null;
+    sendJson(client, { t: 'teacher_logged_out' });
+    return;
+  }
+
+  if (msg.t === 'teacher_upsert_player' || msg.t === 'teacher_delete_player' || msg.t === 'teacher_reset_leaderboard') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required to edit Hall of Fame.' });
+      return;
+    }
+    if (msg.t === 'teacher_upsert_player') {
+      if (!teacherUpsertPlayer(msg.entry)) {
+        sendJson(client, { t: 'err', message: 'Student name is required.' });
+        return;
+      }
+    } else if (msg.t === 'teacher_delete_player') {
+      teacherDeletePlayer(msg.key);
+    } else if (msg.t === 'teacher_reset_leaderboard') {
+      teacherResetLeaderboard();
+    }
+    broadcastLeaderboard();
     return;
   }
 
@@ -688,6 +824,15 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (urlPath === '/api/leaderboard.csv') {
+    const qStr = (req.url || '').split('?')[1] || '';
+    const qTok = new URLSearchParams(qStr).get('token') || '';
+    const hTok = String(req.headers['x-teacher-token'] || '');
+    const tok = qTok || hTok;
+    if (!isValidTeacherToken(tok)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end('403 Forbidden: Teacher login required to download Hall of Fame CSV.');
+      return;
+    }
     const csv = buildLeaderboardCsv();
     res.writeHead(200, {
       'Content-Type': 'text/csv; charset=utf-8',
