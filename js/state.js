@@ -1150,6 +1150,14 @@ QF.STATE = {
       } catch (_) {}
       return 'J1 Class 1';
     })(),
+    studentClassNo: (() => {
+      try {
+        const raw = typeof localStorage !== 'undefined' && localStorage.getItem('qf_class_no');
+        const n = Math.round(Number(raw));
+        if (raw && Number.isFinite(n) && n >= 1 && n <= 38) return String(n);
+      } catch (_) {}
+      return '';
+    })(),
     studentName: (typeof localStorage !== 'undefined' && localStorage.getItem('qf_name')) || '',
     powerDraft: true,
     arenaEvents: true,

@@ -445,6 +445,7 @@ body.hub-active .bottom-nav { display: grid; }
 /* Profile Modal */
 .profile-card { width: min(440px, 94vw); }
 .profile-form { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.pf-name-no-row { display: grid; grid-template-columns: 1fr 102px; gap: 10px; }
 .pf-dual-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pf-row { display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .pf-row label { font-family: var(--font); font-size: 11.5px; color: #38bdf8; letter-spacing: .06em; }

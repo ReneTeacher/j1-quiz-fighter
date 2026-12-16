@@ -519,6 +519,7 @@ QF.UI = (() => {
     if (!form) return;
     $('lbEdOrigKey').value = (player && player.key) || '';
     $('lbEdName').value = (player && player.name) || '';
+    if ($('lbEdClassNo')) $('lbEdClassNo').value = (player && player.classNo) || '';
     $('lbEdClass').value = (player && player.className) || 'Junior 1A';
     if ($('lbEdStreamClass')) $('lbEdStreamClass').value = (player && player.streamClass) || 'J1 Class 1';
     $('lbEdHero').value = (player && player.fighterShort) || 'ELON';
@@ -566,8 +567,9 @@ QF.UI = (() => {
     const nm = (QF.STATE.settings.studentName || '').trim() || 'HERO';
     const cls = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     const sCls = (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
+    const cNo = (QF.STATE.settings.studentClassNo || '').trim();
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
-    if ($('profileChipClass')) $('profileChipClass').textContent = `${cls} · ${sCls}`;
+    if ($('profileChipClass')) $('profileChipClass').textContent = `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`;
   }
 
   function renderBossPicker() {
@@ -611,9 +613,11 @@ QF.UI = (() => {
 
   function initStudentAndBossControls() {
     const nameEl = $('studentNameInput');
+    const classNoEl = $('studentClassNoInput');
     const clsEl = $('studentClassSelect');
     const streamEl = $('studentStreamClassSelect');
     const savedName = (QF.STATE.settings.studentName || '').trim();
+    const savedClassNo = (QF.STATE.settings.studentClassNo || '').trim();
     const savedClass = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     const savedStreamClass = (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     if (nameEl) {
@@ -626,6 +630,12 @@ QF.UI = (() => {
         try { if (window.localStorage) window.localStorage.removeItem('qf_name'); } catch (_) {}
       }
       nameEl.addEventListener('input', () => {
+        if ($('profileErr')) $('profileErr').style.display = 'none';
+      });
+    }
+    if (classNoEl) {
+      classNoEl.value = savedClassNo;
+      classNoEl.addEventListener('input', () => {
         if ($('profileErr')) $('profileErr').style.display = 'none';
       });
     }
@@ -660,6 +670,7 @@ QF.UI = (() => {
       if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
       if ($('profileErr')) $('profileErr').style.display = 'none';
       if ($('studentNameInput')) $('studentNameInput').value = QF.STATE.settings.studentName || '';
+      if (classNoEl) classNoEl.value = QF.STATE.settings.studentClassNo || '';
       if (clsEl) clsEl.value = QF.STATE.settings.studentClass || 'Junior 1A';
       if (streamEl) streamEl.value = QF.STATE.settings.studentStreamClass || 'J1 Class 1';
       $('profileModal')?.classList.add('show');
@@ -675,12 +686,26 @@ QF.UI = (() => {
         $('studentNameInput')?.focus();
         return;
       }
+      const rawNo = ($('studentClassNoInput')?.value || '').trim();
+      const parsedNo = /^\d{1,2}$/.test(rawNo) ? Number(rawNo) : NaN;
+      const validNo = (Number.isInteger(parsedNo) && parsedNo >= 1 && parsedNo <= 38) ? String(parsedNo) : '';
+      if (raw && !validNo) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Please enter your Class Number (1–38).';
+          $('profileErr').style.display = 'block';
+        }
+        $('studentClassNoInput')?.focus();
+        return;
+      }
       QF.Audio.select();
       const v = raw.slice(0, 20);
       QF.STATE.settings.studentName = v;
+      QF.STATE.settings.studentClassNo = validNo;
       try {
         if (window.localStorage) {
           window.localStorage.setItem('qf_name', v);
+          window.localStorage.setItem('qf_class_no', validNo);
           window.localStorage.removeItem('qf_onboard_skipped');
         }
       } catch (_) {}
@@ -851,6 +876,7 @@ QF.UI = (() => {
         QF.Net.teacherUpsertPlayer({
           origKey: $('lbEdOrigKey')?.value || '',
           name,
+          classNo: $('lbEdClassNo')?.value || '',
           className: $('lbEdClass')?.value || 'Junior 1A',
           streamClass: $('lbEdStreamClass')?.value || 'J1 Class 1',
           fighterShort: $('lbEdHero')?.value || 'HERO',
@@ -939,7 +965,8 @@ QF.UI = (() => {
             </div>
             ${rows.slice(0, 60).map((p, idx) => {
               const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
-              const clsLabel = p.streamClass ? `${p.className} · ${p.streamClass}` : p.className;
+              const clsBase = p.classNo ? `${p.className} #${p.classNo}` : p.className;
+              const clsLabel = p.streamClass ? `${clsBase} · ${p.streamClass}` : clsBase;
               return `
                 <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
                   <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>

@@ -264,13 +264,27 @@ function resolvePlayerClasses(raw) {
   return { orig, stream };
 }
 
+function sanitizeClassNo(raw) {
+  const s = String(raw === null || raw === undefined ? '' : raw).trim();
+  if (!/^\d{1,2}$/.test(s)) return '';
+  const n = Number(s);
+  return (n >= 1 && n <= 38) ? String(n) : '';
+}
+
 function recordScore(raw) {
   if (!raw || typeof raw !== 'object') return;
   const cleanStudent = sanitizeStudentName(raw.name, 'HERO', 20);
   const { orig: cls, stream: streamCls } = resolvePlayerClasses(raw);
-  const key = `${cleanStudent.toLowerCase()}|${cls}|${streamCls}`;
+  const classNo = sanitizeClassNo(raw.classNo);
+  const key = classNo
+    ? `${cleanStudent.toLowerCase()}|${cls}|${streamCls}|${classNo}`
+    : `${cleanStudent.toLowerCase()}|${cls}|${streamCls}`;
+  const legacyNoNumKey = `${cleanStudent.toLowerCase()}|${cls}|${streamCls}`;
   const legacyKey = `${cleanStudent.toLowerCase()}|${cls}`;
-  if (!leaderboardState.players[key] && leaderboardState.players[legacyKey] && legacyKey !== key) {
+  if (!leaderboardState.players[key] && classNo && leaderboardState.players[legacyNoNumKey] && !leaderboardState.players[legacyNoNumKey].classNo) {
+    leaderboardState.players[key] = leaderboardState.players[legacyNoNumKey];
+    delete leaderboardState.players[legacyNoNumKey];
+  } else if (!leaderboardState.players[key] && leaderboardState.players[legacyKey] && legacyKey !== key) {
     leaderboardState.players[key] = leaderboardState.players[legacyKey];
     delete leaderboardState.players[legacyKey];
   }
@@ -285,6 +299,7 @@ function recordScore(raw) {
 
   const cur = leaderboardState.players[key] || {
     name: cleanStudent,
+    classNo,
     className: cls,
     streamClass: streamCls,
     fighterId,
@@ -300,6 +315,7 @@ function recordScore(raw) {
   };
 
   cur.name = cleanStudent;
+  if (classNo) cur.classNo = classNo;
   cur.className = cls;
   cur.streamClass = streamCls;
   cur.fighterId = fighterId;
@@ -363,6 +379,7 @@ function buildLeaderboardPayload() {
       return {
         key: k,
         name: p.name,
+        classNo: sanitizeClassNo(p.classNo),
         className: resolved.orig,
         streamClass: resolved.stream,
         fighterId: p.fighterId,
@@ -404,7 +421,10 @@ function teacherUpsertPlayer(raw) {
   const cleanName = sanitizeStudentName(raw.name, '', 20);
   if (!cleanName) return false;
   const { orig: cls, stream: streamCls } = resolvePlayerClasses(raw);
-  const newKey = `${cleanName.toLowerCase()}|${cls}|${streamCls}`;
+  const classNo = sanitizeClassNo(raw.classNo);
+  const newKey = classNo
+    ? `${cleanName.toLowerCase()}|${cls}|${streamCls}|${classNo}`
+    : `${cleanName.toLowerCase()}|${cls}|${streamCls}`;
   const origKey = typeof raw.origKey === 'string' ? raw.origKey : '';
 
   const prev = (origKey && leaderboardState.players[origKey]) || leaderboardState.players[newKey] || null;
@@ -418,6 +438,7 @@ function teacherUpsertPlayer(raw) {
 
   leaderboardState.players[newKey] = {
     name: cleanName,
+    classNo,
     className: cls,
     streamClass: streamCls,
     fighterId: fId,
@@ -459,11 +480,12 @@ function csvCell(val) {
 
 function buildLeaderboardCsv() {
   const payload = buildLeaderboardPayload();
-  const rows = ['Rank,Student,OriginalClass,StreamingClass,Points,Wins,BossClears,Accuracy,BestCombo,FavoriteFighter'];
+  const rows = ['Rank,Student,ClassNo,OriginalClass,StreamingClass,Points,Wins,BossClears,Accuracy,BestCombo,FavoriteFighter'];
   payload.players.forEach((p, idx) => {
     rows.push([
       idx + 1,
       csvCell(p.name),
+      csvCell(p.classNo || ''),
       csvCell(p.className),
       csvCell(p.streamClass || 'J1 Class 1'),
       p.points,

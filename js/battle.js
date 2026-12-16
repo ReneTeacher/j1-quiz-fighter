@@ -2860,8 +2860,11 @@ QF.Battle = (() => {
     const streamList = (QF.SCHOOL_CLASSES && QF.SCHOOL_CLASSES.streaming) || ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4'];
     const className = origList.includes(cfg.studentClass) ? cfg.studentClass : 'Junior 1A';
     const streamClass = streamList.includes(cfg.studentStreamClass) ? cfg.studentStreamClass : 'J1 Class 1';
+    const classNoNum = Math.round(Number(cfg.studentClassNo));
+    const classNo = (cfg.studentClassNo && Number.isFinite(classNoNum) && classNoNum >= 1 && classNoNum <= 38) ? String(classNoNum) : '';
     QF.Net.submitScore({
       name: displayName,
+      classNo,
       className,
       streamClass,
       fighterId: s.fighter.id,

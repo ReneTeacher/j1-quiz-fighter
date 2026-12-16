@@ -84,6 +84,8 @@ QF.Net = (() => {
     const streamClass = sc.streaming.includes(entry.streamClass)
       ? entry.streamClass
       : (sc.streaming.includes(entry.className) ? entry.className : 'J1 Class 1');
+    const cNoRaw = String(entry.classNo || '').trim();
+    const classNo = (/^\d{1,2}$/.test(cNoRaw) && Number(cNoRaw) >= 1 && Number(cNoRaw) <= 38) ? String(Number(cNoRaw)) : '';
     const pts = Math.max(0, Math.round(Number(entry.points) || 0));
     const wins = Number(entry.wins) ? 1 : 0;
     const bossCleared = Number(entry.bossCleared) ? 1 : 0;
@@ -92,11 +94,12 @@ QF.Net = (() => {
     const acc = Math.round((correct / total) * 100);
     const bestCombo = Math.max(0, Math.round(Number(entry.bestCombo) || 0));
 
-    let existing = data.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.className === className && (p.streamClass || 'J1 Class 1') === streamClass);
+    let existing = data.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.className === className && (p.streamClass || 'J1 Class 1') === streamClass && (p.classNo || '') === classNo);
     if (!existing) {
       existing = {
-        key: `${name.toLowerCase()}|${className}|${streamClass}`,
+        key: classNo ? `${name.toLowerCase()}|${className}|${streamClass}|${classNo}` : `${name.toLowerCase()}|${className}|${streamClass}`,
         name,
+        classNo,
         className,
         streamClass,
         fighterId: entry.fighterId || 'elon',
@@ -448,7 +451,9 @@ QF.Net = (() => {
     };
     const cls = sc.original.includes(entry.className) ? entry.className : 'Junior 1A';
     const streamCls = sc.streaming.includes(entry.streamClass) ? entry.streamClass : 'J1 Class 1';
-    const newKey = `${cleanName.toLowerCase()}|${cls}|${streamCls}`;
+    const cNoRaw = String(entry.classNo || '').trim();
+    const classNo = (/^\d{1,2}$/.test(cNoRaw) && Number(cNoRaw) >= 1 && Number(cNoRaw) <= 38) ? String(Number(cNoRaw)) : '';
+    const newKey = classNo ? `${cleanName.toLowerCase()}|${cls}|${streamCls}|${classNo}` : `${cleanName.toLowerCase()}|${cls}|${streamCls}`;
     const origKey = entry.origKey || '';
     data.players = (data.players || []).filter(p => {
       const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
@@ -457,6 +462,7 @@ QF.Net = (() => {
     data.players.push({
       key: newKey,
       name: cleanName,
+      classNo,
       className: cls,
       streamClass: streamCls,
       fighterShort: String(entry.fighterShort || 'HERO').trim().toUpperCase().slice(0, 16) || 'HERO',
