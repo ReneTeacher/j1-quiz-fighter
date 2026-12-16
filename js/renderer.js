@@ -125,12 +125,13 @@ QF.Renderer = (() => {
     return spriteCache[src];
   }
 
-  function preloadFighters(fighterIds) {
+  function preloadFighters(fighterIds, skinMap) {
     const poses = ['idle', 'attack', 'skill', 'hit', 'awakened'];
     const ids = Array.isArray(fighterIds) ? fighterIds : [];
     for (const id of ids) {
+      const sid = (skinMap && skinMap[id]) || (QF.Characters.getEquippedSkinId ? QF.Characters.getEquippedSkinId(id) : '');
       for (const pose of poses) {
-        const u = QF.Characters.getSpriteUrl(id, pose, pose === 'awakened');
+        const u = QF.Characters.getSpriteUrl(id, pose, pose === 'awakened', sid || '');
         if (u) loadImage(u);
       }
     }
@@ -187,11 +188,11 @@ QF.Renderer = (() => {
     return true;
   }
 
-  function getPoseImage(fighter, pose = 'idle', isAwakened = false) {
-    const url = QF.Characters.getSpriteUrl(fighter.id, pose, isAwakened);
+  function getPoseImage(fighter, pose = 'idle', isAwakened = false, skinId = '') {
+    const url = QF.Characters.getSpriteUrl(fighter.id, pose, isAwakened, skinId);
     const img = loadImage(url);
     if (isImageReady(img)) return img;
-    const fallback = loadImage(QF.Characters.getSpriteUrl(fighter.id, 'idle', false));
+    const fallback = loadImage(QF.Characters.getSpriteUrl(fighter.id, 'idle', false, skinId));
     return isImageReady(fallback) ? fallback : null;
   }
 
@@ -1008,19 +1009,28 @@ QF.Renderer = (() => {
     if (!boss || !boss.def) return;
     const def = boss.def;
     const img = loadImage(def.sprite);
-    const sx = boss.x || viewW * 0.75;
+    const isCharging = boss.stunTimer <= 0 && boss.attackTimer > 0 && boss.attackTimer <= 3.5;
+    const chargeUrg = isCharging ? Math.min(1, (3.5 - boss.attackTimer) / 3.5) : 0;
+    const recoilK = (boss.recoilTimer > 0) ? Math.min(1, boss.recoilTimer / 0.36) : 0;
+    const lungeK = (boss.lungeTimer > 0) ? Math.min(1, boss.lungeTimer / 0.48) : 0;
+    const recoilDx = recoilK > 0 ? Math.sin(recoilK * Math.PI) * 28 : 0;
+    const lungeDx = lungeK > 0 ? -Math.sin(lungeK * Math.PI) * 48 : 0;
+    const chargeJitter = isCharging ? Math.sin(time * 34) * (1.8 + chargeUrg * 2.6) : 0;
+    const sx = (boss.x || viewW * 0.75) + recoilDx + lungeDx + chargeJitter;
     const idleBob = boss.stunTimer > 0 ? 0 : Math.sin(time * 3.4) * 0.8;
-    const sy = floorY + (boss.yOffset || 0) + idleBob * 2;
+    const sy = floorY + (boss.yOffset || 0) + idleBob * 2 - (recoilK > 0 ? Math.sin(recoilK * Math.PI) * 12 : 0);
     const bossH = Math.min(availableH * 0.98, spriteHeight * 1.24);
     const gw = bossH * 0.42;
     const gh = bossH * 0.09;
 
-    // Boss Threat Ground Crest + Phase Ring
+    // Boss Threat Ground Crest + Telegraph Ring
     ctx.save();
-    ctx.strokeStyle = boss.stunTimer > 0 ? 'rgba(250, 204, 21, 0.85)' : (def.glow || '#ef4444');
-    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = isCharging
+      ? `rgba(248, 113, 113, ${0.65 + Math.sin(time * 16) * 0.3})`
+      : (boss.stunTimer > 0 ? 'rgba(250, 204, 21, 0.85)' : (def.glow || '#ef4444'));
+    ctx.lineWidth = isCharging ? 4.4 : 3.2;
     ctx.beginPath();
-    ctx.ellipse(sx, floorY, gw, gh, 0, 0, Math.PI * 2);
+    ctx.ellipse(sx, floorY, gw * (1 + chargeUrg * 0.12), gh * (1 + chargeUrg * 0.14), 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
     ctx.beginPath();
@@ -1036,11 +1046,22 @@ QF.Renderer = (() => {
         drawW = maxWidth * 1.25;
         drawH = drawW / aspect;
       }
+      if (isCharging) {
+        drawVfxFrame(ctx, 'aura_domain_crimson', 0, sx, sy - drawH * 0.52, drawW * 1.15, drawH * 1.15, time * 2.2, 0.35 + chargeUrg * 0.4, true);
+      }
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.shadowColor = boss.stunTimer > 0 ? '#fde047' : (def.glow || '#ff4a1c');
-      ctx.shadowBlur = boss.phase >= 2 ? 26 : 16;
-      if (boss.stunTimer > 0) ctx.rotate(Math.sin(time * 18) * 0.03);
+      ctx.shadowColor = isCharging ? '#ef4444' : (boss.stunTimer > 0 ? '#fde047' : (def.glow || '#ff4a1c'));
+      ctx.shadowBlur = isCharging ? 30 : (boss.phase >= 2 ? 26 : 16);
+      let rot = 0;
+      if (boss.stunTimer > 0) rot = Math.sin(time * 18) * 0.03;
+      else if (recoilK > 0) rot = recoilK * 0.15;
+      else if (lungeK > 0) rot = -lungeK * 0.14;
+      else if (isCharging) rot = 0.05 + Math.sin(time * 24) * 0.02;
+      if (rot) ctx.rotate(rot);
+      const bScaleX = 1 + (recoilK > 0 ? -0.07 * recoilK : lungeK > 0 ? 0.08 * lungeK : 0);
+      const bScaleY = 1 + (recoilK > 0 ? 0.06 * recoilK : lungeK > 0 ? -0.05 * lungeK : 0);
+      if (bScaleX !== 1 || bScaleY !== 1) ctx.scale(bScaleX, bScaleY);
       ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
       if (boss.flash > 0) {
         drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, boss.flash));
@@ -1082,7 +1103,8 @@ QF.Renderer = (() => {
     const fighter = actor.fighter;
     const facing = (actor.side === 0 || (activeBattleRef && activeBattleRef.isBossRaid)) ? 1 : -1;
     const pose = actor.pose || 'idle';
-    const img = getPoseImage(fighter, pose, Boolean(actor.awakened));
+    const skinId = (sideState && sideState.cosmeticSkin) || '';
+    const img = getPoseImage(fighter, pose, Boolean(actor.awakened), skinId);
 
     const idleBob = actor.state === 'idle' ? Math.sin(time * 4.5 + actor.side * 1.4) : 0;
     const sx = actor.x;
@@ -1190,13 +1212,7 @@ QF.Renderer = (() => {
     if (!img) return;
 
     const aspect = (img.naturalWidth || 360) / (img.naturalHeight || 400);
-    const skinItem = (() => {
-      const sId = sideState && sideState.cosmeticSkin;
-      if (!sId || sId === 'skin_classic') return null;
-      const list = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.SHOP_ITEMS) || [];
-      return list.find(it => it.id === sId && it.kind === 'skin') || null;
-    })();
-    const skinFilter = (skinItem && skinItem.filter) ? skinItem.filter : '';
+    const skinItem = (QF.Characters && QF.Characters.getSkinDef) ? QF.Characters.getSkinDef(skinId) : null;
     const awakenScale = actor.awakened ? 1.06 : 1.0;
     const archScale = fighter.archetype === 'defense' ? 1.04 : 1.0;
     let drawH = spriteHeight * (pose === 'attack' ? 1.07 : pose === 'skill' ? 1.05 : 1.0) * awakenScale * archScale;
@@ -1364,7 +1380,7 @@ QF.Renderer = (() => {
     // Afterimage ghosts
     if (actor.ghosts && actor.ghosts.length) {
       for (const g of actor.ghosts) {
-        const gImg = getPoseImage(fighter, g.pose, Boolean(actor.awakened)) || img;
+        const gImg = getPoseImage(fighter, g.pose, Boolean(actor.awakened), skinId) || img;
         const gAspect = (gImg.naturalWidth || 360) / (gImg.naturalHeight || 400);
         const gh = spriteHeight;
         const gw = gh * gAspect;
@@ -1407,9 +1423,7 @@ QF.Renderer = (() => {
       ctx.shadowColor = (skinItem && skinItem.color) ? skinItem.color : fighter.glow;
       ctx.shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
     }
-    if (skinFilter) ctx.filter = skinFilter;
     ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
-    if (skinFilter) ctx.filter = 'none';
 
     if (actor.flash > 0 || actor.transformTimer > 0) {
       const flashAlpha = Math.max(actor.flash, actor.transformTimer > 0 ? Math.min(0.85, actor.transformTimer) : 0);

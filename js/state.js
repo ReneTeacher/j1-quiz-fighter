@@ -1035,13 +1035,12 @@ QF.PROGRESSION = {
     { id: 'title_scholar',kind: 'title', price: 400, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
     { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
     { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true },
-    { id: 'skin_classic', kind: 'skin',  price: 0,   icon: '🎨', name: 'Original Classic',   desc: 'Signature fighter colors',          color: '#94a3b8', filter: '' },
-    { id: 'skin_crimson', kind: 'skin',  price: 220, icon: '⛩️', name: 'Crimson Samurai',    desc: 'Fiery scarlet battle armor tint',   color: '#ef4444', filter: 'hue-rotate(-32deg) saturate(1.45) contrast(1.08)' },
-    { id: 'skin_cyber',   kind: 'skin',  price: 280, icon: '⚡', name: 'Neon Cyberwave',     desc: 'Electric cyan cybernetic glow',     color: '#00e5ff', filter: 'hue-rotate(155deg) saturate(1.55) brightness(1.06)' },
-    { id: 'skin_sakura',  kind: 'skin',  price: 340, icon: '🌸', name: 'Sakura Spirit',      desc: 'Blossom magenta mystic palette',    color: '#f472b6', filter: 'hue-rotate(280deg) saturate(1.38) brightness(1.06)' },
-    { id: 'skin_frost',   kind: 'skin',  price: 380, icon: '❄️', name: 'Arctic Crystal',     desc: 'Ice-blue winter champion coat',     color: '#38bdf8', filter: 'hue-rotate(185deg) saturate(1.25) brightness(1.14) contrast(1.06)' },
-    { id: 'skin_gold',    kind: 'skin',  price: 450, icon: '👑', name: 'Imperial Gold Foil', desc: '24K golden championship sheen',     color: '#facc15', filter: 'sepia(0.82) saturate(2.5) brightness(1.08) contrast(1.1)' },
-    { id: 'skin_void',    kind: 'skin',  price: 520, icon: '🌌', name: 'Shadow Void',        desc: 'Dark ultraviolet phantom suit',     color: '#a855f7', filter: 'hue-rotate(230deg) saturate(1.35) contrast(1.25) brightness(0.86)' },
+    { id: 'skin_classic',         kind: 'skin', price: 0,   icon: '🎨', name: 'Original Classic',        desc: 'All fighters • Signature classic arena outfits',                 color: '#94a3b8' },
+    { id: 'skin_bruce_cyber',     kind: 'skin', price: 600, icon: '🐉', name: 'Cyber-Samurai Dragon',    fighterId: 'brucelee',   rarity: 'MYTHIC',    desc: 'Bruce Lee • Cyber samurai armor & plasma nunchaku',   color: '#f59e0b', sprites: { idle: 'assets/skins/skin_bruce_cyber_idle.png', attack: 'assets/skins/skin_bruce_cyber_attack.png', skill: 'assets/skins/skin_bruce_cyber_skill.png' } },
+    { id: 'skin_elon_mech',       kind: 'skin', price: 750, icon: '🚀', name: 'Star-Titan Orbital Mech', fighterId: 'elon',       rarity: 'LEGENDARY', desc: 'Elon Musk • SpaceX exo-suit & Mars thruster wings',   color: '#38bdf8', sprites: { idle: 'assets/skins/skin_elon_mech_idle.png', attack: 'assets/skins/skin_elon_mech_attack.png', skill: 'assets/skins/skin_elon_mech_skill.png' } },
+    { id: 'skin_mrbeast_emperor', kind: 'skin', price: 650, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
+    { id: 'skin_speed_racer',     kind: 'skin', price: 500, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
+    { id: 'skin_einstein_mage',   kind: 'skin', price: 750, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
     { id: 'pet_none',     kind: 'pet',   price: 0,   icon: '—',  name: 'No Companion',       desc: 'Fight solo without a sidekick',     color: '#64748b' },
     { id: 'pet_drone',    kind: 'pet',   price: 240, icon: '🤖', name: 'Cyber Mini-Drone',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff' },
     { id: 'pet_cat',      kind: 'pet',   price: 300, icon: '🐱', name: 'Lucky Maneki Cat',   desc: 'Waves a gold coin on every streak', color: '#facc15' },
@@ -1082,10 +1081,10 @@ QF.BOSSES = [
     name: 'TYRANNOSAURUS TENSE',
     short: 'TENSE REX',
     subject: 'ENGLISH GRAMMAR',
-    soloHp: 220,
-    coopHp: 360,
-    attackInterval: 10.5,
-    atkDmg: 14,
+    soloHp: 150,
+    coopHp: 260,
+    attackInterval: 13.5,
+    atkDmg: 10,
     special: 'fog',
     color: '#f59e0b',
     glow: '#fde047',
@@ -1105,10 +1104,10 @@ QF.BOSSES = [
     name: 'CLEOPATRA VII',
     short: 'CLEOPATRA',
     subject: 'WORLD HISTORY • EGYPT',
-    soloHp: 250,
-    coopHp: 400,
-    attackInterval: 9.8,
-    atkDmg: 16,
+    soloHp: 175,
+    coopHp: 300,
+    attackInterval: 12.8,
+    atkDmg: 12,
     special: 'shield_fog',
     color: '#eab308',
     glow: '#22d3ee',
@@ -1128,10 +1127,10 @@ QF.BOSSES = [
     name: 'NIKOLA TESLA',
     short: 'TESLA',
     subject: 'SCIENCE • PHYSICS',
-    soloHp: 270,
-    coopHp: 430,
-    attackInterval: 9.0,
-    atkDmg: 18,
+    soloHp: 195,
+    coopHp: 335,
+    attackInterval: 12.0,
+    atkDmg: 13,
     special: 'overclock',
     color: '#38bdf8',
     glow: '#a78bfa',
@@ -1151,10 +1150,10 @@ QF.BOSSES = [
     name: 'THE EQUATION HYDRA',
     short: 'MATH HYDRA',
     subject: 'MATHEMATICS • FINAL BOSS',
-    soloHp: 290,
-    coopHp: 460,
-    attackInterval: 8.5,
-    atkDmg: 20,
+    soloHp: 215,
+    coopHp: 370,
+    attackInterval: 11.2,
+    atkDmg: 15,
     special: 'hydra_beam',
     color: '#8b5cf6',
     glow: '#f472b6',
@@ -1180,6 +1179,7 @@ QF.isSingleView = function () {
   const cfg = QF.STATE && QF.STATE.settings;
   if (!cfg) return false;
   if (cfg.playMode === 'solo' || cfg.playMode === 'online') return true;
+  if (cfg.smartboardMode && cfg.playMode === '2p') return false;
   if (cfg.phoneView === 'phone') return true;
   if (cfg.phoneView === 'desktop') return false;
   return typeof window !== 'undefined' && window.innerWidth <= 820;
@@ -1202,7 +1202,14 @@ QF.STATE = {
     phoneView: 'auto',
     teamMode: '1v1',
     bossMode: false,
+    bossDiff: 'normal',
     bossIndex: 0,
+    smartboardMode: (() => {
+      try { return typeof localStorage !== 'undefined' && localStorage.getItem('qf_smartboard') === '1'; } catch (_) { return false; }
+    })(),
+    keyboardMode: (() => {
+      try { return typeof localStorage !== 'undefined' && localStorage.getItem('qf_keyboard') === '1'; } catch (_) { return false; }
+    })(),
     studentClass: (() => {
       try {
         const c = typeof localStorage !== 'undefined' && localStorage.getItem('qf_class');

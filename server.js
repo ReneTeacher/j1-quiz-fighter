@@ -9,13 +9,19 @@ const crypto = require('crypto');
 const os = require('os');
 
 const ROOT_DIR = __dirname;
-const DATA_DIR = path.join(ROOT_DIR, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
 const REDIS_ACCOUNTS_KEY = 'qf_accounts_v1';
+
+function getStorageMode() {
+  if (REDIS_URL && REDIS_TOKEN) return 'upstash_redis';
+  if (process.env.DATA_DIR) return 'disk';
+  return 'ephemeral';
+}
 const TEACHER_USER = (process.env.TEACHER_USER || 'Teacher').trim() || 'Teacher';
 const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
 const TEACHER_KEY = '__teacher__';
@@ -55,13 +61,12 @@ const SHOP_ITEMS = [
   { id: 'title_scholar',kind: 'title', price: 400, name: 'Honor Scholar' },
   { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' },
   { id: 'title_teacher',kind: 'title', price: 0,   name: 'Master Teacher', teacherOnly: true },
-  { id: 'skin_classic', kind: 'skin',  price: 0,   name: 'Original Classic' },
-  { id: 'skin_crimson', kind: 'skin',  price: 220, name: 'Crimson Samurai' },
-  { id: 'skin_cyber',   kind: 'skin',  price: 280, name: 'Neon Cyberwave' },
-  { id: 'skin_sakura',  kind: 'skin',  price: 340, name: 'Sakura Spirit' },
-  { id: 'skin_frost',   kind: 'skin',  price: 380, name: 'Arctic Crystal' },
-  { id: 'skin_gold',    kind: 'skin',  price: 450, name: 'Imperial Gold Foil' },
-  { id: 'skin_void',    kind: 'skin',  price: 520, name: 'Shadow Void' },
+  { id: 'skin_classic',         kind: 'skin', price: 0,   name: 'Original Classic' },
+  { id: 'skin_bruce_cyber',     kind: 'skin', price: 600, fighterId: 'brucelee',   name: 'Cyber-Samurai Dragon' },
+  { id: 'skin_elon_mech',       kind: 'skin', price: 750, fighterId: 'elon',       name: 'Star-Titan Orbital Mech' },
+  { id: 'skin_mrbeast_emperor', kind: 'skin', price: 650, fighterId: 'mrbeast',    name: 'Golden Emperor Heist' },
+  { id: 'skin_speed_racer',     kind: 'skin', price: 500, fighterId: 'ishowspeed', name: 'Cyber-DJ Hyper Racer' },
+  { id: 'skin_einstein_mage',   kind: 'skin', price: 750, fighterId: 'einstein',   name: 'Cosmic Archmage' },
   { id: 'pet_none',     kind: 'pet',   price: 0,   name: 'No Companion' },
   { id: 'pet_drone',    kind: 'pet',   price: 240, name: 'Cyber Mini-Drone' },
   { id: 'pet_cat',      kind: 'pet',   price: 300, name: 'Lucky Maneki Cat' },
@@ -317,7 +322,7 @@ function saveLeaderboard() {
     fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
   } catch (_) {}
   if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/set/' + encodeURIComponent(REDIS_KEY), JSON.stringify(leaderboardState));
+    upstashRequest('/', JSON.stringify(['SET', REDIS_KEY, JSON.stringify(leaderboardState)]));
   }
 }
 
@@ -681,7 +686,8 @@ function ensureTeacherAccount() {
     ownedItems: allItemIds.slice(),
     equippedAura: 'aura_dragon',
     equippedTitle: 'title_teacher',
-    equippedSkin: 'skin_gold',
+    equippedSkin: 'skin_classic',
+    equippedSkins: {},
     equippedPet: 'pet_dragon',
     equippedFinisher: 'fin_legend',
     badges: allBadges.slice(),
@@ -700,7 +706,8 @@ function ensureTeacherAccount() {
   user.badges = allBadges.slice();
   if (!user.equippedAura || !allItemIds.includes(user.equippedAura)) user.equippedAura = 'aura_dragon';
   if (!user.equippedTitle || !allItemIds.includes(user.equippedTitle)) user.equippedTitle = 'title_teacher';
-  if (!user.equippedSkin || !allItemIds.includes(user.equippedSkin)) user.equippedSkin = 'skin_gold';
+  if (!user.equippedSkins || typeof user.equippedSkins !== 'object') user.equippedSkins = {};
+  if (!user.equippedSkin || !allItemIds.includes(user.equippedSkin)) user.equippedSkin = 'skin_classic';
   if (!user.equippedPet || !allItemIds.includes(user.equippedPet)) user.equippedPet = 'pet_dragon';
   if (!user.equippedFinisher || !allItemIds.includes(user.equippedFinisher)) user.equippedFinisher = 'fin_legend';
   ensureDailyState(user);
@@ -773,6 +780,7 @@ function serializeAccount(user) {
     equippedAura: user.equippedAura || 'aura_none',
     equippedTitle: user.equippedTitle || (isTeacher ? 'title_teacher' : 'title_rookie'),
     equippedSkin: user.equippedSkin || 'skin_classic',
+    equippedSkins: (user.equippedSkins && typeof user.equippedSkins === 'object') ? { ...user.equippedSkins } : {},
     equippedPet: user.equippedPet || 'pet_none',
     equippedFinisher: user.equippedFinisher || 'fin_classic',
     titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
@@ -859,7 +867,7 @@ function saveAccounts() {
     fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
   } catch (_) {}
   if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/set/' + encodeURIComponent(REDIS_ACCOUNTS_KEY), JSON.stringify(accountsState));
+    upstashRequest('/', JSON.stringify(['SET', REDIS_ACCOUNTS_KEY, JSON.stringify(accountsState)]));
   }
 }
 
@@ -1065,6 +1073,7 @@ function handleWsMessage(client, rawText) {
       equippedAura: 'aura_none',
       equippedTitle: 'title_rookie',
       equippedSkin: 'skin_classic',
+      equippedSkins: {},
       equippedPet: 'pet_none',
       equippedFinisher: 'fin_classic',
       badges: [],
@@ -1106,7 +1115,7 @@ function handleWsMessage(client, rawText) {
       client.accountKey = TEACHER_KEY;
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
-      sendJson(client, { t: 'auth_ok', token, teacherToken, account: serializeAccount(tUser), isNew: false });
+      sendJson(client, { t: 'auth_ok', token, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), isNew: false });
       return;
     }
     const userKey = rawName.toLowerCase();
@@ -1140,7 +1149,7 @@ function handleWsMessage(client, rawText) {
       const tUser = ensureTeacherAccount();
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
-      sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, account: serializeAccount(tUser), resumed: true });
+      sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), resumed: true });
       return;
     }
     ensureDailyState(user);
@@ -1262,7 +1271,19 @@ function handleWsMessage(client, rawText) {
     if (user.ownedItems.includes(itemId)) {
       if (item.kind === 'aura') user.equippedAura = itemId;
       else if (item.kind === 'title') user.equippedTitle = itemId;
-      else if (item.kind === 'skin') user.equippedSkin = itemId;
+      else if (item.kind === 'skin') {
+        if (!user.equippedSkins || typeof user.equippedSkins !== 'object') user.equippedSkins = {};
+        if (item.fighterId) {
+          if (msg.t === 'equip_item' && user.equippedSkins[item.fighterId] === itemId) {
+            delete user.equippedSkins[item.fighterId];
+          } else {
+            user.equippedSkins[item.fighterId] = itemId;
+          }
+        } else {
+          user.equippedSkins = {};
+          user.equippedSkin = 'skin_classic';
+        }
+      }
       else if (item.kind === 'pet') user.equippedPet = itemId;
       else if (item.kind === 'finisher') user.equippedFinisher = itemId;
     }
@@ -1550,7 +1571,7 @@ function handleWsMessage(client, rawText) {
       client.isTeacher = true;
       client.teacherToken = issueTeacherToken();
       client.authFails = 0;
-      sendJson(client, { t: 'teacher_auth_ok', token: client.teacherToken });
+      sendJson(client, { t: 'teacher_auth_ok', token: client.teacherToken, storage: getStorageMode() });
     } else {
       client.authFails = (client.authFails || 0) + 1;
       if (client.authFails >= 5) {
@@ -1586,6 +1607,59 @@ function handleWsMessage(client, rawText) {
       teacherResetLeaderboard();
     }
     broadcastLeaderboard();
+    return;
+  }
+
+  if (msg.t === 'teacher_restore_backup') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required to restore backup.' });
+      return;
+    }
+    const bk = msg.backup;
+    if (!bk || typeof bk !== 'object') {
+      sendJson(client, { t: 'err', message: 'Invalid backup JSON file.' });
+      return;
+    }
+    let lbRestored = 0;
+    let accRestored = 0;
+    if (bk.leaderboard && typeof bk.leaderboard === 'object' && bk.leaderboard.players && typeof bk.leaderboard.players === 'object') {
+      for (const [k, p] of Object.entries(bk.leaderboard.players)) {
+        if (k && p && typeof p === 'object' && p.name) {
+          leaderboardState.players[k] = p;
+          lbRestored++;
+        }
+      }
+      leaderboardState.totalMatches = Math.max(leaderboardState.totalMatches || 0, Number(bk.leaderboard.totalMatches) || 0);
+      if (bk.leaderboard.partStats) {
+        const ps = normalizePartStatsState(bk.leaderboard.partStats);
+        mergePartStats(leaderboardState.partStats.all, ps.all);
+        for (const [cls, cmap] of Object.entries(ps.byClass || {})) {
+          if (!leaderboardState.partStats.byClass[cls]) leaderboardState.partStats.byClass[cls] = {};
+          mergePartStats(leaderboardState.partStats.byClass[cls], cmap);
+        }
+      }
+      leaderboardState.updatedAt = Date.now();
+      saveLeaderboard();
+      broadcastLeaderboard();
+    }
+    if (bk.accounts && typeof bk.accounts === 'object' && bk.accounts.users && typeof bk.accounts.users === 'object') {
+      for (const [k, u] of Object.entries(bk.accounts.users)) {
+        if (!k || k === TEACHER_KEY || !u || typeof u !== 'object' || u.role === 'teacher' || !u.username) continue;
+        accountsState.users[k] = u;
+        accRestored++;
+      }
+      if (Array.isArray(bk.accounts.vouchers) && bk.accounts.vouchers.length) {
+        accountsState.vouchers = bk.accounts.vouchers;
+      }
+      if (Array.isArray(bk.accounts.redemptions)) {
+        accountsState.redemptions = bk.accounts.redemptions.slice(0, 200);
+      }
+      saveAccounts();
+      broadcastVouchersToStudents();
+      pushTeacherVouchersToAdmins();
+    }
+    sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
+    sendJson(client, { t: 'teacher_action_ok', message: `Restored ${accRestored} student accounts & ${lbRestored} Hall of Fame records!` });
     return;
   }
 
@@ -1920,7 +1994,44 @@ const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: clients.size, rooms: rooms.size, matches: leaderboardState.totalMatches || 0 }));
+    res.end(JSON.stringify({
+      ok: true,
+      online: clients.size,
+      rooms: rooms.size,
+      matches: leaderboardState.totalMatches || 0,
+      accounts: Object.keys(accountsState.users || {}).filter(k => k !== TEACHER_KEY).length,
+      storage: getStorageMode()
+    }));
+    return;
+  }
+  if (urlPath === '/api/backup.json') {
+    const qStr = (req.url || '').split('?')[1] || '';
+    const qTok = new URLSearchParams(qStr).get('token') || '';
+    const hTok = String(req.headers['x-teacher-token'] || '');
+    const tok = qTok || hTok;
+    if (!isValidTeacherToken(tok)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end('403 Forbidden: Teacher login required to export backup JSON.');
+      return;
+    }
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      storage: getStorageMode(),
+      leaderboard: leaderboardState,
+      accounts: {
+        users: Object.fromEntries(Object.entries(accountsState.users || {}).filter(([k]) => k !== TEACHER_KEY)),
+        vouchers: accountsState.vouchers || [],
+        redemptions: accountsState.redemptions || [],
+        updatedAt: accountsState.updatedAt || Date.now()
+      }
+    };
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="quiz-fighter-backup.json"',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(JSON.stringify(payload, null, 2));
     return;
   }
   if (urlPath === '/api/leaderboard.csv') {

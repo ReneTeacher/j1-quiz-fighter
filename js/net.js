@@ -13,6 +13,7 @@ QF.Net = (() => {
   let listeners = [];
   let openRooms = [];
   let teacherToken = '';
+  let serverStorageMode = 'unknown';
   let authToken = '';
   let account = null;
   let lastMatchReward = null;
@@ -325,9 +326,10 @@ QF.Net = (() => {
         if (msg.token) persistAuthToken(msg.token);
         if (msg.account) saveLocalAccount(msg.account);
         if (msg.teacherToken) teacherToken = String(msg.teacherToken);
+        if (msg.storage) serverStorageMode = String(msg.storage);
         emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed) });
         if (msg.teacherToken) {
-          emit({ t: 'teacher_auth_ok', token: teacherToken });
+          emit({ t: 'teacher_auth_ok', token: teacherToken, storage: serverStorageMode });
         }
         return;
       }
@@ -365,7 +367,8 @@ QF.Net = (() => {
 
       if (msg.t === 'teacher_auth_ok') {
         teacherToken = String(msg.token || '');
-        emit({ t: 'teacher_auth_ok', token: teacherToken });
+        if (msg.storage) serverStorageMode = String(msg.storage);
+        emit({ t: 'teacher_auth_ok', token: teacherToken, storage: serverStorageMode });
         return;
       }
       if (msg.t === 'teacher_auth_err') {
@@ -690,6 +693,7 @@ QF.Net = (() => {
       equippedAura: 'aura_none',
       equippedTitle: 'title_rookie',
       equippedSkin: 'skin_classic',
+      equippedSkins: {},
       equippedPet: 'pet_none',
       equippedFinisher: 'fin_classic',
       titleName: 'Grammar Rookie',
@@ -731,7 +735,8 @@ QF.Net = (() => {
         ownedItems: allIds,
         equippedAura: 'aura_dragon',
         equippedTitle: 'title_teacher',
-        equippedSkin: 'skin_gold',
+        equippedSkin: 'skin_classic',
+        equippedSkins: {},
         equippedPet: 'pet_dragon',
         equippedFinisher: 'fin_legend',
         titleName: 'Master Teacher',
@@ -912,6 +917,13 @@ QF.Net = (() => {
     }
   }
 
+  function teacherRestoreBackup(backup) {
+    if (!backup || typeof backup !== 'object') return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_restore_backup', backup });
+    }
+  }
+
   function recordMatchReward(summary) {
     if (!authToken || !account || !summary) return;
     if (isServerAvailable()) {
@@ -962,11 +974,13 @@ QF.Net = (() => {
     isTeacher: () => Boolean(teacherToken),
     isTeacherAccount: () => Boolean(account && account.isTeacher),
     getTeacherToken: () => teacherToken,
+    getStorageMode: () => serverStorageMode,
     teacherLogin,
     teacherLogout,
     teacherUpsertPlayer,
     teacherDeletePlayer,
     teacherResetLeaderboard,
+    teacherRestoreBackup,
     teacherListAccounts,
     teacherResetStudentPin,
     teacherGrantCoins,

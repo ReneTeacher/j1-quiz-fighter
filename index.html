@@ -69,6 +69,13 @@
         </div>
 
         <div class="hub-modes-col">
+          <div id="teacherClassBar" class="teacher-class-bar" style="display:none">
+            <span class="tcb-lbl">👨‍🏫 CLASSROOM</span>
+            <button id="tSmartboardVsBtn" class="btn small" type="button">📺 2P SMARTBOARD</button>
+            <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
+            <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
+          </div>
+
           <button id="startSprintBtn" class="mode-card mc-sprint" type="button">
             <span class="mc-icon">⏱️</span>
             <span class="mc-body">
@@ -207,6 +214,14 @@
             <button type="button" data-pm="solo">🤖 SOLO PHONE</button>
             <button type="button" class="on" data-pm="2p">📺 2P BOARD CO-OP</button>
             <button type="button" data-pm="online">🌐 ONLINE CO-OP</button>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">3. RAID DIFFICULTY</label>
+          <div class="seg compact" id="bossDiffSeg">
+            <button type="button" class="on" data-bd="normal">🛡️ NORMAL (FAIR &amp; FUN)</button>
+            <button type="button" data-bd="heroic">🔥 HEROIC (+30% HP &amp; DMG)</button>
           </div>
         </div>
 
@@ -422,6 +437,10 @@
       <div id="banner"></div>
       <div id="actionPop1" class="action-pop p1"></div>
       <div id="actionPop2" class="action-pop p2"></div>
+      <div id="kbLegendBar" class="kb-legend-bar" aria-hidden="true">
+        <span><b>P1:</b> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> Ans • <kbd>T</kbd> Skill • <kbd>Y</kbd> Super • <kbd>G</kbd> Awaken • <kbd>H</kbd> Heal • <kbd>B</kbd> Bet • <kbd>V</kbd> Stance • <kbd>F</kbd> Tag</span>
+        <span><b>P2:</b> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd> Ans • <kbd>[</kbd> Skill • <kbd>]</kbd> Super • <kbd>\</kbd> Awaken • <kbd>'</kbd> Heal • <kbd>;</kbd> Bet • <kbd>.</kbd> Stance • <kbd>/</kbd> Tag</span>
+      </div>
     </section>
 
     <!-- =====================================================
@@ -517,6 +536,20 @@
           <div class="seg" data-key="arenaEvents" id="settingsEventsSeg">
             <button type="button" class="on" data-v="true">ON</button>
             <button type="button" data-v="false">OFF</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>SMARTBOARD 2P</label>
+          <div class="seg" data-key="smartboardMode" id="settingsBoardSeg">
+            <button type="button" class="on" data-v="false">AUTO</button>
+            <button type="button" data-v="true">FORCE 2P BOARD</button>
+          </div>
+        </div>
+        <div class="row">
+          <label>KEYBOARD HINTS</label>
+          <div class="seg" data-key="keyboardMode" id="settingsKbSeg">
+            <button type="button" class="on" data-v="false">OFF</button>
+            <button type="button" data-v="true">⌨️ SHOW KEYS</button>
           </div>
         </div>
         <div class="row">
@@ -678,6 +711,8 @@
               <button id="tQuickLbBtn" class="btn small" type="button">🏆 HALL OF FAME &amp; CSV</button>
               <button id="tQuickRadarBtn" class="btn small alt" type="button">📊 WEAKNESS RADAR</button>
               <button id="tQuickAccBtn" class="btn small alt" type="button">👥 MANAGE STUDENT ACCOUNTS</button>
+              <button class="btn small alt t-quick-smartboard" type="button">📺 2P SMARTBOARD</button>
+              <button class="btn small alt t-quick-kb" type="button">⌨️ KEYBOARD: OFF</button>
             </div>
             <div class="atq-note">🛡️ Demo Protection ON: Teacher matches do not count toward student class rankings.</div>
           </div>
@@ -689,6 +724,8 @@
             </div>
             <div class="atq-note">🛡️ Demo Protection ON: Classroom Guest matches do not count toward student rankings.</div>
             <div class="alb-actions">
+              <button class="btn small alt t-quick-smartboard" type="button">📺 2P SMARTBOARD</button>
+              <button class="btn small alt t-quick-kb" type="button">⌨️ KEYBOARD: OFF</button>
               <button id="exitTeacherGuestBtn" class="btn small alt lb-danger" type="button">🔒 EXIT GUEST &amp; REQUIRE LOGIN</button>
             </div>
           </div>
@@ -875,10 +912,14 @@
           <div class="lb-admin-actions">
             <button id="lbAddBtn" class="btn small" type="button">➕ ADD / EDIT</button>
             <a id="csvExportBtn" class="btn small alt" href="#" download>⬇ EXPORT CSV</a>
+            <a id="backupExportBtn" class="btn small alt" href="#" download>💾 BACKUP JSON</a>
+            <button id="backupRestoreBtn" class="btn small alt" type="button">📂 RESTORE JSON</button>
+            <input id="backupFileInput" type="file" accept=".json,application/json" style="display:none">
             <button id="lbResetBtn" class="btn small alt lb-danger" type="button">🗑 RESET ALL</button>
             <button id="lbLockBtn" class="btn small alt" type="button">🔒 LOCK</button>
           </div>
         </div>
+        <div id="lbStorageBanner" class="lb-storage-banner" style="display:none"></div>
 
         <div id="lbEditForm" class="lb-edit-form" style="display:none">
           <input id="lbEdOrigKey" type="hidden" value="">

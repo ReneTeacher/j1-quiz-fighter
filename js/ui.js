@@ -91,6 +91,12 @@ QF.UI = (() => {
     if (sqSeg) {
       sqSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.pm === pm));
     }
+    const bdSeg = $('bossDiffSeg');
+    const bDiff = (QF.STATE.settings && QF.STATE.settings.bossDiff) || 'normal';
+    if (bdSeg) {
+      bdSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bd === bDiff));
+    }
+    if (typeof syncClassroomControls === 'function') syncClassroomControls();
     const teamSeg = $('teamModeSeg');
     if (teamSeg) teamSeg.classList.toggle('dimmed-seg', false);
     const winsSeg = $('winsReqSeg');
@@ -412,6 +418,16 @@ QF.UI = (() => {
             syncViewportMode();
           }
           if (key === 'powerDraft' || key === 'arenaEvents') syncDraftControls();
+          if (key === 'smartboardMode' || key === 'keyboardMode') {
+            try {
+              if (window.localStorage) {
+                if (key === 'smartboardMode') window.localStorage.setItem('qf_smartboard', QF.STATE.settings.smartboardMode ? '1' : '0');
+                if (key === 'keyboardMode') window.localStorage.setItem('qf_keyboard', QF.STATE.settings.keyboardMode ? '1' : '0');
+              }
+            } catch (_) {}
+            syncClassroomControls();
+            syncViewportMode();
+          }
           if (QF.Audio.applySettings) QF.Audio.applySettings();
           syncAudioButtons();
         });
@@ -524,6 +540,8 @@ QF.UI = (() => {
     const authBar = $('lbAuthBar');
     const tBtn = $('lbTeacherBtn');
     const csvBtn = $('csvExportBtn');
+    const backupBtn = $('backupExportBtn');
+    const storageBanner = $('lbStorageBanner');
     const editForm = $('lbEditForm');
     const analyticsTab = $('lbAnalyticsTab');
     const accountsTab = $('lbAccountsTab');
@@ -538,15 +556,41 @@ QF.UI = (() => {
     if (!isT && (activeLbTab === 'analytics' || activeLbTab === 'accounts' || activeLbTab === 'vouchers')) {
       switchLbTab('classes');
     }
+    const hasSrv = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
+    const tok = (QF.Net && QF.Net.getTeacherToken && QF.Net.getTeacherToken()) || '';
     if (csvBtn) {
-      const hasSrv = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
-      const tok = (QF.Net && QF.Net.getTeacherToken && QF.Net.getTeacherToken()) || '';
       if (isT && hasSrv && tok) {
         csvBtn.href = '/api/leaderboard.csv?token=' + encodeURIComponent(tok);
         csvBtn.style.display = 'inline-flex';
       } else {
         csvBtn.href = '#';
         csvBtn.style.display = 'none';
+      }
+    }
+    if (backupBtn) {
+      if (isT && hasSrv && tok) {
+        backupBtn.href = '/api/backup.json?token=' + encodeURIComponent(tok);
+        backupBtn.style.display = 'inline-flex';
+      } else {
+        backupBtn.href = '#';
+        backupBtn.style.display = 'none';
+      }
+    }
+    if (storageBanner) {
+      if (isT && hasSrv) {
+        const sm = (QF.Net && QF.Net.getStorageMode && QF.Net.getStorageMode()) || 'unknown';
+        storageBanner.style.display = 'block';
+        storageBanner.classList.toggle('is-safe', sm === 'upstash_redis' || sm === 'disk');
+        storageBanner.classList.toggle('is-warn', sm === 'ephemeral');
+        if (sm === 'upstash_redis') {
+          storageBanner.innerHTML = '🛡️ <b>PERMANENT CLOUD STORAGE ACTIVE (Upstash Redis)</b> — Student accounts &amp; Hall of Fame survive server restarts.';
+        } else if (sm === 'disk') {
+          storageBanner.innerHTML = '💾 <b>PERSISTENT DISK STORAGE ACTIVE</b> — Use <b>BACKUP JSON</b> anytime to save an offline copy.';
+        } else {
+          storageBanner.innerHTML = '⚠️ <b>TEMPORARY MEMORY STORAGE DETECTED</b> — On Render Free Tier, restarts clear unsaved server files! Click <b>💾 BACKUP JSON</b> after class, or set <code>UPSTASH_REDIS_REST_URL</code> + <code>UPSTASH_REDIS_REST_TOKEN</code> in Render Environment for permanent storage.';
+        }
+      } else {
+        storageBanner.style.display = 'none';
       }
     }
     if (isT && activeLbTab === 'accounts') {
@@ -586,10 +630,7 @@ QF.UI = (() => {
     const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '⚖️', label: 'BALANCE', color: '#10b981' };
     if ($('hubHeroImg')) {
       $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
-      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
-      const skinId = (acc && acc.equippedSkin) || 'skin_classic';
-      const skinObj = ((QF.PROGRESSION && QF.PROGRESSION.SHOP_ITEMS) || []).find(it => it.id === skinId && it.kind === 'skin');
-      $('hubHeroImg').style.filter = (skinObj && skinObj.filter) ? skinObj.filter : '';
+      $('hubHeroImg').style.filter = '';
     }
     if ($('hubHeroName')) {
       $('hubHeroName').textContent = f.name;
@@ -643,13 +684,44 @@ QF.UI = (() => {
       $('rewardsDot').style.display = hasDot ? 'block' : 'none';
     }
     syncAccountModalState();
+    syncClassroomControls();
   }
 
   let accModalMode = 'register';
+  let shopSkinPreviewPose = {};
   let teacherGuestUnlocked = false;
   let pendingTeacherGuestMode = false;
   let pendingRoomInvite = '';
   let authResumeGuardTimer = null;
+
+  function isTeacherPrivileged() {
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const isTeacherAcc = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc && acc.isTeacher);
+    return isTeacherAcc || Boolean(teacherGuestUnlocked);
+  }
+
+  function syncClassroomControls() {
+    const cfg = QF.STATE.settings || {};
+    const kbOn = Boolean(cfg.keyboardMode);
+    const sbOn = Boolean(cfg.smartboardMode);
+    document.body.classList.toggle('kb-mode', kbOn);
+
+    const tBar = $('teacherClassBar');
+    if (tBar) tBar.style.display = isTeacherPrivileged() ? 'flex' : 'none';
+    const kbMain = $('tKeyboardToggleBtn');
+    if (kbMain) {
+      kbMain.textContent = `⌨️ KEYBOARD: ${kbOn ? 'ON' : 'OFF'}`;
+      kbMain.classList.toggle('on', kbOn);
+    }
+    document.querySelectorAll('.t-quick-kb').forEach(btn => {
+      btn.textContent = `⌨️ KEYBOARD: ${kbOn ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('on', kbOn);
+    });
+    const bSeg = $('settingsBoardSeg');
+    if (bSeg) bSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(sbOn)));
+    const kSeg = $('settingsKbSeg');
+    if (kSeg) kSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(kbOn)));
+  }
 
   function isAccountUnlocked() {
     if (teacherGuestUnlocked) return true;
@@ -775,8 +847,10 @@ QF.UI = (() => {
     if (m && m.sides) {
       const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
       if (m.sides[localIdx]) {
+        const eqSkins = (acc.equippedSkins && typeof acc.equippedSkins === 'object') ? { ...acc.equippedSkins } : {};
         m.sides[localIdx].cosmeticAura = acc.equippedAura || 'aura_none';
-        m.sides[localIdx].cosmeticSkin = acc.equippedSkin || 'skin_classic';
+        m.sides[localIdx].cosmeticSkins = eqSkins;
+        m.sides[localIdx].cosmeticSkin = eqSkins[m.sides[localIdx].fighter?.id] || '';
         m.sides[localIdx].cosmeticPet = acc.equippedPet || 'pet_none';
         m.sides[localIdx].cosmeticFinisher = acc.equippedFinisher || 'fin_classic';
       }
@@ -916,25 +990,90 @@ QF.UI = (() => {
         { k: 'aura',     lbl: '✨ AURAS' },
         { k: 'title',    lbl: '🏷️ TITLES' }
       ];
-      const curSkin = allShop.find(x => x.id === (acc.equippedSkin || 'skin_classic')) || { icon: '🎨', name: 'Original Classic', filter: '' };
+      const eqSkins = (acc.equippedSkins && typeof acc.equippedSkins === 'object') ? acc.equippedSkins : {};
+      const prevF = (QF.FIGHTERS && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      const prevSkinId = prevF ? (eqSkins[prevF.id] || '') : '';
+      const curSkin = (prevSkinId && allShop.find(x => x.id === prevSkinId && x.kind === 'skin')) || { icon: '🎨', name: 'Original Classic' };
       const curPet = allShop.find(x => x.id === (acc.equippedPet || 'pet_none')) || { icon: '—', name: 'No Companion' };
       const curFin = allShop.find(x => x.id === (acc.equippedFinisher || 'fin_classic')) || { icon: '💥', name: 'Classic K.O.' };
       const curAura = allShop.find(x => x.id === (acc.equippedAura || 'aura_none')) || { icon: '✨', name: 'Standard Ring' };
-      const prevF = (QF.FIGHTERS && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
-      const items = allShop.filter(it => it.kind === activeShopCategory);
+      const items = allShop.filter(it => it.kind === activeShopCategory && (it.kind !== 'skin' || (it.fighterId && it.sprites)));
       const badges = prog.BADGES || [];
       const unlockedBadges = new Set(acc.badges || []);
       const isItemEquipped = it => {
-        if (it.kind === 'skin') return (acc.equippedSkin || 'skin_classic') === it.id;
+        if (it.kind === 'skin') return Boolean(it.fighterId && eqSkins[it.fighterId] === it.id);
         if (it.kind === 'pet') return (acc.equippedPet || 'pet_none') === it.id;
         if (it.kind === 'finisher') return (acc.equippedFinisher || 'fin_classic') === it.id;
         if (it.kind === 'aura') return (acc.equippedAura || 'aura_none') === it.id;
         return (acc.equippedTitle || 'title_rookie') === it.id;
       };
-      const kindLabel = k => k === 'skin' ? 'CHARACTER SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : 'HERO TITLE';
+      const kindLabel = k => k === 'skin' ? 'BESPOKE SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : 'HERO TITLE';
+      const skinsOwnedCount = allShop.filter(it => it.kind === 'skin' && it.fighterId && owned.has(it.id)).length;
+      const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
+      const listHtml = activeShopCategory === 'skin'
+        ? `
+          <div class="skin-drop-banner">
+            <span>🔥 <b>SEASON DROP 1: CYBER &amp; COSMIC LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
+            <small>Full custom outfits &amp; action poses • Drop 2 coming soon!</small>
+          </div>
+          <div class="shop-grid skins-showcase">
+            ${items.map(it => {
+              const isOwned = owned.has(it.id);
+              const isEquipped = isItemEquipped(it);
+              const canAfford = (acc.coins || 0) >= it.price;
+              const pose = shopSkinPreviewPose[it.id] || 'idle';
+              const poseLabel = pose === 'attack' ? '⚔️ ATK' : pose === 'skill' ? '⚡ SKL' : '🧍 IDLE';
+              const artUrl = (it.sprites && (it.sprites[pose] || it.sprites.idle)) || '';
+              const rarity = (it.rarity || 'EPIC').toUpperCase();
+              const fighterObj = (QF.FIGHTERS || []).find(f => f.id === it.fighterId);
+              return `
+                <div class="skin-card rarity-${rarity.toLowerCase()} ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
+                  <div class="sk-head">
+                    <span class="sk-rarity">${rarity}</span>
+                    <span class="sk-fighter">${escapeHtml(fighterObj ? fighterObj.short : it.fighterId)}</span>
+                  </div>
+                  <div class="sk-stage">
+                    <img class="sk-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(it.name)}">
+                    <button type="button" class="sk-pose-btn" data-skinid="${escapeAttr(it.id)}" title="Preview Combat Pose">${poseLabel} ↻</button>
+                  </div>
+                  <div class="sk-title">
+                    <b>${it.icon} ${escapeHtml(it.name)}</b>
+                    <small>${escapeHtml(it.desc)}</small>
+                  </div>
+                  <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
+                    ${isEquipped ? '✓ EQUIPPED (UNEQUIP)' : isOwned ? 'EQUIP SKIN' : `🪙 ${it.price} BUY`}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `
+        : `
+          <div class="shop-grid">
+            ${items.map(it => {
+              const isOwned = owned.has(it.id);
+              const isEquipped = isItemEquipped(it);
+              const canAfford = (acc.coins || 0) >= it.price;
+              return `
+                <div class="shop-item ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
+                  <div class="si-top">
+                    <span class="si-icon">${it.icon}</span>
+                    <div class="si-meta">
+                      <b>${escapeHtml(it.name)}</b>
+                      <small>${kindLabel(it.kind)} • ${escapeHtml(it.desc)}</small>
+                    </div>
+                  </div>
+                  <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
+                    ${isEquipped ? '✓ EQUIPPED' : isOwned ? 'EQUIP' : `🪙 ${it.price} BUY`}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
       shopView.innerHTML = `
         <div class="shop-preview-bar">
-          <img class="sp-avatar" src="${prevF ? QF.Characters.getSpriteUrl(prevF.id, 'idle', false) : ''}" alt="${escapeAttr(prevF ? prevF.short : 'Hero')}" style="filter:${escapeAttr(curSkin.filter || '')}">
+          <img class="sp-avatar" src="${prevF ? QF.Characters.getSpriteUrl(prevF.id, 'idle', false) : ''}" alt="${escapeAttr(prevF ? prevF.short : 'Hero')}">
           <div class="sp-meta">
             <b>LOADOUT PREVIEW (${escapeHtml(prevF ? prevF.short : 'HERO')})</b>
             <div class="sp-pills">
@@ -948,27 +1087,7 @@ QF.UI = (() => {
         <div class="seg compact shop-cats">
           ${catTabs.map(c => `<button type="button" class="${activeShopCategory === c.k ? 'on' : ''}" data-scat="${c.k}">${c.lbl}</button>`).join('')}
         </div>
-        <div class="shop-grid">
-          ${items.map(it => {
-            const isOwned = owned.has(it.id);
-            const isEquipped = isItemEquipped(it);
-            const canAfford = (acc.coins || 0) >= it.price;
-            return `
-              <div class="shop-item ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
-                <div class="si-top">
-                  <span class="si-icon" style="${it.kind === 'skin' && it.filter ? `filter:${escapeAttr(it.filter)}` : ''}">${it.icon}</span>
-                  <div class="si-meta">
-                    <b>${escapeHtml(it.name)}</b>
-                    <small>${kindLabel(it.kind)} • ${escapeHtml(it.desc)}</small>
-                  </div>
-                </div>
-                <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
-                  ${isEquipped ? '✓ EQUIPPED' : isOwned ? 'EQUIP' : `🪙 ${it.price} BUY`}
-                </button>
-              </div>
-            `;
-          }).join('')}
-        </div>
+        ${listHtml}
         <div class="rm-sub-head" style="margin-top:8px">
           <span>🏅 ACHIEVEMENT BADGES (${unlockedBadges.size}/${badges.length})</span>
         </div>
@@ -979,6 +1098,16 @@ QF.UI = (() => {
           }).join('')}
         </div>
       `;
+      shopView.querySelectorAll('.sk-pose-btn').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          const sid = btn.dataset.skinid;
+          const order = ['idle', 'attack', 'skill'];
+          const cur = shopSkinPreviewPose[sid] || 'idle';
+          shopSkinPreviewPose[sid] = order[(order.indexOf(cur) + 1) % order.length];
+          renderRewardsModal();
+        });
+      });
       shopView.querySelectorAll('.shop-cats button').forEach(btn => {
         onTap(btn, () => {
           QF.Audio.blip();
@@ -1131,6 +1260,7 @@ QF.UI = (() => {
     if (!row || !Array.isArray(QF.BOSSES)) return;
     const curIdx = QF.STATE.settings.bossIndex || 0;
     const isSolo = QF.STATE.settings.playMode === 'solo';
+    const isHeroic = QF.STATE.settings.bossDiff === 'heroic';
     const taskMeta = {
       tense_rex: '🔍 FIX • 🧩 FORGE • 🛡️ PARRY',
       cleopatra: '⚖️ PARRY • 🧩 FORGE • 🔍 FIX',
@@ -1138,13 +1268,14 @@ QF.UI = (() => {
       equation_hydra: '🛡️ PARRY • 🔍 FIX • 🧩 FORGE'
     };
     row.innerHTML = QF.BOSSES.map((b, idx) => {
-      const hp = isSolo ? b.soloHp : b.coopHp;
+      const baseHp = isSolo ? b.soloHp : b.coopHp;
+      const hp = Math.round(baseHp * (isHeroic ? 1.30 : 1.0));
       return `
         <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
           <span class="bc-art"><img src="${b.sprite}" alt="${escapeAttr(b.short)}"></span>
           <span class="bc-meta">
             <b>${b.icon} ${escapeHtml(b.short)}</b>
-            <small>${escapeHtml(b.subject)} • ${hp} HP</small>
+            <small>${escapeHtml(b.subject)} • ${hp} HP${isHeroic ? ' 🔥' : ''}</small>
             <em class="bc-tasks">${taskMeta[b.id] || '⚡ MULTI-TASK'}</em>
           </span>
         </button>
@@ -1533,7 +1664,7 @@ QF.UI = (() => {
     document.querySelectorAll('.goto-decks-btn').forEach(b => onTap(b, () => navigateTo('modeDecks')));
     document.querySelectorAll('#bottomNav .bn-btn').forEach(b => onTap(b, () => navigateTo(b.dataset.nav || 'title')));
 
-    // Boss Raid Squad Selector
+    // Boss Raid Squad & Difficulty Selectors
     const sqSeg = $('bossSquadSeg');
     if (sqSeg) {
       sqSeg.querySelectorAll('button').forEach(b => {
@@ -1546,7 +1677,49 @@ QF.UI = (() => {
         });
       });
     }
+    const bdSeg = $('bossDiffSeg');
+    if (bdSeg) {
+      bdSeg.querySelectorAll('button').forEach(b => {
+        onTap(b, () => {
+          QF.Audio.unlock(); QF.Audio.blip();
+          QF.STATE.settings.bossDiff = b.dataset.bd === 'heroic' ? 'heroic' : 'normal';
+          renderBossPicker();
+          syncViewportMode();
+        });
+      });
+    }
     renderBossPicker();
+
+    // Teacher Smartboard & Keyboard Mode Controls
+    const launchSmartboard = isBoss => {
+      QF.Audio.unlock(); QF.Audio.select();
+      if (!requireAccountUnlocked()) return;
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
+      QF.STATE.settings.smartboardMode = true;
+      QF.STATE.settings.phoneView = 'desktop';
+      QF.STATE.settings.playMode = '2p';
+      QF.STATE.settings.bossMode = Boolean(isBoss);
+      try { if (window.localStorage) window.localStorage.setItem('qf_smartboard', '1'); } catch (_) {}
+      closeAllModals();
+      syncClassroomControls();
+      syncViewportMode();
+      QF.STATE.players[0].ready = false;
+      QF.STATE.players[1].ready = false;
+      QF.STATE.players[1].name = 'TEAM BRAVO';
+      renderSelectScreen();
+      showScreen('select');
+    };
+    const toggleKeyboardMode = () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      QF.STATE.settings.keyboardMode = !QF.STATE.settings.keyboardMode;
+      try { if (window.localStorage) window.localStorage.setItem('qf_keyboard', QF.STATE.settings.keyboardMode ? '1' : '0'); } catch (_) {}
+      syncClassroomControls();
+    };
+    if ($('tSmartboardVsBtn')) onTap($('tSmartboardVsBtn'), () => launchSmartboard(false));
+    if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => launchSmartboard(true));
+    if ($('tKeyboardToggleBtn')) onTap($('tKeyboardToggleBtn'), toggleKeyboardMode);
+    document.querySelectorAll('.t-quick-smartboard').forEach(b => onTap(b, () => launchSmartboard(false)));
+    document.querySelectorAll('.t-quick-kb').forEach(b => onTap(b, toggleKeyboardMode));
 
     const openLb = () => {
       QF.Audio.unlock();
@@ -1668,6 +1841,38 @@ QF.UI = (() => {
       QF.Audio.select();
       if (QF.Net && QF.Net.teacherResetLeaderboard) QF.Net.teacherResetLeaderboard();
     });
+    if ($('backupRestoreBtn') && $('backupFileInput')) {
+      onTap($('backupRestoreBtn'), () => {
+        QF.Audio.blip();
+        $('backupFileInput').value = '';
+        $('backupFileInput').click();
+      });
+      $('backupFileInput').addEventListener('change', e => {
+        const f = e.target.files && e.target.files[0];
+        if (!f) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!parsed || typeof parsed !== 'object' || (!parsed.leaderboard && !parsed.accounts)) {
+              QF.Audio.wrong();
+              lbAccNoticeMsg = '⚠ Invalid backup JSON file.';
+              if ($('lbStorageBanner')) {
+                $('lbStorageBanner').style.display = 'block';
+                $('lbStorageBanner').textContent = '⚠ Selected JSON is not a valid Quiz Fighter backup.';
+              }
+              return;
+            }
+            if (QF.Net && QF.Net.teacherRestoreBackup) {
+              QF.Net.teacherRestoreBackup(parsed);
+            }
+          } catch (_) {
+            QF.Audio.wrong();
+          }
+        };
+        reader.readAsText(f);
+      });
+    }
     syncTeacherModalUI();
   }
 
@@ -2678,7 +2883,12 @@ QF.UI = (() => {
     p.fighterId = currentId;
 
     const fighter = QF.FIGHTERS.find(f => f.id === currentId) || QF.FIGHTERS[0];
-    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, 'idle');
+    const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
+    const sideSkinId = sideIdx === localIdx ? null : '';
+    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, 'idle', false, sideSkinId);
+    const skMeta = (isBossMode && QF.Battle && QF.Battle.getBossSkillMeta)
+      ? QF.Battle.getBossSkillMeta(fighter)
+      : { icon: fighter.skillIcon, short: fighter.skillName, desc: fighter.skillDesc };
     const el = $(sideIdx === 0 ? 'sel1' : 'sel2');
     el.classList.toggle('is-relay', isRelay);
     const arch = (QF.ARCHETYPES && QF.ARCHETYPES[fighter.archetype]) || (QF.ARCHETYPES && QF.ARCHETYPES.balance) || { icon: '⚖️', label: 'BALANCE', color: '#10b981', desc: '' };
@@ -2733,7 +2943,7 @@ QF.UI = (() => {
           </div>
           <div class="movelist">
             <div class="mv passive"><b>${fighter.passiveIcon || '⭐'} ${fighter.passiveName} • PASSIVE</b><small>${fighter.passiveDesc}</small></div>
-            <div class="mv skill"><b>${fighter.skillIcon} ${fighter.skillName} • 50% SKILL</b><small>${fighter.skillDesc}</small></div>
+            <div class="mv skill"><b>${skMeta.icon} ${skMeta.short} • ${isBossMode ? 'RAID 50% SKILL' : '50% SKILL'}</b><small>${skMeta.desc}</small></div>
             <div class="mv super"><b>${fighter.superIcon} ${fighter.superName} • 100% SUPER</b><small>${fighter.superDesc}</small></div>
             ${fighter.awaken ? `<div class="mv awaken"><b>${fighter.awaken.badge.split(' ')[0]} ${fighter.awaken.name} • AWAKEN</b><small>${fighter.awaken.desc}</small></div>` : ''}
           </div>
@@ -3246,17 +3456,38 @@ QF.UI = (() => {
   }
 
   function syncActionButtons(panel, s) {
+    const match = QF.Battle.getMatch();
+    const isBoss = Boolean(match && match.isBossRaid);
+    const healBtn = panel.querySelector('.heal-btn');
     const skBtn = panel.querySelector('.skill-btn');
     const suBtn = panel.querySelector('.super-btn');
     const awBtn = panel.querySelector('.awaken-btn');
     const meter = Math.max(0, Math.min(100, s.meter));
+    if (healBtn) {
+      const ready = meter >= 35 && s.lockout <= 0 && s.hp > 0;
+      const fillPct = Math.min(100, (meter / 35) * 100);
+      const fillEl = healBtn.querySelector('.act-fill');
+      const badgeEl = healBtn.querySelector('.tap-badge');
+      if (fillEl) fillEl.style.width = `${fillPct}%`;
+      if (badgeEl) badgeEl.textContent = ready ? '💚 +22HP' : `${Math.round(meter)}/35%`;
+      healBtn.classList.toggle('ready', ready);
+    }
     if (skBtn) {
+      const skMeta = (isBoss && QF.Battle && QF.Battle.getBossSkillMeta)
+        ? QF.Battle.getBossSkillMeta(s.fighter)
+        : { icon: s.fighter.skillIcon, short: s.fighter.skillShort, desc: s.fighter.skillDesc };
       const ready = meter >= 50 && s.lockout <= 0;
       const fillPct = Math.min(100, (meter / 50) * 100);
       const fillEl = skBtn.querySelector('.act-fill');
       const badgeEl = skBtn.querySelector('.tap-badge');
+      const lblEl = skBtn.querySelector('.act-label');
       if (fillEl) fillEl.style.width = `${fillPct}%`;
+      if (lblEl) {
+        const kSkill = s.side === 0 ? 'T' : '[';
+        lblEl.innerHTML = `<kbd class="kb-cap">${kSkill}</kbd> ${skMeta.icon} ${escapeHtml(skMeta.short)}`;
+      }
       if (badgeEl) badgeEl.textContent = ready ? '⚡ TAP!' : `${Math.round(meter)}/50%`;
+      if (skMeta.desc) skBtn.title = skMeta.desc;
       skBtn.classList.toggle('ready', ready);
     }
     if (suBtn) {
@@ -3297,7 +3528,9 @@ QF.UI = (() => {
       tagBtn.classList.toggle('ready', ready);
       tagBtn.classList.toggle('disabled', !ready);
       tagBtn.classList.toggle('counter-hint', Boolean(ready && hasAdvBench));
-      tagBtn.textContent = !hasBench ? '🔄 LAST' : cd > 0 ? `🔄 ${cd}s` : (ready && hasAdvBench) ? '🔄 COUNTER!' : '🔄 TAG';
+      const tk = s.side === 0 ? 'F' : '/';
+      const tLbl = !hasBench ? '🔄 LAST' : cd > 0 ? `🔄 ${cd}s` : (ready && hasAdvBench) ? '🔄 COUNTER!' : '🔄 TAG';
+      tagBtn.innerHTML = `<kbd class="kb-cap">${tk}</kbd>${tLbl}`;
     }
     const stanceBtn = panel.querySelector('.stance-btn');
     const st = s.stance || 'normal';
@@ -3305,7 +3538,9 @@ QF.UI = (() => {
       const disabled = s.lockout > 0 || s.hp <= 0;
       stanceBtn.dataset.stance = st;
       stanceBtn.classList.toggle('disabled', disabled);
-      stanceBtn.textContent = st === 'fury' ? '⚔️ FURY' : st === 'guard' ? '🛡️ GRD' : '⚖️ STD';
+      const skK = s.side === 0 ? 'V' : '.';
+      const stLbl = st === 'fury' ? '⚔️ FURY' : st === 'guard' ? '🛡️ GRD' : '⚖️ STD';
+      stanceBtn.innerHTML = `<kbd class="kb-cap">${skK}</kbd>${stLbl}`;
       stanceBtn.title = st === 'fury'
         ? 'Fury Stance: +25% DMG dealt, +20% taken (Tap to switch)'
         : st === 'guard'
@@ -3441,13 +3676,15 @@ QF.UI = (() => {
   }
 
   function buildBetButtonHtml(s) {
-    return `<button type="button" class="bet-btn ${s.betActive ? 'on' : ''}">🔥 2× BET</button>`;
+    const k = s.side === 0 ? 'B' : ';';
+    return `<button type="button" class="bet-btn ${s.betActive ? 'on' : ''}"><kbd class="kb-cap">${k}</kbd>🔥 2× BET</button>`;
   }
 
   function buildStanceButtonHtml(s) {
     const st = s.stance || 'normal';
     const lbl = st === 'fury' ? '⚔️ FURY' : st === 'guard' ? '🛡️ GRD' : '⚖️ STD';
-    return `<button type="button" class="stance-btn" data-stance="${st}">${lbl}</button>`;
+    const k = s.side === 0 ? 'V' : '.';
+    return `<button type="button" class="stance-btn" data-stance="${st}"><kbd class="kb-cap">${k}</kbd>${lbl}</button>`;
   }
 
   function updateBattleHUD(match) {
@@ -3466,7 +3703,9 @@ QF.UI = (() => {
         bossHud.style.display = 'flex';
         bossHud.classList.toggle('phase2', b.phase === 2);
         bossHud.classList.toggle('stunned', (b.stunTimer || 0) > 0);
+        const isInterrupt = (b.stunTimer || 0) <= 0 && (b.attackTimer || 0) > 0 && (b.attackTimer || 0) <= 3.5;
         bossHud.classList.toggle('parry-alert', (b.stunTimer || 0) <= 0 && (b.attackTimer || 0) <= 4.8);
+        bossHud.classList.toggle('interrupt-alert', isInterrupt);
         if ($('bossHudIcon')) $('bossHudIcon').textContent = bDef.icon || '👹';
         if ($('bossHudName')) $('bossHudName').textContent = bDef.name || 'RAID BOSS';
         if ($('bossHudSubject')) $('bossHudSubject').textContent = bDef.subject || 'BOSS RAID';
@@ -3478,7 +3717,7 @@ QF.UI = (() => {
         if ($('bossHpFill')) $('bossHpFill').style.width = `${bPct}%`;
         if ($('bossHpNum')) $('bossHpNum').textContent = `${Math.ceil(b.hp)} / ${b.maxHp}`;
         const brkPct = b.stunTimer > 0
-          ? Math.max(0, Math.min(100, (b.stunTimer / 6.0) * 100))
+          ? Math.max(0, Math.min(100, (b.stunTimer / 7.0) * 100))
           : Math.max(0, Math.min(100, b.breakMeter || 0));
         if ($('bossBreakFill')) $('bossBreakFill').style.width = `${brkPct}%`;
         if ($('bossBreakLbl')) {
@@ -3489,7 +3728,9 @@ QF.UI = (() => {
         if ($('bossStrikeNum')) {
           $('bossStrikeNum').textContent = b.stunTimer > 0
             ? '⏸ STUNNED'
-            : `⚡ STRIKE: ${Math.max(0, Math.ceil(b.attackTimer || 0))}s`;
+            : isInterrupt
+              ? `⚠️ INTERRUPT! ${Math.max(1, Math.ceil(b.attackTimer || 0))}s`
+              : `⚡ STRIKE: ${Math.max(0, Math.ceil(b.attackTimer || 0))}s`;
         }
       } else {
         bossHud.style.display = 'none';
@@ -3539,7 +3780,7 @@ QF.UI = (() => {
         picEl.classList.toggle('seed-active', seedActive);
         const faceEl = picEl.querySelector('.hud-face');
         if (faceEl) {
-          const targetSrc = QF.Characters.getSpriteUrl(s.fighter.id, 'idle', seedActive);
+          const targetSrc = QF.Characters.getSpriteUrl(s.fighter.id, 'idle', seedActive, s.cosmeticSkin || '');
           if (faceEl.dataset.seedSrc !== targetSrc) {
             faceEl.dataset.seedSrc = targetSrc;
             const faceImg = faceEl.querySelector('.face-img');
@@ -3585,31 +3826,49 @@ QF.UI = (() => {
   }
 
   function buildActionBarHtml(s) {
+    const match = QF.Battle.getMatch();
+    const isBoss = Boolean(match && match.isBossRaid);
     const meter = Math.max(0, Math.min(100, s.meter));
+    const hReady = meter >= 35 && s.lockout <= 0 && s.hp > 0;
+    const hFill = Math.min(100, (meter / 35) * 100);
     const skReady = meter >= 50 && s.lockout <= 0;
     const suReady = meter >= 100 && s.lockout <= 0;
     const skFill = Math.min(100, (meter / 50) * 100);
+    const skMeta = (isBoss && QF.Battle && QF.Battle.getBossSkillMeta)
+      ? QF.Battle.getBossSkillMeta(s.fighter)
+      : { icon: s.fighter.skillIcon, short: s.fighter.skillShort, desc: s.fighter.skillDesc };
     const aw = s.fighter.awaken || { short: 'AWAKEN', badge: '🔥' };
     const awMeter = Math.max(0, Math.min(100, s.awakenMeter || 0));
     const awActive = (s.awakenTimer || 0) > 0;
     const awReady = !awActive && awMeter >= 100 && s.lockout <= 0;
     const awFill = awActive ? Math.max(0, Math.min(100, (s.awakenTimer / (s.awakenMax || 14)) * 100)) : awMeter;
     const awBadge = awActive ? `ACTIVE ${Math.ceil(s.awakenTimer)}s` : awReady ? '🔥 AWAKEN!' : `${Math.round(awMeter)}%`;
+    const kSkill = s.side === 0 ? 'T' : '[';
+    const kSuper = s.side === 0 ? 'Y' : ']';
+    const kAwk = s.side === 0 ? 'G' : '\\';
+    const kHeal = s.side === 0 ? 'H' : "'";
+    const healBtnHtml = isBoss ? `
+        <button class="act-btn heal-btn ${hReady ? 'ready' : ''}" title="Field Medkit (35% ⚡): +22 HP (+10 Co-op), Cleanse &amp; 35% Guard">
+          <i class="act-fill" style="width:${hFill}%"></i>
+          <span class="act-label"><kbd class="kb-cap">${kHeal}</kbd> 💚 HEAL</span>
+          <em class="tap-badge">${hReady ? '💚 +22HP' : `${Math.round(meter)}/35%`}</em>
+        </button>` : '';
     return `
-      <div class="skill-bar">
-        <button class="act-btn skill-btn ${skReady ? 'ready' : ''}">
+      <div class="skill-bar ${isBoss ? 'has-heal' : ''}">
+        ${healBtnHtml}
+        <button class="act-btn skill-btn ${skReady ? 'ready' : ''}" title="${escapeAttr(skMeta.desc || '')}">
           <i class="act-fill" style="width:${skFill}%"></i>
-          <span class="act-label">${s.fighter.skillIcon} ${s.fighter.skillShort}</span>
+          <span class="act-label"><kbd class="kb-cap">${kSkill}</kbd> ${skMeta.icon} ${skMeta.short}</span>
           <em class="tap-badge">${skReady ? '⚡ TAP!' : `${Math.round(meter)}/50%`}</em>
         </button>
         <button class="act-btn super-btn ${suReady ? 'ready' : ''}">
           <i class="act-fill" style="width:${meter}%"></i>
-          <span class="act-label">${s.fighter.superIcon} ${s.fighter.superShort}</span>
+          <span class="act-label"><kbd class="kb-cap">${kSuper}</kbd> ${s.fighter.superIcon} ${s.fighter.superShort}</span>
           <em class="tap-badge">${suReady ? '🔥 TAP!' : `${Math.round(meter)}%`}</em>
         </button>
         <button class="act-btn awaken-btn ${awReady ? 'ready' : ''} ${awActive ? 'active' : ''}">
           <i class="act-fill" style="width:${awFill}%"></i>
-          <span class="act-label">🔥 ${aw.short}</span>
+          <span class="act-label"><kbd class="kb-cap">${kAwk}</kbd> 🔥 ${aw.short}</span>
           <em class="tap-badge">${awBadge}</em>
         </button>
       </div>
@@ -3623,16 +3882,24 @@ QF.UI = (() => {
     const cd = Math.ceil(s.tagCooldown || 0);
     const ready = hasBench && cd <= 0 && s.lockout <= 0 && s.hp > 0;
     const lbl = !hasBench ? '🔄 LAST' : cd > 0 ? `🔄 ${cd}s` : '🔄 TAG';
-    return `<button type="button" class="tag-btn ${ready ? 'ready' : 'disabled'}">${lbl}</button>`;
+    const k = s.side === 0 ? 'F' : '/';
+    return `<button type="button" class="tag-btn ${ready ? 'ready' : 'disabled'}"><kbd class="kb-cap">${k}</kbd>${lbl}</button>`;
   }
 
   function bindActionBar(panel, sideIdx) {
+    const hb = panel.querySelector('.heal-btn');
     const sk = panel.querySelector('.skill-btn');
     const su = panel.querySelector('.super-btn');
     const aw = panel.querySelector('.awaken-btn');
     const tb = panel.querySelector('.tag-btn');
     const bb = panel.querySelector('.bet-btn');
     const sb = panel.querySelector('.stance-btn');
+    if (hb) {
+      onTap(hb, () => {
+        QF.Audio.unlock();
+        if (QF.Battle.activateBossHeal) QF.Battle.activateBossHeal(sideIdx);
+      });
+    }
     if (sk) {
       onTap(sk, () => {
         QF.Audio.unlock();
@@ -3683,9 +3950,13 @@ QF.UI = (() => {
   function showActionPop(sideIdx, fighter, type, title, subtitle = '') {
     const el = $(sideIdx === 0 ? 'actionPop1' : 'actionPop2');
     if (!el || !fighter) return;
-    const isAwk = type === 'awaken' || Boolean(QF.Battle.getMatch()?.sides?.[sideIdx]?.awakenTimer > 0);
+    const mObj = QF.Battle.getMatch();
+    const mSide = mObj && mObj.sides && mObj.sides[sideIdx];
+    const isAwk = type === 'awaken' || Boolean(mSide && mSide.awakenTimer > 0);
     const pose = type === 'wrong' ? 'hit' : type === 'skill' ? 'skill' : 'attack';
-    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, pose, isAwk);
+    const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
+    const popSkin = mSide ? (mSide.cosmeticSkin || '') : (sideIdx === localIdx ? null : '');
+    const imgUrl = QF.Characters.getSpriteUrl(fighter.id, pose, isAwk, popSkin);
     el.style.setProperty('--ap-color', (isAwk && fighter.awaken?.color) || fighter.color || '#00e5ff');
     el.style.setProperty('--ap-glow', (isAwk && fighter.awaken?.glow) || fighter.glow || '#ffd23f');
     el.style.setProperty('--ap-accent', fighter.accent || '#fde047');
@@ -3809,11 +4080,14 @@ QF.UI = (() => {
       `
       : `
         <div class="answers count-${q.choices.length} ${task && task.type === 'parry' ? 'parry-mode' : ''}">
-          ${q.choices.map((ch, idx) => `
+          ${q.choices.map((ch, idx) => {
+            const kbKeys = s.side === 0 ? ['Q', 'W', 'E', 'R'] : ['U', 'I', 'O', 'P'];
+            return `
             <button data-choice="${idx}" class="${ch.length > 40 ? 'long xlong' : ch.length > 22 ? 'long' : ''} ${s.eliminatedChoices.includes(idx) ? 'eliminated' : ''}">
-              <b>${letters[idx] || ''}</b><span>${escapeHtml(ch)}</span>
+              <kbd class="kb-cap">${kbKeys[idx] || ''}</kbd><b>${letters[idx] || ''}</b><span>${escapeHtml(ch)}</span>
             </button>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       `;
 
@@ -4512,6 +4786,7 @@ QF.UI = (() => {
         QF.STATE.settings.playMode = 'solo';
       }
       syncViewportMode();
+      syncClassroomControls();
       showScreen('title');
       try { if (window.localStorage) window.localStorage.removeItem('qf_onboard_skipped'); } catch (_) {}
       let hasTok = false;
