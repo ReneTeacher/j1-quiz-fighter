@@ -54,7 +54,33 @@ const SHOP_ITEMS = [
   { id: 'title_slayer', kind: 'title', price: 260, name: 'Boss Slayer' },
   { id: 'title_scholar',kind: 'title', price: 400, name: 'Honor Scholar' },
   { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' },
-  { id: 'title_teacher',kind: 'title', price: 0,   name: 'Master Teacher', teacherOnly: true }
+  { id: 'title_teacher',kind: 'title', price: 0,   name: 'Master Teacher', teacherOnly: true },
+  { id: 'skin_classic', kind: 'skin',  price: 0,   name: 'Original Classic' },
+  { id: 'skin_crimson', kind: 'skin',  price: 220, name: 'Crimson Samurai' },
+  { id: 'skin_cyber',   kind: 'skin',  price: 280, name: 'Neon Cyberwave' },
+  { id: 'skin_sakura',  kind: 'skin',  price: 340, name: 'Sakura Spirit' },
+  { id: 'skin_frost',   kind: 'skin',  price: 380, name: 'Arctic Crystal' },
+  { id: 'skin_gold',    kind: 'skin',  price: 450, name: 'Imperial Gold Foil' },
+  { id: 'skin_void',    kind: 'skin',  price: 520, name: 'Shadow Void' },
+  { id: 'pet_none',     kind: 'pet',   price: 0,   name: 'No Companion' },
+  { id: 'pet_drone',    kind: 'pet',   price: 240, name: 'Cyber Mini-Drone' },
+  { id: 'pet_cat',      kind: 'pet',   price: 300, name: 'Lucky Maneki Cat' },
+  { id: 'pet_note',     kind: 'pet',   price: 320, name: 'Symphony Sprite' },
+  { id: 'pet_owl',      kind: 'pet',   price: 340, name: 'Einstein Spark Owl' },
+  { id: 'pet_fox',      kind: 'pet',   price: 460, name: 'Lightning Kitsune' },
+  { id: 'pet_dragon',   kind: 'pet',   price: 680, name: 'Pocket Dragon' },
+  { id: 'fin_classic',  kind: 'finisher', price: 0,   name: 'Classic K.O.' },
+  { id: 'fin_emotional',kind: 'finisher', price: 250, name: 'Emotional Damage!' },
+  { id: 'fin_aplus',    kind: 'finisher', price: 320, name: 'A+ Annihilation' },
+  { id: 'fin_bigbrain', kind: 'finisher', price: 420, name: 'Big Brain Checkmate' },
+  { id: 'fin_legend',   kind: 'finisher', price: 600, name: 'Legendary Finish' }
+];
+
+const DEFAULT_VOUCHERS = [
+  { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',   cost: 400,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
+  { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out', cost: 500,  desc: 'Special victory shout-out on the classroom board!' },
+  { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',  cost: 700,  desc: 'Choose 1 classroom-safe song during break time!' },
+  { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',  cost: 1200, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
 ];
 
 const SCHOOL_CLASSES = {
@@ -86,7 +112,7 @@ const clients = new Set();
 const rooms = new Map();
 const quickQueue = [];
 let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
-let accountsState = { users: {}, sessions: {}, updatedAt: Date.now() };
+let accountsState = { users: {}, sessions: {}, vouchers: DEFAULT_VOUCHERS.map(v => ({ ...v })), redemptions: [], updatedAt: Date.now() };
 
 const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
 
@@ -614,12 +640,16 @@ function ensureDailyState(user) {
       if (!user.missions[m.id]) user.missions[m.id] = { progress: 0, claimed: false };
     });
   }
-  if (!Array.isArray(user.ownedItems)) user.ownedItems = ['aura_none', 'title_rookie'];
-  if (!user.ownedItems.includes('aura_none')) user.ownedItems.push('aura_none');
-  if (!user.ownedItems.includes('title_rookie')) user.ownedItems.push('title_rookie');
+  if (!Array.isArray(user.ownedItems)) user.ownedItems = ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'];
+  ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'].forEach(defId => {
+    if (!user.ownedItems.includes(defId)) user.ownedItems.push(defId);
+  });
   if (!Array.isArray(user.badges)) user.badges = [];
   if (!user.equippedAura) user.equippedAura = 'aura_none';
   if (!user.equippedTitle) user.equippedTitle = 'title_rookie';
+  if (!user.equippedSkin) user.equippedSkin = 'skin_classic';
+  if (!user.equippedPet) user.equippedPet = 'pet_none';
+  if (!user.equippedFinisher) user.equippedFinisher = 'fin_classic';
   return today;
 }
 
@@ -651,6 +681,9 @@ function ensureTeacherAccount() {
     ownedItems: allItemIds.slice(),
     equippedAura: 'aura_dragon',
     equippedTitle: 'title_teacher',
+    equippedSkin: 'skin_gold',
+    equippedPet: 'pet_dragon',
+    equippedFinisher: 'fin_legend',
     badges: allBadges.slice(),
     stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
     createdAt: Date.now()
@@ -667,6 +700,9 @@ function ensureTeacherAccount() {
   user.badges = allBadges.slice();
   if (!user.equippedAura || !allItemIds.includes(user.equippedAura)) user.equippedAura = 'aura_dragon';
   if (!user.equippedTitle || !allItemIds.includes(user.equippedTitle)) user.equippedTitle = 'title_teacher';
+  if (!user.equippedSkin || !allItemIds.includes(user.equippedSkin)) user.equippedSkin = 'skin_gold';
+  if (!user.equippedPet || !allItemIds.includes(user.equippedPet)) user.equippedPet = 'pet_dragon';
+  if (!user.equippedFinisher || !allItemIds.includes(user.equippedFinisher)) user.equippedFinisher = 'fin_legend';
   ensureDailyState(user);
   accountsState.users[TEACHER_KEY] = user;
   return user;
@@ -736,10 +772,42 @@ function serializeAccount(user) {
     ownedItems: user.ownedItems.slice(),
     equippedAura: user.equippedAura || 'aura_none',
     equippedTitle: user.equippedTitle || (isTeacher ? 'title_teacher' : 'title_rookie'),
+    equippedSkin: user.equippedSkin || 'skin_classic',
+    equippedPet: user.equippedPet || 'pet_none',
+    equippedFinisher: user.equippedFinisher || 'fin_classic',
     titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
     badges: user.badges.slice(),
     stats: user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
   };
+}
+
+function ensureVouchersState() {
+  if (!Array.isArray(accountsState.vouchers) || !accountsState.vouchers.length) {
+    accountsState.vouchers = DEFAULT_VOUCHERS.map(v => ({ ...v }));
+  }
+  if (!Array.isArray(accountsState.redemptions)) accountsState.redemptions = [];
+}
+
+function getStudentRedemptions(userKey) {
+  ensureVouchersState();
+  return accountsState.redemptions.filter(r => r && r.userKey === userKey).slice(0, 40);
+}
+
+function broadcastVouchersToStudents() {
+  ensureVouchersState();
+  for (const c of clients) {
+    const myRedemptions = c.accountKey ? getStudentRedemptions(c.accountKey) : [];
+    sendJson(c, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions });
+  }
+}
+
+function pushTeacherVouchersToAdmins() {
+  ensureVouchersState();
+  for (const c of clients) {
+    if (c.isTeacher && isValidTeacherToken(c.teacherToken)) {
+      sendJson(c, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+    }
+  }
 }
 
 function loadAccounts() {
@@ -750,6 +818,8 @@ function loadAccounts() {
         accountsState = {
           users: parsed.users,
           sessions: (parsed.sessions && typeof parsed.sessions === 'object') ? parsed.sessions : {},
+          vouchers: (Array.isArray(parsed.vouchers) && parsed.vouchers.length) ? parsed.vouchers : DEFAULT_VOUCHERS.map(v => ({ ...v })),
+          redemptions: Array.isArray(parsed.redemptions) ? parsed.redemptions : [],
           updatedAt: Number(parsed.updatedAt) || Date.now()
         };
       }
@@ -767,6 +837,8 @@ function loadAccounts() {
             accountsState = {
               users: remote.users,
               sessions: (remote.sessions && typeof remote.sessions === 'object') ? remote.sessions : {},
+              vouchers: (Array.isArray(remote.vouchers) && remote.vouchers.length) ? remote.vouchers : DEFAULT_VOUCHERS.map(v => ({ ...v })),
+              redemptions: Array.isArray(remote.redemptions) ? remote.redemptions : [],
               updatedAt: Number(remote.updatedAt) || Date.now()
             };
             try {
@@ -989,9 +1061,12 @@ function handleWsMessage(client, rawText) {
       dailyClaimedDate: '',
       missionsDate: '',
       missions: {},
-      ownedItems: ['aura_none', 'title_rookie'],
+      ownedItems: ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
       equippedAura: 'aura_none',
       equippedTitle: 'title_rookie',
+      equippedSkin: 'skin_classic',
+      equippedPet: 'pet_none',
+      equippedFinisher: 'fin_classic',
       badges: [],
       stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
       createdAt: Date.now()
@@ -1187,9 +1262,62 @@ function handleWsMessage(client, rawText) {
     if (user.ownedItems.includes(itemId)) {
       if (item.kind === 'aura') user.equippedAura = itemId;
       else if (item.kind === 'title') user.equippedTitle = itemId;
+      else if (item.kind === 'skin') user.equippedSkin = itemId;
+      else if (item.kind === 'pet') user.equippedPet = itemId;
+      else if (item.kind === 'finisher') user.equippedFinisher = itemId;
     }
     saveAccounts();
     sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    return;
+  }
+
+  if (msg.t === 'get_vouchers') {
+    ensureVouchersState();
+    const user = getAuthenticatedUser(msg, client);
+    const myRedemptions = (user && client.accountKey) ? getStudentRedemptions(client.accountKey) : [];
+    sendJson(client, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions });
+    return;
+  }
+
+  if (msg.t === 'redeem_voucher') {
+    ensureVouchersState();
+    const user = getAuthenticatedUser(msg, client);
+    if (!user || user.role === 'teacher' || client.accountKey === TEACHER_KEY) {
+      sendJson(client, { t: 'err', message: 'Log in with a student account to redeem classroom perks!' });
+      return;
+    }
+    const vId = String(msg.voucherId || '').trim();
+    const voucher = accountsState.vouchers.find(v => v && v.id === vId);
+    if (!voucher) {
+      sendJson(client, { t: 'err', message: 'Voucher no longer available.' });
+      return;
+    }
+    if ((user.coins || 0) < voucher.cost) {
+      sendJson(client, { t: 'err', message: `Need ${voucher.cost - (user.coins || 0)} more Coins to redeem!` });
+      return;
+    }
+    user.coins -= voucher.cost;
+    const ticket = {
+      id: crypto.randomBytes(6).toString('hex'),
+      voucherId: voucher.id,
+      icon: voucher.icon || '🎟️',
+      title: voucher.title,
+      cost: voucher.cost,
+      userKey: client.accountKey,
+      username: user.username,
+      classNo: sanitizeClassNo(user.classNo),
+      className: user.className || 'Junior 1A',
+      streamClass: user.streamClass || 'J1 Class 1',
+      status: 'pending',
+      createdAt: Date.now()
+    };
+    accountsState.redemptions.unshift(ticket);
+    if (accountsState.redemptions.length > 200) accountsState.redemptions.length = 200;
+    saveAccounts();
+    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    sendJson(client, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions: getStudentRedemptions(client.accountKey) });
+    sendJson(client, { t: 'voucher_redeemed', ticket });
+    pushTeacherVouchersToAdmins();
     return;
   }
 
@@ -1259,6 +1387,84 @@ function handleWsMessage(client, rawText) {
       account: serializeAccount(user)
     });
     return;
+  }
+
+  if (msg.t === 'teacher_get_vouchers' || msg.t === 'teacher_upsert_voucher' || msg.t === 'teacher_delete_voucher' || msg.t === 'teacher_resolve_redemption') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required.' });
+      return;
+    }
+    ensureVouchersState();
+    if (msg.t === 'teacher_get_vouchers') {
+      sendJson(client, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+      return;
+    }
+    if (msg.t === 'teacher_upsert_voucher') {
+      const v = msg.voucher || {};
+      const title = String(v.title || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 40);
+      if (!title) {
+        sendJson(client, { t: 'err', message: 'Voucher title is required.' });
+        return;
+      }
+      const icon = String(v.icon || '🎟️').trim().slice(0, 6) || '🎟️';
+      const cost = clampInt(v.cost !== undefined ? v.cost : 500, 50, 10000);
+      const desc = String(v.desc || 'Teacher-approved classroom reward!').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 90);
+      const id = String(v.id || '').trim() || ('v_' + crypto.randomBytes(4).toString('hex'));
+      const idx = accountsState.vouchers.findIndex(x => x.id === id);
+      const item = { id, icon, title, cost, desc };
+      if (idx !== -1) accountsState.vouchers[idx] = item;
+      else accountsState.vouchers.push(item);
+      saveAccounts();
+      broadcastVouchersToStudents();
+      sendJson(client, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+      sendJson(client, { t: 'teacher_action_ok', message: `Saved voucher "${title}" (${cost} Coins).` });
+      return;
+    }
+    if (msg.t === 'teacher_delete_voucher') {
+      const vId = String(msg.voucherId || '').trim();
+      accountsState.vouchers = accountsState.vouchers.filter(x => x.id !== vId);
+      saveAccounts();
+      broadcastVouchersToStudents();
+      sendJson(client, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+      sendJson(client, { t: 'teacher_action_ok', message: 'Removed classroom voucher.' });
+      return;
+    }
+    if (msg.t === 'teacher_resolve_redemption') {
+      const tId = String(msg.ticketId || '').trim();
+      const action = msg.action === 'refund' ? 'refund' : 'approve';
+      const ticket = accountsState.redemptions.find(r => r && r.id === tId);
+      if (!ticket) {
+        sendJson(client, { t: 'err', message: 'Ticket not found.' });
+        return;
+      }
+      if (action === 'approve') {
+        ticket.status = 'approved';
+        ticket.resolvedAt = Date.now();
+        saveAccounts();
+        sendJson(client, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+        sendJson(client, { t: 'teacher_action_ok', message: `Approved "${ticket.title}" for ${ticket.username}!` });
+        for (const c of clients) {
+          if (c.accountKey === ticket.userKey) {
+            sendJson(c, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions: getStudentRedemptions(ticket.userKey) });
+          }
+        }
+      } else if (ticket.status === 'pending') {
+        ticket.status = 'refunded';
+        ticket.resolvedAt = Date.now();
+        const stu = accountsState.users[ticket.userKey];
+        if (stu) stu.coins = (Number(stu.coins) || 0) + (Number(ticket.cost) || 0);
+        saveAccounts();
+        sendJson(client, { t: 'teacher_vouchers', vouchers: accountsState.vouchers, redemptions: accountsState.redemptions.slice(0, 120) });
+        sendJson(client, { t: 'teacher_action_ok', message: `Refunded +${ticket.cost} Coins to ${ticket.username}.` });
+        for (const c of clients) {
+          if (c.accountKey === ticket.userKey) {
+            if (stu) sendJson(c, { t: 'account_state', account: serializeAccount(stu), message: `Voucher refunded (+${ticket.cost} Coins).` });
+            sendJson(c, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions: getStudentRedemptions(ticket.userKey) });
+          }
+        }
+      }
+      return;
+    }
   }
 
   if (msg.t === 'submit_score') {

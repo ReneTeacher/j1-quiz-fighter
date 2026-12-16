@@ -1034,7 +1034,32 @@ QF.PROGRESSION = {
     { id: 'title_slayer', kind: 'title', price: 260, icon: '👹', name: 'Boss Slayer',    desc: 'Conqueror of 3D Raid Bosses',       color: '#fb7185' },
     { id: 'title_scholar',kind: 'title', price: 400, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
     { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
-    { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true }
+    { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true },
+    { id: 'skin_classic', kind: 'skin',  price: 0,   icon: '🎨', name: 'Original Classic',   desc: 'Signature fighter colors',          color: '#94a3b8', filter: '' },
+    { id: 'skin_crimson', kind: 'skin',  price: 220, icon: '⛩️', name: 'Crimson Samurai',    desc: 'Fiery scarlet battle armor tint',   color: '#ef4444', filter: 'hue-rotate(-32deg) saturate(1.45) contrast(1.08)' },
+    { id: 'skin_cyber',   kind: 'skin',  price: 280, icon: '⚡', name: 'Neon Cyberwave',     desc: 'Electric cyan cybernetic glow',     color: '#00e5ff', filter: 'hue-rotate(155deg) saturate(1.55) brightness(1.06)' },
+    { id: 'skin_sakura',  kind: 'skin',  price: 340, icon: '🌸', name: 'Sakura Spirit',      desc: 'Blossom magenta mystic palette',    color: '#f472b6', filter: 'hue-rotate(280deg) saturate(1.38) brightness(1.06)' },
+    { id: 'skin_frost',   kind: 'skin',  price: 380, icon: '❄️', name: 'Arctic Crystal',     desc: 'Ice-blue winter champion coat',     color: '#38bdf8', filter: 'hue-rotate(185deg) saturate(1.25) brightness(1.14) contrast(1.06)' },
+    { id: 'skin_gold',    kind: 'skin',  price: 450, icon: '👑', name: 'Imperial Gold Foil', desc: '24K golden championship sheen',     color: '#facc15', filter: 'sepia(0.82) saturate(2.5) brightness(1.08) contrast(1.1)' },
+    { id: 'skin_void',    kind: 'skin',  price: 520, icon: '🌌', name: 'Shadow Void',        desc: 'Dark ultraviolet phantom suit',     color: '#a855f7', filter: 'hue-rotate(230deg) saturate(1.35) contrast(1.25) brightness(0.86)' },
+    { id: 'pet_none',     kind: 'pet',   price: 0,   icon: '—',  name: 'No Companion',       desc: 'Fight solo without a sidekick',     color: '#64748b' },
+    { id: 'pet_drone',    kind: 'pet',   price: 240, icon: '🤖', name: 'Cyber Mini-Drone',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff' },
+    { id: 'pet_cat',      kind: 'pet',   price: 300, icon: '🐱', name: 'Lucky Maneki Cat',   desc: 'Waves a gold coin on every streak', color: '#facc15' },
+    { id: 'pet_note',     kind: 'pet',   price: 320, icon: '🎵', name: 'Symphony Sprite',    desc: 'Orbits with glowing treble chords', color: '#f472b6' },
+    { id: 'pet_owl',      kind: 'pet',   price: 340, icon: '🦉', name: 'Einstein Spark Owl', desc: 'Wise starry scholar floating owl',  color: '#a855f7' },
+    { id: 'pet_fox',      kind: 'pet',   price: 460, icon: '🦊', name: 'Lightning Kitsune',  desc: 'Nine-tail electric spirit fox',     color: '#38bdf8' },
+    { id: 'pet_dragon',   kind: 'pet',   price: 680, icon: '🐉', name: 'Pocket Dragon',      desc: 'Fierce miniature storm dragon',     color: '#f97316' },
+    { id: 'fin_classic',  kind: 'finisher', price: 0,   icon: '💥', name: 'Classic K.O.',        desc: 'Standard arcade knockout splash',   color: '#ffd23f', banner: 'K.O.!' },
+    { id: 'fin_emotional',kind: 'finisher', price: 250, icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
+    { id: 'fin_aplus',    kind: 'finisher', price: 320, icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
+    { id: 'fin_bigbrain', kind: 'finisher', price: 420, icon: '🧠', name: 'Big Brain Checkmate', desc: 'Galaxy brain anime finisher',       color: '#a855f7', banner: 'BIG BRAIN CHECKMATE!' },
+    { id: 'fin_legend',   kind: 'finisher', price: 600, icon: '🐉', name: 'Legendary Finish',    desc: 'Imperial gold dragon slam banner',  color: '#f97316', banner: 'LEGENDARY FINISH!' }
+  ],
+  DEFAULT_VOUCHERS: [
+    { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',    cost: 400,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
+    { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out',  cost: 500,  desc: 'Special victory shout-out on the classroom board!' },
+    { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',   cost: 700,  desc: 'Choose 1 classroom-safe song during break time!' },
+    { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',   cost: 1200, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
   ],
   BADGES: [
     { id: 'first_win',      icon: '🏆', name: 'First Victory',  desc: 'Win a Versus duel or Exam Sprint' },

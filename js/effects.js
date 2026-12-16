@@ -31,6 +31,7 @@ QF.Effects = (() => {
   };
 
   let cutin = null;
+  let koStamp = null;
 
   function clear() {
     particles.length = 0;
@@ -44,6 +45,7 @@ QF.Effects = (() => {
     impactStars.length = 0;
     domainWaves.length = 0;
     cutin = null;
+    koStamp = null;
     cam.shake = 0;
     cam.zoom = 1;
     cam.targetZoom = 1;
@@ -540,7 +542,7 @@ QF.Effects = (() => {
     cam.speedColor = aw.glow || fighter.glow;
   }
 
-  function triggerKO(x, y, color) {
+  function triggerKO(x, y, color, finisherId = 'fin_classic') {
     cam.slowMoTimer = 0.95;
     cam.timeScale = 0.24;
     cam.shake = 30;
@@ -551,6 +553,18 @@ QF.Effects = (() => {
     spawnRing(x, y, '#ff3333', 340, 16);
     spawnRing(x, y, '#ffd23f', 240, 10);
     spawnBurst(x, y, color, '#ffffff', 52, 820, 'spark');
+    const items = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.SHOP_ITEMS) || [];
+    const fin = items.find(it => it.id === finisherId && it.kind === 'finisher');
+    if (fin && fin.id !== 'fin_classic' && fin.banner) {
+      koStamp = {
+        banner: fin.banner,
+        icon: fin.icon || '💥',
+        color: fin.color || color || '#ffd23f',
+        life: 0,
+        maxLife: 1.65
+      };
+      spawnBurst(x, y, fin.color || '#ffd23f', '#ffffff', 36, 760, 'star');
+    }
   }
 
   function update(rawDt, arenaW, arenaH, stageId) {
@@ -592,6 +606,11 @@ QF.Effects = (() => {
       }
     } else if (cam.slowMoTimer <= 0 && cam.targetZoom > 1.001) {
       cam.targetZoom += (1 - cam.targetZoom) * Math.min(1, rawDt * 7);
+    }
+
+    if (koStamp) {
+      koStamp.life += rawDt;
+      if (koStamp.life >= koStamp.maxLife) koStamp = null;
     }
 
     spawnAmbient(arenaW, arenaH, stageId, dt);
@@ -1901,6 +1920,42 @@ QF.Effects = (() => {
       ctx.moveTo(0, bandY + 20); ctx.lineTo(w, bandY - 20);
       ctx.moveTo(0, bandY + bandH + 20); ctx.lineTo(w, bandY + bandH - 20);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    if (koStamp) {
+      const kt = koStamp.life / koStamp.maxLife;
+      const slam = kt < 0.14 ? (kt / 0.14) : kt > 0.78 ? Math.max(0, (1 - kt) / 0.22) : 1;
+      const scale = kt < 0.14 ? (1.45 - 0.45 * (kt / 0.14)) : 1;
+      const cy = h * 0.34;
+      const bandH = Math.min(96, h * 0.14);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, slam * 1.25);
+      ctx.translate(w * 0.5, cy);
+      ctx.rotate(-0.045);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = 'rgba(6, 9, 22, 0.92)';
+      ctx.strokeStyle = koStamp.color || '#ffd23f';
+      ctx.lineWidth = 4;
+      ctx.shadowColor = koStamp.color || '#ffd23f';
+      ctx.shadowBlur = 24;
+      const bw = Math.min(w * 0.88, 720);
+      ctx.beginPath();
+      ctx.roundRect(-bw * 0.5, -bandH * 0.5, bw, bandH, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${Math.round(Math.min(44, w * 0.055))}px Impact, "Arial Black", sans-serif`;
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#050711';
+      const txt = `${koStamp.icon} ${koStamp.banner} ${koStamp.icon}`;
+      ctx.strokeText(txt, 0, 2);
+      ctx.fillStyle = koStamp.color || '#fde047';
+      ctx.fillText(txt, 0, 2);
       ctx.restore();
     }
 

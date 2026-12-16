@@ -26,9 +26,10 @@
         <b id="deckChipText">All J1 Units • 358 Qs</b>
       </button>
       <div class="hdr-tools">
-        <button id="rewardsBtn" class="btn small alt rewards-chip" type="button" title="Daily Rewards, Missions & Shop">
+        <button id="rewardsBtn" class="btn small alt rewards-chip" type="button" title="Daily Rewards, Missions &amp; Shop">
           🎁 <span id="rewardsCoinsNum">0</span><i id="rewardsDot" class="rew-dot" style="display:none"></i>
         </button>
+        <button id="guideBtn" class="btn small alt icon-only" type="button" title="How to Play Guide">❓</button>
         <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
         <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
         <button id="settingsBtn" class="btn small alt" type="button">⚙</button>
@@ -96,6 +97,16 @@
               <small>Verdict Parry, Weak-Point Fix & Spell Forge Missions</small>
             </span>
             <span class="mc-go">RAID →</span>
+          </button>
+
+          <button id="openShopBtn" class="mode-card mc-shop" type="button">
+            <span class="mc-icon">🎨</span>
+            <span class="mc-body">
+              <span class="mc-tag">SKINS • PETS • KO FINISHERS • CLASS PERKS</span>
+              <b>SKIN SHOP &amp; REWARDS</b>
+              <small>Unlock Fighter Skins, Floating Pets, Anime Finishers &amp; Vouchers</small>
+            </span>
+            <span class="mc-go">SHOP →</span>
           </button>
 
           <div class="hub-sub-cards">
@@ -253,6 +264,7 @@
       <button type="button" class="bn-btn on" data-nav="title"><span>🏠</span><small>HOME</small></button>
       <button type="button" class="bn-btn" data-nav="modeVersus"><span>⚔️</span><small>VERSUS</small></button>
       <button type="button" class="bn-btn" data-nav="modeBoss"><span>👹</span><small>RAID</small></button>
+      <button type="button" class="bn-btn" data-nav="shop"><span>🎨</span><small>SHOP</small></button>
       <button type="button" class="bn-btn" data-nav="modeDecks"><span>📚</span><small>DECKS</small></button>
       <button type="button" class="bn-btn" data-nav="leaderboard"><span>🏆</span><small>RANKS</small></button>
     </nav>
@@ -757,13 +769,54 @@
         </div>
         <div id="rmNotice" class="rm-notice" style="display:none"></div>
         <div id="rmTabs" class="seg compact">
-          <button type="button" class="on" data-rmtab="daily">📅 DAILY LOGIN</button>
+          <button type="button" class="on" data-rmtab="daily">📅 DAILY</button>
           <button type="button" data-rmtab="missions">📋 MISSIONS</button>
-          <button type="button" data-rmtab="shop">🛍️ AURA &amp; TITLE SHOP</button>
+          <button type="button" data-rmtab="shop">🎨 SKINS &amp; SHOP</button>
+          <button type="button" data-rmtab="vouchers">🎟️ CLASS PERKS</button>
         </div>
         <div id="rmDailyView" class="rm-body"></div>
         <div id="rmMissionsView" class="rm-body" style="display:none"></div>
         <div id="rmShopView" class="rm-body" style="display:none"></div>
+        <div id="rmVouchersView" class="rm-body" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="guideModal" class="overlay">
+      <div class="lb-card guide-card">
+        <div class="kb-head">
+          <span>❓ HOW TO PLAY — STORM ARENA GUIDE</span>
+          <button id="guideCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-step">
+            <span class="gs-num">STEP 1</span>
+            <b>🎯 PICK YOUR MODE</b>
+            <ul>
+              <li><b>Exam Sprint:</b> 15-question Test 2 blitz + instant Mistake Notebook to review wrong answers.</li>
+              <li><b>Versus Arena:</b> 1v1, 2v2 &amp; 3v3 duels against CPU, 2P Classroom Board, or live online classmates!</li>
+              <li><b>Boss Raid:</b> Fight epic bosses solo or co-op using Parry, Weak-Point Fix &amp; Spell Forge!</li>
+            </ul>
+          </div>
+          <div class="guide-step">
+            <span class="gs-num">STEP 2</span>
+            <b>⚔️ BATTLE &amp; SPECIAL MOVES</b>
+            <ul>
+              <li><b>Answer Fast:</b> Fast correct answers unleash <b>Heavy Strikes</b> and charge <b>⚡ Chakra</b> &amp; <b>🔥 Awaken</b>.</li>
+              <li><b>⚡ 50% Skill / 100% Super:</b> Tap the glowing Skill button to shield, heal, or pierce guard!</li>
+              <li><b>🔥 2× ALL-IN Bet:</b> Toggle Bet before answering when confident to deal double damage!</li>
+            </ul>
+          </div>
+          <div class="guide-step">
+            <span class="gs-num">STEP 3</span>
+            <b>🎁 COINS, SKINS &amp; PERKS</b>
+            <ul>
+              <li><b>Daily Streak &amp; Missions:</b> Collect daily Storm Coins and XP every time you practice.</li>
+              <li><b>🎨 Skins, Pets &amp; KO Stamps:</b> Customize fighter palettes, floating companions &amp; KO splashes!</li>
+              <li><b>🎟️ Class Perks:</b> Trade Coins for real classroom reward vouchers approved by your Teacher!</li>
+            </ul>
+          </div>
+        </div>
+        <button id="guideOkBtn" class="btn big" type="button">⚔️ GOT IT — LET'S FIGHT!</button>
       </div>
     </div>
 
@@ -780,6 +833,7 @@
             <button type="button" data-tab="players">⭐ TOP PLAYERS</button>
             <button type="button" data-tab="analytics" id="lbAnalyticsTab" style="display:none">📊 WEAKNESS RADAR</button>
             <button type="button" data-tab="accounts" id="lbAccountsTab" style="display:none">👥 ACCOUNTS</button>
+            <button type="button" data-tab="vouchers" id="lbVouchersTab" style="display:none">🎟️ VOUCHERS</button>
           </div>
           <select id="lbFilterClass" class="lb-filter" aria-label="Filter by class" style="display:none">
             <option value="all">ALL CLASSES</option>
@@ -852,6 +906,7 @@
         <div id="lbPlayerView" class="lb-player-view" style="display:none"></div>
         <div id="lbAnalyticsView" class="lb-analytics-view" style="display:none"></div>
         <div id="lbAccountsView" class="lb-accounts-view" style="display:none"></div>
+        <div id="lbVouchersView" class="lb-vouchers-view" style="display:none"></div>
         <div class="lb-footer">
           <span class="lb-hint">Earn points in Solo, 2P Board, Online VS & Boss Raids!</span>
           <div class="lb-foot-btns">

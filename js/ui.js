@@ -447,6 +447,12 @@ QF.UI = (() => {
   let lbAccNoticeMsg = '';
   let lbAccDelArmedKey = '';
   let activeLbTab = 'classes';
+  let activeShopCategory = 'skin';
+  let vouchersCache = [];
+  let myRedemptionsCache = [];
+  let teacherVouchersData = { vouchers: [], redemptions: [] };
+  let lbVoucherNoticeMsg = '';
+  let voucherRedeemArmedId = '';
   let lbResetConfirmTimer = null;
   let lbResetArmed = false;
   let quickFallbackTimer = null;
@@ -488,6 +494,7 @@ QF.UI = (() => {
     let next = tabName === 'players' ? 'players'
       : (tabName === 'analytics' && isT) ? 'analytics'
       : (tabName === 'accounts' && isT) ? 'accounts'
+      : (tabName === 'vouchers' && isT) ? 'vouchers'
       : 'classes';
     activeLbTab = next;
     const tabsEl = $('lbTabs');
@@ -498,10 +505,14 @@ QF.UI = (() => {
     if ($('lbPlayerView')) $('lbPlayerView').style.display = next === 'players' ? '' : 'none';
     if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = next === 'analytics' ? '' : 'none';
     if ($('lbAccountsView')) $('lbAccountsView').style.display = next === 'accounts' ? '' : 'none';
-    if ($('lbFilterClass')) $('lbFilterClass').style.display = (next === 'players' || next === 'analytics' || next === 'accounts') ? '' : 'none';
+    if ($('lbVouchersView')) $('lbVouchersView').style.display = next === 'vouchers' ? '' : 'none';
+    if ($('lbFilterClass')) $('lbFilterClass').style.display = (next === 'players' || next === 'analytics' || next === 'accounts' || next === 'vouchers') ? '' : 'none';
     if (next === 'accounts') {
       if (QF.Net && QF.Net.teacherListAccounts) QF.Net.teacherListAccounts();
       renderTeacherAccounts(teacherAccountsCache);
+    } else if (next === 'vouchers') {
+      if (QF.Net && QF.Net.teacherGetVouchers) QF.Net.teacherGetVouchers();
+      renderTeacherVouchers();
     } else if (lbDataCache) {
       renderLeaderboard(lbDataCache);
     }
@@ -516,13 +527,15 @@ QF.UI = (() => {
     const editForm = $('lbEditForm');
     const analyticsTab = $('lbAnalyticsTab');
     const accountsTab = $('lbAccountsTab');
+    const vouchersTab = $('lbVouchersTab');
     if (adminBar) adminBar.style.display = isT ? 'flex' : 'none';
     if (tBtn) tBtn.style.display = isT ? 'none' : '';
     if (analyticsTab) analyticsTab.style.display = isT ? '' : 'none';
     if (accountsTab) accountsTab.style.display = isT ? '' : 'none';
+    if (vouchersTab) vouchersTab.style.display = isT ? '' : 'none';
     if (isT && authBar) authBar.style.display = 'none';
     if (!isT && editForm) editForm.style.display = 'none';
-    if (!isT && (activeLbTab === 'analytics' || activeLbTab === 'accounts')) {
+    if (!isT && (activeLbTab === 'analytics' || activeLbTab === 'accounts' || activeLbTab === 'vouchers')) {
       switchLbTab('classes');
     }
     if (csvBtn) {
@@ -538,6 +551,8 @@ QF.UI = (() => {
     }
     if (isT && activeLbTab === 'accounts') {
       renderTeacherAccounts(teacherAccountsCache);
+    } else if (isT && activeLbTab === 'vouchers') {
+      renderTeacherVouchers();
     } else if (lbDataCache) {
       renderLeaderboard(lbDataCache);
     }
@@ -569,7 +584,13 @@ QF.UI = (() => {
     hubHeroIdx = ((hubHeroIdx % QF.FIGHTERS.length) + QF.FIGHTERS.length) % QF.FIGHTERS.length;
     const f = QF.FIGHTERS[hubHeroIdx];
     const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '⚖️', label: 'BALANCE', color: '#10b981' };
-    if ($('hubHeroImg')) $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
+    if ($('hubHeroImg')) {
+      $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const skinId = (acc && acc.equippedSkin) || 'skin_classic';
+      const skinObj = ((QF.PROGRESSION && QF.PROGRESSION.SHOP_ITEMS) || []).find(it => it.id === skinId && it.kind === 'skin');
+      $('hubHeroImg').style.filter = (skinObj && skinObj.filter) ? skinObj.filter : '';
+    }
     if ($('hubHeroName')) {
       $('hubHeroName').textContent = f.name;
       $('hubHeroName').style.color = f.accent || '#fff';
@@ -694,8 +715,14 @@ QF.UI = (() => {
     const m = QF.Battle && QF.Battle.getMatch && QF.Battle.getMatch();
     if (m && m.sides) {
       const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
-      if (m.sides[localIdx]) m.sides[localIdx].cosmeticAura = acc.equippedAura || 'aura_none';
+      if (m.sides[localIdx]) {
+        m.sides[localIdx].cosmeticAura = acc.equippedAura || 'aura_none';
+        m.sides[localIdx].cosmeticSkin = acc.equippedSkin || 'skin_classic';
+        m.sides[localIdx].cosmeticPet = acc.equippedPet || 'pet_none';
+        m.sides[localIdx].cosmeticFinisher = acc.equippedFinisher || 'fin_classic';
+      }
     }
+    renderHubHero();
     syncProfileHeader();
   }
 
@@ -710,19 +737,21 @@ QF.UI = (() => {
     const dailyView = $('rmDailyView');
     const missView = $('rmMissionsView');
     const shopView = $('rmShopView');
+    const vouchersView = $('rmVouchersView');
 
     if (!loggedIn) {
       const guestHtml = `
         <div class="rm-guest-box">
           <b>🔐 Log in or Create a Student Account to Earn Rewards!</b>
-          <p>Collect Daily Login Streaks, complete Missions, earn Storm Coins &amp; XP, and unlock Battle Auras &amp; Hero Titles.</p>
+          <p>Collect Daily Login Streaks, earn Storm Coins &amp; XP, unlock Character Skins, Companion Pets &amp; KO Stamps, and redeem Classroom Perks!</p>
           <button type="button" class="btn big" id="rmGuestLoginBtn">✨ LOG IN / CREATE ACCOUNT</button>
         </div>
       `;
       if (dailyView) dailyView.innerHTML = guestHtml;
       if (missView) missView.innerHTML = guestHtml;
       if (shopView) shopView.innerHTML = guestHtml;
-      [dailyView, missView, shopView].forEach(v => {
+      if (vouchersView) vouchersView.innerHTML = guestHtml;
+      [dailyView, missView, shopView, vouchersView].forEach(v => {
         const b = v && v.querySelector('#rmGuestLoginBtn');
         if (b) onTap(b, () => {
           QF.Audio.blip();
@@ -820,26 +849,58 @@ QF.UI = (() => {
 
     if (shopView) {
       const owned = new Set(acc.ownedItems || []);
-      const items = (prog.SHOP_ITEMS || []).filter(it => !it.teacherOnly || acc.isTeacher || owned.has(it.id));
+      const allShop = (prog.SHOP_ITEMS || []).filter(it => !it.teacherOnly || acc.isTeacher || owned.has(it.id));
+      const catTabs = [
+        { k: 'skin',     lbl: '🎨 SKINS' },
+        { k: 'pet',      lbl: '🐾 PETS' },
+        { k: 'finisher', lbl: '💥 FINISHERS' },
+        { k: 'aura',     lbl: '✨ AURAS' },
+        { k: 'title',    lbl: '🏷️ TITLES' }
+      ];
+      const curSkin = allShop.find(x => x.id === (acc.equippedSkin || 'skin_classic')) || { icon: '🎨', name: 'Original Classic', filter: '' };
+      const curPet = allShop.find(x => x.id === (acc.equippedPet || 'pet_none')) || { icon: '—', name: 'No Companion' };
+      const curFin = allShop.find(x => x.id === (acc.equippedFinisher || 'fin_classic')) || { icon: '💥', name: 'Classic K.O.' };
+      const curAura = allShop.find(x => x.id === (acc.equippedAura || 'aura_none')) || { icon: '✨', name: 'Standard Ring' };
+      const prevF = (QF.FIGHTERS && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      const items = allShop.filter(it => it.kind === activeShopCategory);
       const badges = prog.BADGES || [];
       const unlockedBadges = new Set(acc.badges || []);
+      const isItemEquipped = it => {
+        if (it.kind === 'skin') return (acc.equippedSkin || 'skin_classic') === it.id;
+        if (it.kind === 'pet') return (acc.equippedPet || 'pet_none') === it.id;
+        if (it.kind === 'finisher') return (acc.equippedFinisher || 'fin_classic') === it.id;
+        if (it.kind === 'aura') return (acc.equippedAura || 'aura_none') === it.id;
+        return (acc.equippedTitle || 'title_rookie') === it.id;
+      };
+      const kindLabel = k => k === 'skin' ? 'CHARACTER SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : 'HERO TITLE';
       shopView.innerHTML = `
-        <div class="rm-sub-head">
-          <span>🛍️ BATTLE AURAS &amp; HERO TITLES</span>
-          <small>Equip Auras to glow in every battle — Titles show on Hall of Fame!</small>
+        <div class="shop-preview-bar">
+          <img class="sp-avatar" src="${prevF ? QF.Characters.getSpriteUrl(prevF.id, 'idle', false) : ''}" alt="${escapeAttr(prevF ? prevF.short : 'Hero')}" style="filter:${escapeAttr(curSkin.filter || '')}">
+          <div class="sp-meta">
+            <b>LOADOUT PREVIEW (${escapeHtml(prevF ? prevF.short : 'HERO')})</b>
+            <div class="sp-pills">
+              <span>${curSkin.icon} ${escapeHtml(curSkin.name)}</span>
+              <span>${curPet.icon} ${escapeHtml(curPet.name)}</span>
+              <span>${curFin.icon} ${escapeHtml(curFin.name)}</span>
+              <span>${curAura.icon} ${escapeHtml(curAura.name)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="seg compact shop-cats">
+          ${catTabs.map(c => `<button type="button" class="${activeShopCategory === c.k ? 'on' : ''}" data-scat="${c.k}">${c.lbl}</button>`).join('')}
         </div>
         <div class="shop-grid">
           ${items.map(it => {
             const isOwned = owned.has(it.id);
-            const isEquipped = (it.kind === 'aura' ? acc.equippedAura === it.id : acc.equippedTitle === it.id);
+            const isEquipped = isItemEquipped(it);
             const canAfford = (acc.coins || 0) >= it.price;
             return `
               <div class="shop-item ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
                 <div class="si-top">
-                  <span class="si-icon">${it.icon}</span>
+                  <span class="si-icon" style="${it.kind === 'skin' && it.filter ? `filter:${escapeAttr(it.filter)}` : ''}">${it.icon}</span>
                   <div class="si-meta">
                     <b>${escapeHtml(it.name)}</b>
-                    <small>${it.kind === 'aura' ? 'BATTLE AURA' : 'HERO TITLE'} • ${escapeHtml(it.desc)}</small>
+                    <small>${kindLabel(it.kind)} • ${escapeHtml(it.desc)}</small>
                   </div>
                 </div>
                 <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
@@ -859,6 +920,13 @@ QF.UI = (() => {
           }).join('')}
         </div>
       `;
+      shopView.querySelectorAll('.shop-cats button').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          activeShopCategory = btn.dataset.scat || 'skin';
+          renderRewardsModal();
+        });
+      });
       shopView.querySelectorAll('.si-btn').forEach(btn => {
         onTap(btn, () => {
           const id = btn.dataset.iid;
@@ -874,10 +942,77 @@ QF.UI = (() => {
         });
       });
     }
+
+    if (vouchersView) {
+      const list = (vouchersCache && vouchersCache.length) ? vouchersCache : (prog.DEFAULT_VOUCHERS || []);
+      const isTeacherAcc = Boolean(acc.isTeacher);
+      vouchersView.innerHTML = `
+        <div class="rm-sub-head">
+          <span>🎟️ TEACHER-APPROVED CLASSROOM PERKS</span>
+          <small>${isTeacherAcc ? 'Teacher preview — edit or approve requests inside Hall of Fame → Vouchers!' : 'Trade Storm Coins for real classroom rewards approved by your teacher!'}</small>
+        </div>
+        <div class="voucher-grid">
+          ${list.map(v => {
+            const armed = voucherRedeemArmedId === v.id;
+            const canAfford = !isTeacherAcc && (acc.coins || 0) >= v.cost;
+            return `
+              <div class="voucher-card">
+                <div class="vc-top">
+                  <span class="vc-icon">${escapeHtml(v.icon || '🎟️')}</span>
+                  <div class="vc-meta">
+                    <b>${escapeHtml(v.title)}</b>
+                    <small>${escapeHtml(v.desc || '')}</small>
+                  </div>
+                </div>
+                ${isTeacherAcc
+                  ? `<span class="vc-cost-tag">🪙 ${v.cost}</span>`
+                  : `<button type="button" class="btn small ${armed ? '' : canAfford ? '' : 'disabled'} vc-redeem" data-vid="${escapeAttr(v.id)}">${armed ? `CONFIRM 🪙 ${v.cost}?` : `🎟️ ${v.cost} 🪙`}</button>`}
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${isTeacherAcc ? '' : `
+          <div class="rm-sub-head" style="margin-top:8px">
+            <span>📜 MY REDEEMED PASSES (${myRedemptionsCache.length})</span>
+            <small>Show approved passes to your teacher in class!</small>
+          </div>
+          ${!myRedemptionsCache.length ? '<div class="lb-empty" style="padding:12px">No classroom perks redeemed yet. Earn Coins in Sprint, Versus &amp; Boss Raids!</div>' : `
+            <div class="ticket-list">
+              ${myRedemptionsCache.map(t => {
+                const stCls = t.status === 'approved' ? 'ok' : t.status === 'refunded' ? 'ref' : 'pend';
+                const stLbl = t.status === 'approved' ? '✅ APPROVED' : t.status === 'refunded' ? '↩ REFUNDED' : '⏳ PENDING TEACHER';
+                return `
+                  <div class="ticket-row ${stCls}">
+                    <span class="tr-icon">${escapeHtml(t.icon || '🎟️')}</span>
+                    <div class="tr-meta"><b>${escapeHtml(t.title)}</b><small>🪙 ${t.cost} Coins</small></div>
+                    <span class="tr-status ${stCls}">${stLbl}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        `}
+      `;
+      vouchersView.querySelectorAll('.vc-redeem').forEach(btn => {
+        onTap(btn, () => {
+          const vId = btn.dataset.vid;
+          if (voucherRedeemArmedId !== vId) {
+            QF.Audio.blip();
+            voucherRedeemArmedId = vId;
+            renderRewardsModal();
+            return;
+          }
+          voucherRedeemArmedId = '';
+          QF.Audio.select();
+          if (QF.Net && QF.Net.redeemVoucher) QF.Net.redeemVoucher(vId);
+        });
+      });
+    }
   }
 
   function openRewardsModal(tab = 'daily') {
     activeRewardsTab = tab;
+    voucherRedeemArmedId = '';
     if ($('rmNotice')) $('rmNotice').style.display = 'none';
     const tabsEl = $('rmTabs');
     if (tabsEl) {
@@ -886,6 +1021,10 @@ QF.UI = (() => {
     if ($('rmDailyView')) $('rmDailyView').style.display = activeRewardsTab === 'daily' ? '' : 'none';
     if ($('rmMissionsView')) $('rmMissionsView').style.display = activeRewardsTab === 'missions' ? '' : 'none';
     if ($('rmShopView')) $('rmShopView').style.display = activeRewardsTab === 'shop' ? '' : 'none';
+    if ($('rmVouchersView')) $('rmVouchersView').style.display = activeRewardsTab === 'vouchers' ? '' : 'none';
+    if (activeRewardsTab === 'vouchers' && QF.Net && QF.Net.requestVouchers) {
+      QF.Net.requestVouchers();
+    }
     renderRewardsModal();
     $('rewardsModal')?.classList.add('show');
   }
@@ -1226,12 +1365,12 @@ QF.UI = (() => {
     };
 
     const closeAllModals = () => {
-      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'kbModal'].forEach(id => {
+      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'guideModal', 'kbModal'].forEach(id => {
         dismissModalEl($(id));
       });
     };
 
-    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal'].forEach(id => {
+    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'guideModal'].forEach(id => {
       const m = $(id);
       if (!m) return;
       m.addEventListener('pointerdown', e => {
@@ -1242,9 +1381,17 @@ QF.UI = (() => {
       });
     });
 
+    if ($('guideBtn')) onTap($('guideBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      $('guideModal')?.classList.add('show');
+    });
+    const closeGuide = () => { QF.Audio.blip(); $('guideModal')?.classList.remove('show'); };
+    if ($('guideCloseBtn')) onTap($('guideCloseBtn'), closeGuide);
+    if ($('guideOkBtn')) onTap($('guideOkBtn'), closeGuide);
+
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        const order = ['pasteModal', 'kbModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
+        const order = ['pasteModal', 'kbModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
         for (const id of order) {
           if (dismissModalEl($(id))) {
             QF.Audio.blip();
@@ -1259,6 +1406,10 @@ QF.UI = (() => {
       closeAllModals();
       if (target === 'leaderboard') {
         openLeaderboardModal();
+        return;
+      }
+      if (target === 'shop') {
+        openRewardsModal('shop');
         return;
       }
       if (target === 'modeVersus') QF.STATE.settings.bossMode = false;
@@ -1284,6 +1435,7 @@ QF.UI = (() => {
     });
     if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
     if ($('goBossBtn')) onTap($('goBossBtn'), () => navigateTo('modeBoss'));
+    if ($('openShopBtn')) onTap($('openShopBtn'), () => navigateTo('shop'));
     if ($('goDecksBtn')) onTap($('goDecksBtn'), () => navigateTo('modeDecks'));
     if ($('deckChipBtn')) onTap($('deckChipBtn'), () => navigateTo('modeDecks'));
     if ($('decksDoneBtn')) onTap($('decksDoneBtn'), () => navigateTo('title'));
@@ -1318,6 +1470,8 @@ QF.UI = (() => {
       QF.Audio.blip();
       if (activeLbTab === 'accounts') {
         if (QF.Net && QF.Net.teacherListAccounts) QF.Net.teacherListAccounts();
+      } else if (activeLbTab === 'vouchers') {
+        if (QF.Net && QF.Net.teacherGetVouchers) QF.Net.teacherGetVouchers();
       } else if (QF.Net && QF.Net.requestLeaderboard) {
         QF.Net.requestLeaderboard();
       }
@@ -1334,6 +1488,7 @@ QF.UI = (() => {
     if ($('lbFilterClass')) {
       $('lbFilterClass').addEventListener('change', () => {
         if (activeLbTab === 'accounts') renderTeacherAccounts(teacherAccountsCache);
+        else if (activeLbTab === 'vouchers') renderTeacherVouchers();
         else if (lbDataCache) renderLeaderboard(lbDataCache);
       });
     }
@@ -1677,6 +1832,122 @@ QF.UI = (() => {
     });
   }
 
+  function renderTeacherVouchers(noticeMsg) {
+    const view = $('lbVouchersView');
+    if (!view) return;
+    if (typeof noticeMsg === 'string') lbVoucherNoticeMsg = noticeMsg;
+    const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+    if (!isT) {
+      view.innerHTML = '<div class="lb-empty">Teacher login required to manage classroom vouchers.</div>';
+      return;
+    }
+    const vouchers = (teacherVouchersData && teacherVouchersData.vouchers && teacherVouchersData.vouchers.length)
+      ? teacherVouchersData.vouchers
+      : ((QF.PROGRESSION && QF.PROGRESSION.DEFAULT_VOUCHERS) || []);
+    const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
+    const redemptions = ((teacherVouchersData && teacherVouchersData.redemptions) || []).filter(r =>
+      filterCls === 'all' || r.className === filterCls || r.streamClass === filterCls
+    );
+    view.innerHTML = `
+      <div class="lb-acc-head">
+        <span>🎟️ STUDENT VOUCHER REQUESTS (${redemptions.filter(r => r.status === 'pending').length} PENDING)</span>
+        <small>Approve passes handed out in class, or refund Coins.</small>
+      </div>
+      ${lbVoucherNoticeMsg ? `<div class="lb-acc-notice">✓ ${escapeHtml(lbVoucherNoticeMsg)}</div>` : ''}
+      ${!redemptions.length ? '<div class="lb-empty" style="padding:12px">No student voucher redemptions yet.</div>' : `
+        <div class="lb-acc-list">
+          ${redemptions.slice(0, 40).map(r => {
+            const clsTag = `${r.className || 'Junior 1A'}${r.classNo ? ` #${r.classNo}` : ''} · ${r.streamClass || 'J1 Class 1'}`;
+            return `
+              <div class="lb-acc-row">
+                <div class="lba-main">
+                  <div class="lba-top">
+                    <span>${escapeHtml(r.icon || '🎟️')}</span>
+                    <b>${escapeHtml(r.title)}</b>
+                    <span class="lba-cls">${escapeHtml(r.username)} (${escapeHtml(clsTag)})</span>
+                  </div>
+                  <div class="lba-meta">
+                    <span>🪙 ${r.cost} Coins</span>
+                    <span class="tr-status ${r.status === 'approved' ? 'ok' : r.status === 'refunded' ? 'ref' : 'pend'}">${r.status.toUpperCase()}</span>
+                  </div>
+                </div>
+                ${r.status === 'pending' ? `
+                  <div class="lb-acc-actions">
+                    <button type="button" class="btn small lbv-approve" data-tid="${escapeAttr(r.id)}">✓ APPROVE</button>
+                    <button type="button" class="btn small alt lb-danger lbv-refund" data-tid="${escapeAttr(r.id)}">↩ REFUND</button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+      <div class="lb-acc-head" style="margin-top:6px">
+        <span>🛠️ CLASSROOM PERKS CATALOG (${vouchers.length})</span>
+        <small>Add or remove rewards students can redeem.</small>
+      </div>
+      <div class="lb-vadd-row">
+        <input id="lbVIcon" type="text" maxlength="4" value="🎁" aria-label="Voucher icon">
+        <input id="lbVTitle" type="text" maxlength="40" placeholder="Reward title (e.g. Homework Pass)" aria-label="Voucher title">
+        <input id="lbVCost" type="number" min="50" max="10000" value="500" aria-label="Voucher coin cost">
+        <input id="lbVDesc" type="text" maxlength="90" placeholder="Short description..." aria-label="Voucher description">
+        <button id="lbVSaveBtn" type="button" class="btn small">➕ ADD</button>
+      </div>
+      <div class="lb-acc-list">
+        ${vouchers.map(v => `
+          <div class="lb-acc-row">
+            <div class="lba-main">
+              <div class="lba-top"><span>${escapeHtml(v.icon || '🎟️')}</span><b>${escapeHtml(v.title)}</b><span class="lba-cls">🪙 ${v.cost} Coins</span></div>
+              <div class="lba-meta"><span>${escapeHtml(v.desc || '')}</span></div>
+            </div>
+            <div class="lb-acc-actions">
+              <button type="button" class="btn small alt lb-danger lbv-del" data-vid="${escapeAttr(v.id)}">✕</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+
+    view.querySelectorAll('.lbv-approve').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.teacherResolveRedemption) QF.Net.teacherResolveRedemption(btn.dataset.tid, 'approve');
+      });
+    });
+    view.querySelectorAll('.lbv-refund').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.blip();
+        if (QF.Net && QF.Net.teacherResolveRedemption) QF.Net.teacherResolveRedemption(btn.dataset.tid, 'refund');
+      });
+    });
+    view.querySelectorAll('.lbv-del').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.blip();
+        if (QF.Net && QF.Net.teacherDeleteVoucher) QF.Net.teacherDeleteVoucher(btn.dataset.vid);
+      });
+    });
+    const addBtn = view.querySelector('#lbVSaveBtn');
+    if (addBtn) {
+      onTap(addBtn, () => {
+        const title = (view.querySelector('#lbVTitle')?.value || '').trim();
+        if (!title) {
+          QF.Audio.wrong();
+          view.querySelector('#lbVTitle')?.focus();
+          return;
+        }
+        QF.Audio.select();
+        if (QF.Net && QF.Net.teacherUpsertVoucher) {
+          QF.Net.teacherUpsertVoucher({
+            icon: (view.querySelector('#lbVIcon')?.value || '🎁').trim() || '🎁',
+            title,
+            cost: Number(view.querySelector('#lbVCost')?.value) || 500,
+            desc: (view.querySelector('#lbVDesc')?.value || '').trim() || 'Teacher-approved classroom reward!'
+          });
+        }
+      });
+    }
+  }
+
   function initTitleScreen() {
     initStudentAndBossControls();
     renderTopicControls();
@@ -1956,10 +2227,14 @@ QF.UI = (() => {
         }
       } else if (evt.t === 'auth_logged_out' || evt.t === 'auth_invalid') {
         teacherAccountsCache = [];
+        myRedemptionsCache = [];
+        teacherVouchersData = { vouchers: [], redemptions: [] };
         pinResetTarget = null;
         lbAccNoticeMsg = '';
+        lbVoucherNoticeMsg = '';
         syncProfileHeader();
         syncTeacherModalUI();
+        renderHubHero();
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
       } else if (evt.t === 'account_state') {
         if (evt.account) applyAccountToSettings(evt.account);
@@ -1972,6 +2247,24 @@ QF.UI = (() => {
           setTimeout(() => $('rewardsBtn')?.classList.remove('pulse-gift'), 3000);
         }
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'vouchers_state') {
+        vouchersCache = Array.isArray(evt.vouchers) ? evt.vouchers : [];
+        myRedemptionsCache = Array.isArray(evt.myRedemptions) ? evt.myRedemptions : [];
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'voucher_redeemed') {
+        if (QF.Audio.win) QF.Audio.win();
+        if ($('rmNotice') && evt.ticket) {
+          $('rmNotice').textContent = `🎟️ Redeemed "${evt.ticket.title}"! Show this pass to your teacher for approval.`;
+          $('rmNotice').style.display = 'block';
+        }
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'teacher_vouchers') {
+        teacherVouchersData = {
+          vouchers: Array.isArray(evt.vouchers) ? evt.vouchers : [],
+          redemptions: Array.isArray(evt.redemptions) ? evt.redemptions : []
+        };
+        vouchersCache = teacherVouchersData.vouchers.slice();
+        if (activeLbTab === 'vouchers') renderTeacherVouchers();
       } else if (evt.t === 'reward_claimed') {
         if (evt.account) applyAccountToSettings(evt.account);
         if (QF.Audio.win) QF.Audio.win();
@@ -1993,18 +2286,27 @@ QF.UI = (() => {
         QF.Audio.wrong();
       } else if (evt.t === 'teacher_logged_out') {
         teacherAccountsCache = [];
+        teacherVouchersData = { vouchers: [], redemptions: [] };
         pinResetTarget = null;
         lbAccNoticeMsg = '';
+        lbVoucherNoticeMsg = '';
         syncTeacherModalUI();
       } else if (evt.t === 'teacher_accounts') {
         renderTeacherAccounts(evt.accounts || []);
       } else if (evt.t === 'teacher_action_ok') {
         QF.Audio.select();
-        renderTeacherAccounts(teacherAccountsCache, evt.message || '');
+        if (activeLbTab === 'vouchers') renderTeacherVouchers(evt.message || '');
+        else renderTeacherAccounts(teacherAccountsCache, evt.message || '');
       } else if (evt.t === 'unavailable' || evt.t === 'err') {
         if ($('leaderboardModal')?.classList.contains('show') && activeLbTab === 'accounts') {
           lbAccNoticeMsg = evt.message || 'Action failed.';
           renderTeacherAccounts(teacherAccountsCache, lbAccNoticeMsg);
+        } else if ($('leaderboardModal')?.classList.contains('show') && activeLbTab === 'vouchers') {
+          lbVoucherNoticeMsg = evt.message || 'Action failed.';
+          renderTeacherVouchers(lbVoucherNoticeMsg);
+        } else if ($('rewardsModal')?.classList.contains('show') && $('rmNotice')) {
+          $('rmNotice').textContent = '⚠ ' + (evt.message || 'Action failed.');
+          $('rmNotice').style.display = 'block';
         }
         clearQuickFallbackTimer();
         const warn = $('onlineWarn');

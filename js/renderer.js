@@ -1190,6 +1190,13 @@ QF.Renderer = (() => {
     if (!img) return;
 
     const aspect = (img.naturalWidth || 360) / (img.naturalHeight || 400);
+    const skinItem = (() => {
+      const sId = sideState && sideState.cosmeticSkin;
+      if (!sId || sId === 'skin_classic') return null;
+      const list = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.SHOP_ITEMS) || [];
+      return list.find(it => it.id === sId && it.kind === 'skin') || null;
+    })();
+    const skinFilter = (skinItem && skinItem.filter) ? skinItem.filter : '';
     const awakenScale = actor.awakened ? 1.06 : 1.0;
     const archScale = fighter.archetype === 'defense' ? 1.04 : 1.0;
     let drawH = spriteHeight * (pose === 'attack' ? 1.07 : pose === 'skill' ? 1.05 : 1.0) * awakenScale * archScale;
@@ -1396,17 +1403,25 @@ QF.Renderer = (() => {
     const stretchX = 1 - idleBob * 0.015 + (actor.scaleXOffset || 0);
     ctx.scale(facing * stretchX, stretchY);
 
-    if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0)) {
-      ctx.shadowColor = fighter.glow;
+    if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0) || skinItem) {
+      ctx.shadowColor = (skinItem && skinItem.color) ? skinItem.color : fighter.glow;
       ctx.shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
     }
+    if (skinFilter) ctx.filter = skinFilter;
     ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+    if (skinFilter) ctx.filter = 'none';
 
     if (actor.flash > 0 || actor.transformTimer > 0) {
       const flashAlpha = Math.max(actor.flash, actor.transformTimer > 0 ? Math.min(0.85, actor.transformTimer) : 0);
       drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, flashAlpha));
     }
     ctx.restore();
+
+    // Floating Battle Companion Pet (hovering behind fighter shoulder)
+    const petId = actor.state !== 'ko' && sideState && sideState.cosmeticPet;
+    if (petId && petId !== 'pet_none') {
+      drawCompanionPet(ctx, petId, sx, floorY, drawH, facing, time, (sideState && sideState.petCheerTimer) || 0);
+    }
 
     // Wrong answer guard flash
     if (actor.blockTimer > 0) {
@@ -1423,6 +1438,74 @@ QF.Renderer = (() => {
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  function drawCompanionPet(c, petId, sx, floorY, drawH, facing, time, cheerTimer) {
+    const cheer = Math.max(0, Math.min(1, cheerTimer || 0));
+    const bob = Math.sin(time * (cheer > 0 ? 14 : 4.2)) * (cheer > 0 ? 9 : 6) - cheer * 14;
+    const px = sx - facing * drawH * 0.42;
+    const py = floorY - drawH * 0.72 + bob;
+    const r = Math.max(13, Math.min(24, drawH * 0.085)) * (1 + cheer * 0.16);
+    c.save();
+    c.translate(px, py);
+    c.scale(facing, 1);
+    c.lineWidth = 2.2;
+    c.strokeStyle = '#070a18';
+    if (petId === 'pet_drone') {
+      c.shadowColor = '#00e5ff'; c.shadowBlur = 14;
+      c.fillStyle = '#0f172a';
+      c.beginPath(); c.roundRect(-r, -r * 0.65, r * 2, r * 1.3, r * 0.45); c.fill(); c.stroke();
+      c.fillStyle = '#00e5ff';
+      c.beginPath(); c.arc(r * 0.22, 0, r * 0.36, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#38bdf8'; c.beginPath(); c.moveTo(-r * 0.6, -r * 0.8); c.lineTo(r * 0.6, -r * 0.8); c.stroke();
+    } else if (petId === 'pet_cat') {
+      c.shadowColor = '#facc15'; c.shadowBlur = 12;
+      c.fillStyle = '#fffbeb';
+      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-r * 0.7, -r * 0.5); c.lineTo(-r * 0.45, -r * 1.25); c.lineTo(-r * 0.05, -r * 0.85);
+      c.moveTo(r * 0.7, -r * 0.5); c.lineTo(r * 0.45, -r * 1.25); c.lineTo(r * 0.05, -r * 0.85);
+      c.fillStyle = '#fb7185'; c.fill(); c.stroke();
+      c.fillStyle = '#facc15'; c.beginPath(); c.arc(0, r * 0.55, r * 0.36, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#0f172a'; c.beginPath(); c.arc(-r * 0.3, -r * 0.1, 2.2, 0, Math.PI * 2); c.arc(r * 0.3, -r * 0.1, 2.2, 0, Math.PI * 2); c.fill();
+    } else if (petId === 'pet_note') {
+      c.shadowColor = '#f472b6'; c.shadowBlur = 14;
+      c.fillStyle = '#ec4899';
+      c.beginPath(); c.arc(-r * 0.35, r * 0.35, r * 0.48, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.arc(r * 0.45, r * 0.18, r * 0.44, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.strokeStyle = '#f9a8d4'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(0, r * 0.35); c.lineTo(0, -r * 0.85); c.lineTo(r * 0.8, -r); c.lineTo(r * 0.8, r * 0.18); c.stroke();
+    } else if (petId === 'pet_owl') {
+      c.shadowColor = '#a855f7'; c.shadowBlur = 14;
+      c.fillStyle = '#4c1d95';
+      c.beginPath(); c.ellipse(0, 0, r * 0.9, r, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.arc(-r * 0.32, -r * 0.12, r * 0.28, 0, Math.PI * 2); c.arc(r * 0.32, -r * 0.12, r * 0.28, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#020617';
+      c.beginPath(); c.arc(-r * 0.32, -r * 0.12, 2.4, 0, Math.PI * 2); c.arc(r * 0.32, -r * 0.12, 2.4, 0, Math.PI * 2); c.fill();
+    } else if (petId === 'pet_fox') {
+      c.shadowColor = '#38bdf8'; c.shadowBlur = 16;
+      c.fillStyle = '#38bdf8';
+      c.beginPath(); c.moveTo(-r * 0.9, -r * 0.2); c.lineTo(0, r * 0.85); c.lineTo(r * 0.9, -r * 0.2); c.lineTo(r * 0.55, -r * 1.15); c.lineTo(0, -r * 0.55); c.lineTo(-r * 0.55, -r * 1.15); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#fef08a';
+      c.beginPath(); c.arc(-r * 0.25, -r * 0.1, 2.6, 0, Math.PI * 2); c.arc(r * 0.25, -r * 0.1, 2.6, 0, Math.PI * 2); c.fill();
+    } else if (petId === 'pet_dragon') {
+      c.shadowColor = '#f97316'; c.shadowBlur = 16;
+      c.fillStyle = '#dc2626';
+      c.beginPath(); c.moveTo(-r * 1.25, -r * 0.35); c.lineTo(-r * 0.35, -r * 0.1); c.lineTo(-r * 0.9, r * 0.55); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = '#f97316';
+      c.beginPath(); c.ellipse(0, 0, r * 0.85, r * 0.72, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = '#facc15';
+      c.beginPath(); c.moveTo(0, -r * 0.65); c.lineTo(-r * 0.2, -r * 1.2); c.lineTo(r * 0.25, -r * 0.65); c.closePath(); c.fill();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.arc(r * 0.32, -r * 0.14, 2.8, 0, Math.PI * 2); c.fill();
+    }
+    if (cheer > 0) {
+      c.fillStyle = '#fde047';
+      c.font = `900 ${Math.round(r * 0.75)}px sans-serif`;
+      c.textAlign = 'center';
+      c.fillText('★', 0, -r * 1.45);
+    }
+    c.restore();
   }
 
   function drawArenaEventOverlay(ev, w, h, m, time) {

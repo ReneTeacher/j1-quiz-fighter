@@ -385,6 +385,26 @@ QF.Net = (() => {
         emit({ t: 'teacher_action_ok', message: msg.message || '' });
         return;
       }
+      if (msg.t === 'vouchers_state') {
+        emit({
+          t: 'vouchers_state',
+          vouchers: Array.isArray(msg.vouchers) ? msg.vouchers : [],
+          myRedemptions: Array.isArray(msg.myRedemptions) ? msg.myRedemptions : []
+        });
+        return;
+      }
+      if (msg.t === 'voucher_redeemed') {
+        emit({ t: 'voucher_redeemed', ticket: msg.ticket || null });
+        return;
+      }
+      if (msg.t === 'teacher_vouchers') {
+        emit({
+          t: 'teacher_vouchers',
+          vouchers: Array.isArray(msg.vouchers) ? msg.vouchers : [],
+          redemptions: Array.isArray(msg.redemptions) ? msg.redemptions : []
+        });
+        return;
+      }
 
       if (msg.t === 'room_ready') {
         role = msg.side === 1 ? 'guest' : 'host';
@@ -666,9 +686,12 @@ QF.Net = (() => {
       canClaimDaily: true,
       today,
       missions,
-      ownedItems: ['aura_none', 'title_rookie'],
+      ownedItems: ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
       equippedAura: 'aura_none',
       equippedTitle: 'title_rookie',
+      equippedSkin: 'skin_classic',
+      equippedPet: 'pet_none',
+      equippedFinisher: 'fin_classic',
       titleName: 'Grammar Rookie',
       badges: [],
       stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
@@ -708,6 +731,9 @@ QF.Net = (() => {
         ownedItems: allIds,
         equippedAura: 'aura_dragon',
         equippedTitle: 'title_teacher',
+        equippedSkin: 'skin_gold',
+        equippedPet: 'pet_dragon',
+        equippedFinisher: 'fin_legend',
         titleName: 'Master Teacher',
         badges: (prog.BADGES || []).map(b => b.id),
         stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
@@ -782,6 +808,52 @@ QF.Net = (() => {
     if (!userKey) return;
     if (isServerAvailable()) {
       rawSend({ t: 'teacher_delete_account', userKey });
+    }
+  }
+
+  function requestVouchers() {
+    const def = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.DEFAULT_VOUCHERS) || [];
+    if (isServerAvailable()) {
+      rawSend({ t: 'get_vouchers', token: authToken });
+    } else {
+      emit({ t: 'vouchers_state', vouchers: def, myRedemptions: [] });
+    }
+  }
+
+  function redeemVoucher(voucherId) {
+    if (!voucherId) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'redeem_voucher', token: authToken, voucherId });
+    }
+  }
+
+  function teacherGetVouchers() {
+    const def = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.DEFAULT_VOUCHERS) || [];
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_get_vouchers' });
+    } else {
+      emit({ t: 'teacher_vouchers', vouchers: def, redemptions: [] });
+    }
+  }
+
+  function teacherUpsertVoucher(voucher) {
+    if (!voucher) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_upsert_voucher', voucher });
+    }
+  }
+
+  function teacherDeleteVoucher(voucherId) {
+    if (!voucherId) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_delete_voucher', voucherId });
+    }
+  }
+
+  function teacherResolveRedemption(ticketId, action) {
+    if (!ticketId) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_resolve_redemption', ticketId, action });
     }
   }
 
@@ -899,6 +971,12 @@ QF.Net = (() => {
     teacherResetStudentPin,
     teacherGrantCoins,
     teacherDeleteAccount,
+    requestVouchers,
+    redeemVoucher,
+    teacherGetVouchers,
+    teacherUpsertVoucher,
+    teacherDeleteVoucher,
+    teacherResolveRedemption,
     getInviteUrl,
     parseRoomFromQuery,
     onEvent

@@ -515,6 +515,9 @@ QF.Battle = (() => {
         damageDealt: s.damageDealt,
         maxCombo: s.maxCombo,
         cosmeticAura: s.cosmeticAura || 'aura_none',
+        cosmeticSkin: s.cosmeticSkin || 'skin_classic',
+        cosmeticPet: s.cosmeticPet || 'pet_none',
+        cosmeticFinisher: s.cosmeticFinisher || 'fin_classic',
         missedQuestions: i === 1 ? (s.missedQuestions || []).slice(0, 20) : [],
         question: i === 1 ? s.question : null,
         roster: s.roster.map(r => ({
@@ -771,6 +774,10 @@ QF.Battle = (() => {
         side,
         name: p.name || (side === 0 ? 'TEAM ALPHA' : 'TEAM BRAVO'),
         cosmeticAura: (side === localIdx && acc && acc.equippedAura) ? acc.equippedAura : 'aura_none',
+        cosmeticSkin: (side === localIdx && acc && acc.equippedSkin) ? acc.equippedSkin : 'skin_classic',
+        cosmeticPet: (side === localIdx && acc && acc.equippedPet) ? acc.equippedPet : 'pet_none',
+        cosmeticFinisher: (side === localIdx && acc && acc.equippedFinisher) ? acc.equippedFinisher : 'fin_classic',
+        petCheerTimer: 0,
         roster,
         activeIdx: 0,
         fighter: lead.fighter,
@@ -1736,7 +1743,7 @@ QF.Battle = (() => {
         const nextMember = loserSide.roster[nextIdx];
         const m = QF.Renderer.getArenaMetrics();
         QF.Audio.ko();
-        QF.Effects.triggerKO(match.actors[loserIdx].x, m.hitY, match.actors[winnerIdx].fighter.color);
+        QF.Effects.triggerKO(match.actors[loserIdx].x, m.hitY, match.actors[winnerIdx].fighter.color, match.sides[winnerIdx].cosmeticFinisher);
         QF.UI.showBanner(`TAG IN: ${nextMember.fighter.short}!`, 1200, true);
         tagSwitch(loserIdx, nextIdx, true);
 
@@ -1974,6 +1981,7 @@ QF.Battle = (() => {
       }
 
       if (QF.Audio.fighterAttack) QF.Audio.fighterAttack(f.id, isSuper);
+      s.petCheerTimer = 1.25;
       if (QF.Effects.spawnChakraOrbs) {
         QF.Effects.spawnChakraOrbs(actor.x, m.arenaTop + 20, actor.x, m.floorY - m.spriteHeight * 0.14, f.color, f.glow, speedRatio > 0.65 ? 10 : 6);
       }
@@ -2447,6 +2455,7 @@ QF.Battle = (() => {
       actor.state = 'hit';
       actor.animPhase = 'recoil';
       actor.animTimer = 0;
+      actor.animOpts = { dir: sideIdx === 0 ? -1 : 1, heavy: false, isKO: s.hp <= 0 };
       checkOneMoreThing(sideIdx);
       if (s.hp <= 0) {
         QF.UI.updateBattleHUD(match);
@@ -3070,7 +3079,7 @@ QF.Battle = (() => {
       match.sides[0].wins = 1;
       if (!match.isBossSolo) match.sides[1].wins = 1;
       QF.Audio.ko();
-      QF.Effects.triggerKO(match.boss.x, m.hitY, match.sides[0].fighter.color);
+      QF.Effects.triggerKO(match.boss.x, m.hitY, match.sides[0].fighter.color, match.sides[0].cosmeticFinisher);
       if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 88);
       QF.Audio.win();
       [0, 1].forEach(i => {
@@ -3187,7 +3196,7 @@ QF.Battle = (() => {
 
     winner.wins++;
     QF.Audio.ko();
-    QF.Effects.triggerKO(loserActor.x, m.hitY, winActor.fighter.color);
+    QF.Effects.triggerKO(loserActor.x, m.hitY, winActor.fighter.color, winner.cosmeticFinisher);
     if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 56);
     QF.Effects.spawnQuoteBubble(winActor.x, m.quoteY, `${winActor.fighter.short} VICTORY!`, '#ffd23f', winnerIdx);
 
@@ -3207,7 +3216,7 @@ QF.Battle = (() => {
     QF.UI.updateBattleHUD(match);
     const koTxt = match.isRelay ? 'TEAM K.O.!' : 'K.O.!';
     QF.UI.showBanner(koTxt, 1600, true);
-    emitFX({ k: 'ko', winnerIdx, loserIdx, banner: koTxt });
+    emitFX({ k: 'ko', winnerIdx, loserIdx, banner: koTxt, finisherId: winner.cosmeticFinisher || 'fin_classic' });
     broadcastSnapshot(true);
 
     clearTimeout(roundTimerHandle);
@@ -3415,7 +3424,8 @@ QF.Battle = (() => {
       }
     } else if (actor.animPhase === 'recoil') {
       const t = actor.animTimer;
-      const knock = actor.animOpts?.heavy ? 60 : 36;
+      actor.animOpts = actor.animOpts || {};
+      const knock = actor.animOpts.heavy ? 60 : 36;
       if (!actor.animOpts.dustHit) {
         actor.animOpts.dustHit = true;
         if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, dir, '#cbd5e1', 6);
@@ -3558,6 +3568,11 @@ QF.Battle = (() => {
 
     for (const actor of match.actors) {
       updateActor(actor, dt);
+    }
+    if (match.sides) {
+      for (const sd of match.sides) {
+        if (sd && sd.petCheerTimer > 0) sd.petCheerTimer = Math.max(0, sd.petCheerTimer - dt);
+      }
     }
 
     if (match.isBossRaid && match.boss) {
@@ -3947,6 +3962,10 @@ QF.Battle = (() => {
       partStats: {},
       rawQuestion: ss.question || null,
       cosmeticAura: ss.cosmeticAura || 'aura_none',
+      cosmeticSkin: ss.cosmeticSkin || 'skin_classic',
+      cosmeticPet: ss.cosmeticPet || 'pet_none',
+      cosmeticFinisher: ss.cosmeticFinisher || 'fin_classic',
+      petCheerTimer: 0,
       correctCount: ss.correctCount || 0,
       wrongCount: ss.wrongCount || 0,
       totalAnswered: ss.totalAnswered || 0,
@@ -4103,6 +4122,9 @@ QF.Battle = (() => {
       ms.damageDealt = rs.damageDealt;
       ms.maxCombo = rs.maxCombo;
       if (rs.cosmeticAura) ms.cosmeticAura = rs.cosmeticAura;
+      if (rs.cosmeticSkin) ms.cosmeticSkin = rs.cosmeticSkin;
+      if (rs.cosmeticPet) ms.cosmeticPet = rs.cosmeticPet;
+      if (rs.cosmeticFinisher) ms.cosmeticFinisher = rs.cosmeticFinisher;
       if (Array.isArray(rs.missedQuestions) && (idx === 1 || rs.missedQuestions.length)) {
         ms.missedQuestions = rs.missedQuestions.slice();
       }
@@ -4302,7 +4324,7 @@ QF.Battle = (() => {
       if (la && fx.k === 'ko') {
         la.state = 'ko'; la.pose = 'hit'; la.animPhase = 'koFall'; la.animTimer = 0; la.animOpts = { dir: fx.winnerIdx === 0 ? 1 : -1 };
         QF.Audio.ko();
-        QF.Effects.triggerKO(la.x, m.hitY, wa ? wa.fighter.color : '#ffd23f');
+        QF.Effects.triggerKO(la.x, m.hitY, wa ? wa.fighter.color : '#ffd23f', fx.finisherId || 'fin_classic');
       } else {
         QF.Audio.win();
       }
