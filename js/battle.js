@@ -24,11 +24,17 @@ QF.Battle = (() => {
     }
   }
 
-  function fillPlainQuestion(q, replacement) {
+  function fillPlainQuestion(q, replacement, tag = '') {
     const raw = String((q && (q.esent || q.question)) || '');
     if (!/\[\[BLANK\]\]|_+/.test(raw)) return null;
+    const parts = String(replacement || '').split(/\s*(?:\.\.\.|…)\s*/).filter(Boolean);
+    const pieces = parts.length ? parts : [String(replacement || '')];
+    let bIdx = 0;
     return raw
-      .replace(/(\[\[BLANK\]\]|_+)\s*(?:\([^)]{1,30}\))?/g, replacement)
+      .replace(/(\[\[BLANK\]\]|_+)\s*(?:\([^)]{1,30}\))?/g, () => {
+        const val = pieces[Math.min(bIdx++, pieces.length - 1)];
+        return tag ? `[[${tag}]]${val}[[/${tag}]]` : val;
+      })
       .replace(/\s+/g, ' ')
       .trim();
   }
@@ -50,7 +56,8 @@ QF.Battle = (() => {
 
     const correctWord = String(rawQ.choices[rawQ.answer] || '').trim();
     const wrongs = rawQ.choices.filter((_, idx) => idx !== rawQ.answer).map(x => String(x).trim()).filter(Boolean);
-    const hasBlank = /\[\[BLANK\]\]|_+/.test(String(rawQ.esent || rawQ.question || ''));
+    const rawText = String(rawQ.esent || rawQ.question || '');
+    const hasBlank = /\[\[BLANK\]\]|_+/.test(rawText) && !/→|Which tense matches/i.test(rawText);
 
     if (!hasBlank || !wrongs.length) {
       return { q: rawQ, task: { type: 'classic', label: '🎯 RAPID STRIKE', desc: 'Hit fast to charge Break!' } };
@@ -96,7 +103,7 @@ QF.Battle = (() => {
     if (type === 'parry') {
       const isTrue = forceParry ? (Math.random() < 0.45) : (Math.random() < 0.55);
       const shown = isTrue ? correctWord : wrongs[Math.floor(Math.random() * wrongs.length)];
-      const markedSent = fillPlainQuestion(rawQ, `[[CHECK]]${shown}[[/CHECK]]`);
+      const markedSent = fillPlainQuestion(rawQ, shown, 'CHECK');
       return {
         q: {
           ...rawQ,
@@ -117,7 +124,7 @@ QF.Battle = (() => {
 
     if (type === 'fix') {
       const bugWord = wrongs[Math.floor(Math.random() * wrongs.length)];
-      const bugSent = fillPlainQuestion(rawQ, `[[BUG]]${bugWord}[[/BUG]]`);
+      const bugSent = fillPlainQuestion(rawQ, bugWord, 'BUG');
       const otherWrongs = wrongs.filter(w => w !== bugWord);
       const pool = [correctWord, ...otherWrongs.slice(0, 2)];
       for (let i = pool.length - 1; i > 0; i--) {
