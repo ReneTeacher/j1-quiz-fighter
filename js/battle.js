@@ -24,6 +24,158 @@ QF.Battle = (() => {
     }
   }
 
+  const GRAMMAR_RULE_BY_ID = {
+    T2_P3_1: 'Use the simple present with "always" for habits and routines; do not start a declarative statement with "Does".',
+    T2_P3_2: 'Question tags repeat the subject pronoun (not the noun): "The children ..., aren\'t they?"',
+    T2_P3_3: 'Adverbs of frequency (always, often, never) go AFTER the verb "to be" (am / is / are / was / were).',
+    T2_P3_4: '"Sometimes" can go at the beginning, middle (before main verb), OR end of a sentence.',
+    T2_P3_5: 'Always use the base form of the verb after "did" or "didn\'t" (Did she GO / didn\'t SEE).',
+    T2_P3_6: 'State verbs (know, believe, like, want, need, understand) are normally NOT used in continuous (-ing) tenses.',
+    T2_P3_7: 'Present continuous works with "always" to express an annoying repeated habit (She is always shouting!).',
+    T2_P3_8: 'Yes/No question with "to be" (Were they...?) is grammatical; answer with matching subject + was/were.',
+    T2_P3_9: 'Use past continuous (was/were + -ing) for the longer background action and simple past for the shorter interrupting action.',
+    T2_P3_10: 'Negative statements with "were" take "not" (weren\'t) and "when" + simple past for a sudden interruption.'
+  };
+
+  function getGrammarRuleHint(q) {
+    if (!q) return 'Check time markers (yesterday, now, every day) and subject-verb agreement!';
+    if (q.id && GRAMMAR_RULE_BY_ID[q.id]) return GRAMMAR_RULE_BY_ID[q.id];
+    const part = String(q.part || '').trim().toUpperCase();
+    const isTest2 = String(q.id || '').startsWith('T2_');
+    if (isTest2) {
+      if (part === 'P1') return 'Irregular Verbs: Check the simple past (V2) vs. base form carefully (e.g. blow -> blew, catch -> caught).';
+      if (part === 'P2A') return 'Simple Present: Singular subjects (he/she/it) add -s/-es; after do/does/don\'t use the base verb.';
+      if (part === 'P2B') return 'Simple Past: Completed past actions take V2 (-ed / irregular); after did/didn\'t use the base verb.';
+      if (part === 'P2C') return 'Mixed 5 Tenses: Match time clues — every day (Simple Present), now (Present Cont.), yesterday (Simple Past), at 8 pm (Past Cont.), tomorrow (will).';
+      if (part === 'P3') return 'Grammar Notes Check: Verify adverb placement, state verbs (not in -ing), base verb after did/didn\'t, or when/while.';
+      if (part === 'P4') return 'Tense Matching: Match the time expression ("now", "every day", "last week", "at that moment") to the exact tense.';
+      if (part === 'P5') return 'Forming Sentences: Watch positive vs. negative vs. question order (do/does/did/is/was + subject + verb).';
+      if (part === 'P6A') return 'Present vs. Continuous: Habits/state verbs -> Simple Present; happening right now -> am/is/are + -ing.';
+      if (part === 'P6B') return 'Past vs. Continuous: Completed event / "when" -> Simple Past; longer action in progress / "while" -> was/were + -ing.';
+      if (part === 'P7') return 'Word Order: Adverbs of frequency go AFTER "to be" (am/is/are) and BEFORE main verbs; end time phrases go last.';
+    }
+    if (part === 'U1') return 'Unit 1: Singular subjects (he/she/it) take +s / is / does; use base form after do/does/don\'t.';
+    if (part === 'U2') return 'Unit 2: Use am/is/are + -ing for actions happening right now; avoid -ing with state verbs (know, like).';
+    if (part === 'U3') return 'Unit 3: Simple Past (-ed or irregular V2) for finished actions; always use base form after did / didn\'t.';
+    if (part === 'U4') return 'Unit 4: Use was/were + -ing for longer background actions and when/while to connect clauses.';
+    if (part === 'U5') return 'Unit 5: Match time expressions carefully to Simple Present, Present Continuous, Simple Past, Past Continuous, or "will".';
+    if (q.hintTag) return String(q.hintTag);
+    return 'Read the time expression and subject carefully to pick the exact verb form!';
+  }
+
+  function cleanMistakePrompt(q) {
+    const raw = String((q && (q.esent || q.question)) || '').trim();
+    return raw
+      .replace(/\[\[CHECK\]\]|\[\[\/CHECK\]\]|\[\[BUG\]\]|\[\[\/BUG\]\]/g, '')
+      .replace(/\[\[BLANK\]\]/g, '_____')
+      .replace(/@@([^@]+)@@/g, '$1')
+      .replace(/==([^=]+)==/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function recordPartAttempt(s, q, isCorrect) {
+    if (!s) return;
+    if (!s.partStats) s.partStats = {};
+    const code = String((q && (q.part || q.unit)) || 'GEN').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'GEN';
+    const cur = s.partStats[code] || { correct: 0, total: 0 };
+    cur.total += 1;
+    if (isCorrect) cur.correct += 1;
+    s.partStats[code] = cur;
+  }
+
+  function recordMistake(s, chosenIdx, isTimeout) {
+    if (!s) return;
+    const baseQ = s.rawQuestion || s.question;
+    if (!baseQ || !Array.isArray(baseQ.choices)) return;
+    if (!Array.isArray(s.missedQuestions)) s.missedQuestions = [];
+    const prompt = cleanMistakePrompt(baseQ);
+    const dedupeKey = baseQ.id || prompt;
+    if (s.missedQuestions.some(m => (m.id && m.id === dedupeKey) || m.prompt === prompt)) return;
+    const correctText = String(baseQ.choices[baseQ.answer] || '').trim() || 'Answer';
+    let chosenText = 'Wrong';
+    if (isTimeout) chosenText = 'Time Out';
+    else if (s.bossTask && s.bossTask.type === 'forge') chosenText = 'Wrong Word Order';
+    else if (s.question && Array.isArray(s.question.choices) && chosenIdx >= 0 && s.question.choices[chosenIdx] !== undefined) {
+      chosenText = String(s.question.choices[chosenIdx]).trim();
+    }
+    s.missedQuestions.push({
+      id: baseQ.id || '',
+      part: baseQ.part || baseQ.unit || '',
+      partName: baseQ.partName || '',
+      pageTag: baseQ.pageTag || '',
+      prompt,
+      correctText,
+      chosenText,
+      ruleHint: getGrammarRuleHint(baseQ),
+      rawQuestion: {
+        id: baseQ.id,
+        unit: baseQ.unit,
+        part: baseQ.part,
+        partName: baseQ.partName,
+        pageTag: baseQ.pageTag,
+        book: baseQ.book,
+        exno: baseQ.exno,
+        wprompt: baseQ.wprompt,
+        hintTag: baseQ.hintTag,
+        wordbank: Array.isArray(baseQ.wordbank) ? baseQ.wordbank.slice() : undefined,
+        esent: baseQ.esent,
+        question: baseQ.question,
+        choices: baseQ.choices.slice(),
+        answer: baseQ.answer
+      }
+    });
+    if (s.missedQuestions.length > 25) s.missedQuestions.length = 25;
+  }
+
+  function buildExamSprintQuestions() {
+    const topics = Array.isArray(QF.topics) ? QF.topics : [];
+    const t2 = topics.find(t => t.short === 'TEST2') || QF.getSelectedDeck(QF.STATE.settings);
+    const pool = (t2 && Array.isArray(t2.questions) && t2.questions.length) ? t2.questions.slice() : QF.getSelectedDeck(QF.STATE.settings).questions.slice();
+    if (pool.length <= 15) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      return pool;
+    }
+    const buckets = {};
+    pool.forEach(q => {
+      const k = String(q.part || 'GEN').toUpperCase();
+      if (!buckets[k]) buckets[k] = [];
+      buckets[k].push(q);
+    });
+    Object.values(buckets).forEach(arr => {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+    });
+    const picked = [];
+    const usedIds = new Set();
+    const order = ['P1', 'P2A', 'P2B', 'P2C', 'P3', 'P4', 'P5', 'P6A', 'P6B', 'P7', 'P1', 'P5', 'P6A', 'P6B', 'P7'];
+    for (const partCode of order) {
+      if (picked.length >= 15) break;
+      const arr = buckets[partCode] || [];
+      const next = arr.find(q => !usedIds.has(q));
+      if (next) {
+        usedIds.add(next);
+        picked.push(next);
+      }
+    }
+    const leftovers = pool.filter(q => !usedIds.has(q));
+    for (let i = leftovers.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [leftovers[i], leftovers[j]] = [leftovers[j], leftovers[i]];
+    }
+    while (picked.length < 15 && leftovers.length) picked.push(leftovers.shift());
+    for (let i = picked.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [picked[i], picked[j]] = [picked[j], picked[i]];
+    }
+    return picked;
+  }
+
   function fillPlainQuestion(q, replacement, tag = '') {
     const raw = String((q && (q.esent || q.question)) || '');
     if (!/\[\[BLANK\]\]|_+/.test(raw)) return null;
@@ -172,6 +324,11 @@ QF.Battle = (() => {
       isRelay: match.isRelay,
       isBossRaid: Boolean(match.isBossRaid),
       isBossSolo: Boolean(match.isBossSolo),
+      isDrill: Boolean(match.isDrill),
+      isExamSprint: Boolean(match.isExamSprint),
+      isMistakeRetry: Boolean(match.isMistakeRetry),
+      drillIndex: match.drillIndex || 0,
+      drillTarget: match.drillTarget || 0,
       winsRequired: match.winsRequired,
       maxHp: match.maxHp,
       qTimeMax: match.qTimeMax,
@@ -254,6 +411,7 @@ QF.Battle = (() => {
         totalTimeUsed: s.totalTimeUsed,
         damageDealt: s.damageDealt,
         maxCombo: s.maxCombo,
+        missedQuestions: i === 1 ? (s.missedQuestions || []).slice(0, 20) : [],
         question: i === 1 ? s.question : null,
         roster: s.roster.map(r => ({
           id: r.fighter.id,
@@ -482,20 +640,23 @@ QF.Battle = (() => {
     return true;
   }
 
-  function startMatch() {
+  function startMatch(customOpts = null) {
     const cfg = QF.STATE.settings;
-    const sel = QF.getSelectedDeck(cfg);
+    const isDrill = Boolean(customOpts && (customOpts.isExamSprint || customOpts.isMistakeRetry) && Array.isArray(customOpts.customQuestions) && customOpts.customQuestions.length);
+    const sel = isDrill
+      ? { name: customOpts.topicLabel || (customOpts.isExamSprint ? 'Test 2 Exam Sprint (U1–U5)' : 'Mistake Notebook Drill'), questions: customOpts.customQuestions.slice() }
+      : QF.getSelectedDeck(cfg);
     if (!sel.questions.length) return;
     const deck = QF.createDeck(sel.questions);
     const { w } = QF.Renderer.getSize();
 
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
-    const isBossRaid = Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
+    const isBossRaid = !isDrill && Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
     const isBossSolo = isBossRaid && cfg.playMode === 'solo';
     const bossDef = isBossRaid ? (QF.BOSSES[cfg.bossIndex] || QF.BOSSES[0]) : null;
-    const teamSize = isBossRaid ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
-    const isRelay = !isBossRaid && teamSize > 1;
+    const teamSize = (isBossRaid || isDrill) ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
+    const isRelay = !isBossRaid && !isDrill && teamSize > 1;
     const rosters = buildTeamRosters(p0, p1, teamSize, cfg.hp);
 
     const makeSide = (side, p, roster) => {
@@ -536,6 +697,9 @@ QF.Battle = (() => {
         awakenFreeMissUsed: false,
         awakenActivations: 0,
         eliminatedChoices: [],
+        missedQuestions: [],
+        partStats: {},
+        rawQuestion: null,
         correctCount: 0,
         wrongCount: 0,
         totalTimeUsed: 0,
@@ -544,29 +708,35 @@ QF.Battle = (() => {
         maxCombo: 0,
         question: null,
         qSeq: 0,
-        qTimer: cfg.qTime,
+        qTimer: isDrill ? Math.max(25, cfg.qTime || 15) : cfg.qTime,
         lockout: 0,
         feedbackTimer: 0
       };
     };
 
     const s0 = makeSide(0, p0, rosters[0]);
-    const s1 = makeSide(1, p1, rosters[1]);
+    const s1 = makeSide(1, isDrill ? { name: 'TRAINING TARGET', fighterId: p1.fighterId } : p1, rosters[1]);
 
     const bossHp = bossDef ? (isBossSolo ? bossDef.soloHp : bossDef.coopHp) : 0;
-    const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : cfg.roundTime;
+    const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : (isDrill ? 0 : cfg.roundTime);
     match = {
       topicName: isBossRaid ? `RAID: ${bossDef.short}` : sel.name,
       deck,
       round: 1,
-      teamMode: isBossRaid ? '1v1' : (cfg.teamMode || '1v1'),
+      teamMode: (isBossRaid || isDrill) ? '1v1' : (cfg.teamMode || '1v1'),
       teamSize,
       isRelay,
       isBossRaid,
       isBossSolo,
-      winsRequired: (isRelay || isBossRaid) ? 1 : cfg.winsRequired,
+      isDrill,
+      isExamSprint: Boolean(isDrill && customOpts.isExamSprint),
+      isMistakeRetry: Boolean(isDrill && customOpts.isMistakeRetry),
+      drillQueue: isDrill ? sel.questions.slice() : null,
+      drillTarget: isDrill ? sel.questions.length : 0,
+      drillIndex: 0,
+      winsRequired: (isRelay || isBossRaid || isDrill) ? 1 : cfg.winsRequired,
       maxHp: cfg.hp,
-      qTimeMax: cfg.qTime,
+      qTimeMax: isDrill ? Math.max(25, cfg.qTime || 15) : cfg.qTime,
       roundTimeMax: bossRoundMax,
       roundTimeLeft: bossRoundMax,
       boss: bossDef ? {
@@ -616,7 +786,7 @@ QF.Battle = (() => {
     if (isHostMode()) {
       QF.Net.sendRelay({ ev: 'match_init', snap: buildSnapshot() });
     }
-    if (cfg.powerDraft !== false) {
+    if (!isDrill && cfg.powerDraft !== false) {
       startPowerDraft('OPENING POWER DRAFT — PICK 1 UPGRADE!', () => beginRound());
     } else {
       beginRound();
@@ -850,6 +1020,7 @@ QF.Battle = (() => {
       }
     }
 
+    if (match.isDrill) match.drillIndex = 0;
     if (QF.UI.initBattleHUD) QF.UI.initBattleHUD(match);
     QF.UI.clearPanels();
     QF.UI.updateBattleHUD(match);
@@ -858,9 +1029,13 @@ QF.Battle = (() => {
     } else if (match.sides[0]) {
       shiftStageWorld(match.sides[0].fighter.id, true);
     }
-    const introBanner = match.isBossRaid
-      ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
-      : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
+    const introBanner = match.isExamSprint
+      ? `⏱️ TEST 2 EXAM SPRINT — ${match.drillTarget} Qs!`
+      : match.isMistakeRetry
+        ? `🔁 MISTAKE DRILL — ${match.drillTarget} Qs!`
+        : match.isBossRaid
+          ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
+          : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     QF.UI.showBanner(introBanner, 1100);
     QF.Audio.roundStart();
     emitFX({ k: 'round_intro', banner: introBanner });
@@ -869,11 +1044,11 @@ QF.Battle = (() => {
     clearTimeout(roundTimerHandle);
     roundTimerHandle = setTimeout(() => {
       if (!match || match.phase !== 'intro') return;
-      QF.UI.showBanner('FIGHT!', 850);
+      QF.UI.showBanner(match.isDrill ? 'SPRINT GO!' : 'FIGHT!', 850);
       if (QF.Audio.fightGo) QF.Audio.fightGo();
       match.phase = 'fight';
       dealQuestion(0);
-      if (!match.isBossSolo) dealQuestion(1);
+      if (!match.isBossSolo && !match.isDrill) dealQuestion(1);
       emitFX({ k: 'fight_go' });
       broadcastSnapshot(true);
     }, 1150);
@@ -915,15 +1090,27 @@ QF.Battle = (() => {
 
   function dealQuestion(sideIdx) {
     if (!match || match.phase !== 'fight') return;
-    if (match.isBossSolo && sideIdx === 1) return;
+    if ((match.isBossSolo || match.isDrill) && sideIdx === 1) return;
     const s = match.sides[sideIdx];
     if (s.hp <= 0) return;
-    const other = match.sides[1 - sideIdx];
-    let q = match.deck.draw();
-    if (!q) return;
-    if (!match.isBossSolo && other && other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
+
+    let q;
+    if (match.isDrill) {
+      if (s.totalAnswered >= match.drillTarget || match.drillIndex >= match.drillQueue.length) {
+        finishDrill();
+        return;
+      }
+      q = match.drillQueue[match.drillIndex++];
+      QF.UI.updateClock(0, 0);
+    } else {
+      const other = match.sides[1 - sideIdx];
       q = match.deck.draw();
+      if (!q) return;
+      if (!match.isBossSolo && other && other.question && ((q.id && q.id === other.question.id) || q.question === other.question.question)) {
+        q = match.deck.draw();
+      }
     }
+    s.rawQuestion = q;
     s.qSeq = ++qSeqCounter;
     if (match.isBossRaid && match.boss) {
       const built = buildBossTask(q, match.boss, sideIdx, s.qSeq);
@@ -1452,6 +1639,23 @@ QF.Battle = (() => {
       }
     }
 
+    if (match.isDrill && loserIdx === 1) {
+      loserSide.hp = loserSide.maxHp;
+      syncActiveToRoster(loserSide);
+      const a = match.actors[1];
+      const hm = QF.Renderer.getArenaMetrics();
+      if (a) {
+        a.state = 'idle';
+        a.pose = 'idle';
+        a.x = a.homeX;
+        a.rot = 0;
+        QF.Effects.spawnRing(a.x, hm.hitY, '#38bdf8', 150, 7);
+        QF.Effects.spawnPopup(a.x, hm.popupY - 22, '🎯 TARGET RECHARGED!', '#38bdf8', 1.0);
+      }
+      QF.UI.updateBattleHUD(match);
+      return;
+    }
+
     triggerRoundKO(winnerIdx, loserIdx);
   }
 
@@ -1567,6 +1771,7 @@ QF.Battle = (() => {
     QF.UI.markAnswerFeedback(sideIdx, choiceIdx, s.question.answer, correct);
 
     if (correct) {
+      recordPartAttempt(s, s.rawQuestion || s.question, true);
       s.correctCount++;
       s.streak++;
       s.hitsLanded++;
@@ -1928,6 +2133,8 @@ QF.Battle = (() => {
       executeAttack(sideIdx, totalDmg, isSuper ? 'super' : (isHeavy ? 'heavy' : 'light'), speedBonus, { pierceShield, isCrit });
       s.feedbackTimer = isSuper ? 0.95 : 0.55;
     } else {
+      recordPartAttempt(s, s.rawQuestion || s.question, false);
+      recordMistake(s, choiceIdx, false);
       handleWrongOrTimeout(sideIdx, false);
     }
 
@@ -1952,11 +2159,14 @@ QF.Battle = (() => {
     s.totalTimeUsed += elapsed;
 
     if (!isCorrect) {
+      recordPartAttempt(s, s.rawQuestion || s.question, false);
+      recordMistake(s, -1, false);
       QF.UI.markAnswerFeedback(sideIdx, -1, 0, false);
       handleWrongOrTimeout(sideIdx, false);
       return;
     }
 
+    recordPartAttempt(s, s.rawQuestion || s.question, true);
     s.correctCount++;
     s.streak++;
     s.hitsLanded++;
@@ -2015,6 +2225,11 @@ QF.Battle = (() => {
     const actor = match.actors[sideIdx];
     const oppActor = match.actors[1 - sideIdx];
     const m = QF.Renderer.getArenaMetrics();
+
+    if (isTimeout) {
+      recordPartAttempt(s, s.rawQuestion || s.question, false);
+      recordMistake(s, -1, true);
+    }
 
     if (s.awakenTimer > 0 && s.fighter.id === 'elon' && !s.awakenFreeMissUsed) {
       s.awakenFreeMissUsed = true;
@@ -2105,7 +2320,7 @@ QF.Battle = (() => {
     }
 
     if (extraPenalty > 0) {
-      s.hp = Math.max(0, s.hp - extraPenalty);
+      s.hp = match.isDrill ? Math.max(10, s.hp - extraPenalty) : Math.max(0, s.hp - extraPenalty);
       syncActiveToRoster(s);
       actor.flash = 0.75;
       actor.pose = 'hit';
@@ -2124,7 +2339,12 @@ QF.Battle = (() => {
       }
     }
 
-    const baseLock = (s.awakenTimer > 0 && s.fighter.id === 'taylor') ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
+    if (match.isDrill && QF.UI.showPanelToast) {
+      QF.UI.showPanelToast(sideIdx, `💡 ${getGrammarRuleHint(s.rawQuestion || s.question)}`, '#fbbf24');
+    }
+    const baseLock = match.isDrill
+      ? 1.15
+      : (s.awakenTimer > 0 && s.fighter.id === 'taylor') ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
     const lockDur = baseLock + extraLock;
     s.lockout = lockDur;
     s.feedbackTimer = lockDur;
@@ -2648,8 +2868,54 @@ QF.Battle = (() => {
       total: s.totalAnswered,
       bestCombo: s.maxCombo || 0,
       bossCleared: bossCleared ? 1 : 0,
-      bossId: match.isBossRaid && match.boss ? match.boss.def.id : ''
+      bossId: match.isBossRaid && match.boss ? match.boss.def.id : '',
+      partStats: s.partStats || {}
     });
+  }
+
+  function finishDrill() {
+    if (!match || match.phase === 'matchOver') return;
+    match.phase = 'matchOver';
+    const s0 = match.sides[0];
+    const acc = s0 && s0.totalAnswered ? (s0.correctCount / s0.totalAnswered) * 100 : 0;
+    const passed = acc >= 60;
+    const { w, h } = QF.Renderer.getSize();
+    if (passed && QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 72);
+    QF.Audio.win();
+    QF.UI.clearPanels();
+    QF.UI.updateBattleHUD(match);
+    submitMatchLeaderboard(0, passed, false);
+    QF.UI.showResultScreen(match, passed ? 0 : -1);
+  }
+
+  function startExamSprint() {
+    const qs = buildExamSprintQuestions();
+    if (!qs.length) return false;
+    QF.STATE.settings.bossMode = false;
+    QF.STATE.settings.playMode = 'solo';
+    if (QF.UI && QF.UI.syncViewportMode) QF.UI.syncViewportMode();
+    if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('battle');
+    startMatch({
+      isExamSprint: true,
+      customQuestions: qs,
+      topicLabel: `Test 2 Exam Sprint (${qs.length} Qs)`
+    });
+    return true;
+  }
+
+  function startMistakeRetry(rawQuestions) {
+    const valid = (Array.isArray(rawQuestions) ? rawQuestions : []).filter(q => q && Array.isArray(q.choices) && q.choices.length >= 2);
+    if (!valid.length) return false;
+    QF.STATE.settings.bossMode = false;
+    QF.STATE.settings.playMode = 'solo';
+    if (QF.UI && QF.UI.syncViewportMode) QF.UI.syncViewportMode();
+    if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('battle');
+    startMatch({
+      isMistakeRetry: true,
+      customQuestions: valid.slice(0, 25),
+      topicLabel: `Mistake Notebook Drill (${Math.min(25, valid.length)} Qs)`
+    });
+    return true;
   }
 
   function finishBossRaid(victory) {
@@ -3060,12 +3326,12 @@ QF.Battle = (() => {
 
     if (match.phase === 'fight') {
       match.roundFightElapsed = (match.roundFightElapsed || 0) + rawDt;
-      if (!match.isBossRaid && !match.clashTriggeredThisRound && match.roundFightElapsed >= 22 && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
+      if (!match.isDrill && !match.isBossRaid && !match.clashTriggeredThisRound && match.roundFightElapsed >= 22 && match.sides[0].hp > 0 && match.sides[1].hp > 0) {
         match.clashTriggeredThisRound = true;
         triggerGoldenClash();
         return;
       }
-      if (!match.isBossRaid && QF.STATE.settings.arenaEvents !== false && Array.isArray(QF.ARENA_EVENTS) && QF.ARENA_EVENTS.length) {
+      if (!match.isDrill && !match.isBossRaid && QF.STATE.settings.arenaEvents !== false && Array.isArray(QF.ARENA_EVENTS) && QF.ARENA_EVENTS.length) {
         if (match.arenaEvent) {
           match.arenaEvent.timer = Math.max(0, match.arenaEvent.timer - rawDt);
           if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
@@ -3374,6 +3640,9 @@ QF.Battle = (() => {
       awakenMax: ss.awakenMax || 14,
       awakenActivations: ss.awakenActivations || 0,
       eliminatedChoices: Array.isArray(ss.eliminatedChoices) ? ss.eliminatedChoices.slice() : [],
+      missedQuestions: Array.isArray(ss.missedQuestions) ? ss.missedQuestions.slice() : [],
+      partStats: {},
+      rawQuestion: ss.question || null,
       correctCount: ss.correctCount || 0,
       wrongCount: ss.wrongCount || 0,
       totalAnswered: ss.totalAnswered || 0,
@@ -3529,6 +3798,9 @@ QF.Battle = (() => {
       ms.totalTimeUsed = rs.totalTimeUsed;
       ms.damageDealt = rs.damageDealt;
       ms.maxCombo = rs.maxCombo;
+      if (Array.isArray(rs.missedQuestions) && (idx === 1 || rs.missedQuestions.length)) {
+        ms.missedQuestions = rs.missedQuestions.slice();
+      }
       if (Array.isArray(rs.roster)) {
         ms.roster = rs.roster.map(rr => ({
           fighter: QF.FIGHTERS.find(x => x.id === rr.id) || f,
@@ -3748,6 +4020,9 @@ QF.Battle = (() => {
 
   return {
     startMatch,
+    startExamSprint,
+    startMistakeRetry,
+    getGrammarRuleHint,
     startGuestMatch,
     applyRemoteSnapshot,
     handleRemoteAction,

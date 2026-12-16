@@ -65,6 +65,16 @@
         </div>
 
         <div class="hub-modes-col">
+          <button id="startSprintBtn" class="mode-card mc-sprint" type="button">
+            <span class="mc-icon">⏱️</span>
+            <span class="mc-body">
+              <span class="mc-tag">DEC 28 TEST PREP • 15-Q SOLO BLITZ</span>
+              <b>TEST 2 EXAM SPRINT</b>
+              <small>All 10 Worksheet Parts (P1–P7) + Instant Mistake Notebook</small>
+            </span>
+            <span class="mc-go">SPRINT →</span>
+          </button>
+
           <button id="goVersusBtn" class="mode-card mc-versus" type="button">
             <span class="mc-icon">⚔️</span>
             <span class="mc-body">
@@ -422,8 +432,10 @@
 
       <div id="resStats" class="res-stats"></div>
       <div id="bossLoreCard" class="boss-lore-card" style="display:none"></div>
+      <div id="resMistakes" class="res-mistakes" style="display:none"></div>
 
       <div class="res-btns">
+        <button id="retryMistakesBtn" class="btn big retry-btn" type="button" style="display:none">🔁 RETRY MY MISTAKES</button>
         <button id="rematchBtn" class="btn big" type="button">REMATCH</button>
         <button id="reselectBtn" class="btn big alt" type="button">CHANGE FIGHTERS</button>
         <button id="resLeaderboardBtn" class="btn big alt" type="button">🏆 HALL OF FAME</button>
@@ -594,11 +606,24 @@
               <button id="joinRoomBtn" class="btn alt" type="button">JOIN</button>
             </div>
           </div>
+          <div id="openRoomsBox" class="open-rooms-box">
+            <div class="or-head">
+              <span>🏟️ OPEN CLASSROOM ROOMS</span>
+              <button id="refreshRoomsBtn" class="btn small alt" type="button">↻ REFRESH</button>
+            </div>
+            <div id="openRoomsList" class="open-rooms-list">
+              <div class="or-empty">No open rooms right now — create one or tap Quick Match!</div>
+            </div>
+          </div>
         </div>
         <div id="onlineWaitBox" class="online-wait" style="display:none">
           <div id="onlineRoomCode" class="online-code">----</div>
           <div id="onlineStatusMsg" class="online-status">Waiting for rival...</div>
           <button id="copyInviteBtn" class="btn alt" type="button" style="display:none">📋 COPY INVITE LINK</button>
+          <div id="quickFallbackBox" class="quick-fallback-box" style="display:none">
+            <span>No classmate online yet — want to practice Solo instead?</span>
+            <button id="quickFallbackSoloBtn" class="btn small" type="button">🤖 PLAY SOLO INSTEAD</button>
+          </div>
           <button id="onlineCancelBtn" class="btn small alt" type="button">CANCEL</button>
         </div>
       </div>
@@ -611,9 +636,11 @@
           <button id="profileCloseBtn" class="btn small" type="button">✕</button>
         </div>
         <div class="profile-form">
+          <div id="profileWelcome" class="pf-welcome" style="display:none">👋 Welcome to Quiz Fighter! Enter your name &amp; class to save your Grammar Test 2 scores &amp; climb the Hall of Fame.</div>
           <div class="pf-row">
             <label for="studentNameInput">STUDENT NAME</label>
             <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
+            <div id="profileErr" class="pf-err" style="display:none"></div>
           </div>
           <div class="pf-row">
             <label for="studentClassSelect">CLASS TRACK</label>
@@ -633,6 +660,7 @@
             </select>
           </div>
           <button id="profileSaveBtn" class="btn big" type="button">✓ SAVE PROFILE</button>
+          <button id="profileSkipBtn" class="btn small alt pf-skip-btn" type="button">📺 CLASSROOM BOARD (SKIP)</button>
         </div>
       </div>
     </div>
@@ -648,6 +676,7 @@
           <div id="lbTabs" class="seg compact">
             <button type="button" class="on" data-tab="classes">🏫 CLASS RANKINGS</button>
             <button type="button" data-tab="players">⭐ TOP PLAYERS</button>
+            <button type="button" data-tab="analytics" id="lbAnalyticsTab" style="display:none">📊 WEAKNESS RADAR</button>
           </div>
           <select id="lbFilterClass" class="lb-filter" aria-label="Filter by class" style="display:none">
             <option value="all">ALL CLASSES</option>
@@ -717,6 +746,7 @@
 
         <div id="lbClassView" class="lb-class-view"></div>
         <div id="lbPlayerView" class="lb-player-view" style="display:none"></div>
+        <div id="lbAnalyticsView" class="lb-analytics-view" style="display:none"></div>
         <div class="lb-footer">
           <span class="lb-hint">Earn points in Solo, 2P Board, Online VS & Boss Raids!</span>
           <div class="lb-foot-btns">

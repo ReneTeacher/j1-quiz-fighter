@@ -11,8 +11,39 @@ QF.Net = (() => {
   let localName = 'STUDENT';
   let pendingQueue = [];
   let listeners = [];
+  let openRooms = [];
   let teacherToken = '';
   const LB_CACHE_KEY = 'qf_leaderboard_v1';
+
+  const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
+
+  function isUnsafeName(raw) {
+    const s = String(raw || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    const collapsed = s.toLowerCase()
+      .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a')
+      .replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's')
+      .replace(/[^a-z0-9]+/g, '');
+    if (!collapsed) return false;
+    return UNSAFE_NAME_RE.test(collapsed) || UNSAFE_NAME_RE.test(s.toLowerCase());
+  }
+
+  function sanitizeName(raw, fallback = 'HERO', maxLen = 20) {
+    const cleaned = String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned || !/[a-z0-9]/i.test(cleaned) || isUnsafeName(cleaned)) return fallback;
+    return cleaned.slice(0, maxLen) || fallback;
+  }
+
+  function buildLocalAnalyticsList(map) {
+    if (!map || typeof map !== 'object') return [];
+    return Object.entries(map)
+      .map(([part, v]) => {
+        const total = Math.max(0, Number(v && v.total) || 0);
+        const correct = Math.max(0, Math.min(total, Number(v && v.correct) || 0));
+        return { part, correct, total, accuracy: total > 0 ? Math.round((correct / total) * 100) : 0 };
+      })
+      .filter(item => item.total > 0)
+      .sort((a, b) => (a.accuracy - b.accuracy) || (b.total - a.total) || a.part.localeCompare(b.part));
+  }
 
   function getEmptyClasses() {
     const sc = (window.QF && window.QF.SCHOOL_CLASSES) || {
@@ -31,7 +62,7 @@ QF.Net = (() => {
         if (parsed && parsed.classes && Array.isArray(parsed.players)) return parsed;
       }
     } catch (_) {}
-    return { classes: getEmptyClasses(), players: [], totalMatches: 0, updatedAt: Date.now() };
+    return { classes: getEmptyClasses(), players: [], analytics: { all: [], byClass: {} }, totalMatches: 0, updatedAt: Date.now() };
   }
 
   function saveLocalLeaderboard(data) {
@@ -48,7 +79,7 @@ QF.Net = (() => {
       streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
     };
     const allCls = [...sc.original, ...sc.streaming];
-    const name = String(entry.name || 'HERO').trim().slice(0, 20) || 'HERO';
+    const name = sanitizeName(entry.name, 'HERO', 20);
     const className = allCls.includes(entry.className) ? entry.className : 'Junior 1A';
     const pts = Math.max(0, Math.round(Number(entry.points) || 0));
     const wins = Number(entry.wins) ? 1 : 0;
@@ -101,6 +132,27 @@ QF.Net = (() => {
 
     data.classes.original = updateTrack(data.classes.original || getEmptyClasses().original);
     data.classes.streaming = updateTrack(data.classes.streaming || getEmptyClasses().streaming);
+
+    if (entry.partStats && typeof entry.partStats === 'object') {
+      const psRaw = data.partStatsRaw || { all: {}, byClass: {} };
+      psRaw.all = psRaw.all || {};
+      psRaw.byClass = psRaw.byClass || {};
+      psRaw.byClass[className] = psRaw.byClass[className] || {};
+      for (const [k, v] of Object.entries(entry.partStats)) {
+        const code = String(k || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+        if (!code || !v || typeof v !== 'object') continue;
+        const tot = Math.max(0, Math.min(100, Math.round(Number(v.total) || 0)));
+        const cor = Math.max(0, Math.min(tot, Math.round(Number(v.correct) || 0)));
+        if (tot <= 0) continue;
+        psRaw.all[code] = { correct: ((psRaw.all[code] && psRaw.all[code].correct) || 0) + cor, total: ((psRaw.all[code] && psRaw.all[code].total) || 0) + tot };
+        psRaw.byClass[className][code] = { correct: ((psRaw.byClass[className][code] && psRaw.byClass[className][code].correct) || 0) + cor, total: ((psRaw.byClass[className][code] && psRaw.byClass[className][code].total) || 0) + tot };
+      }
+      data.partStatsRaw = psRaw;
+      const byClass = {};
+      allCls.forEach(c => { byClass[c] = buildLocalAnalyticsList(psRaw.byClass[c]); });
+      data.analytics = { all: buildLocalAnalyticsList(psRaw.all), byClass };
+    }
+
     saveLocalLeaderboard(data);
     return data;
   }
@@ -193,6 +245,12 @@ QF.Net = (() => {
       if (msg.t === 'leaderboard') {
         if (msg.data) saveLocalLeaderboard(msg.data);
         emit({ t: 'leaderboard', data: msg.data || loadLocalLeaderboard() });
+        return;
+      }
+
+      if (msg.t === 'open_rooms') {
+        openRooms = Array.isArray(msg.rooms) ? msg.rooms : [];
+        emit({ t: 'open_rooms', rooms: openRooms.slice() });
         return;
       }
 
@@ -315,6 +373,13 @@ QF.Net = (() => {
     return cached;
   }
 
+  function requestOpenRooms() {
+    if (isServerAvailable()) {
+      rawSend({ t: 'get_open_rooms' });
+    }
+    return openRooms.slice();
+  }
+
   function getCachedLeaderboard() {
     return loadLocalLeaderboard();
   }
@@ -407,7 +472,7 @@ QF.Net = (() => {
       rawSend({ t: 'teacher_reset_leaderboard' });
       return;
     }
-    const data = { classes: getEmptyClasses(), players: [], totalMatches: 0, updatedAt: Date.now() };
+    const data = { classes: getEmptyClasses(), players: [], analytics: { all: [], byClass: {} }, totalMatches: 0, updatedAt: Date.now() };
     saveLocalLeaderboard(data);
     emit({ t: 'leaderboard', data });
   }
@@ -463,7 +528,11 @@ QF.Net = (() => {
     sendAction,
     submitScore,
     requestLeaderboard,
+    requestOpenRooms,
+    getOpenRooms: () => openRooms.slice(),
     getCachedLeaderboard,
+    isUnsafeName,
+    sanitizeName,
     isTeacher: () => Boolean(teacherToken),
     getTeacherToken: () => teacherToken,
     teacherLogin,

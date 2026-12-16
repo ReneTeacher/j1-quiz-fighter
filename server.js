@@ -46,7 +46,72 @@ const MIME_TYPES = {
 const clients = new Set();
 const rooms = new Map();
 const quickQueue = [];
-let leaderboardState = { players: {}, totalMatches: 0, updatedAt: Date.now() };
+let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
+
+const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
+
+function isUnsafeName(raw) {
+  const s = String(raw || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+  const collapsed = s.toLowerCase()
+    .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a')
+    .replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's')
+    .replace(/[^a-z0-9]+/g, '');
+  if (!collapsed) return false;
+  return UNSAFE_NAME_RE.test(collapsed) || UNSAFE_NAME_RE.test(s.toLowerCase());
+}
+
+function sanitizeStudentName(raw, fallback = 'HERO', maxLen = 20) {
+  const cleaned = String(raw || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const hasAlnum = /[a-z0-9]/i.test(cleaned);
+  if (!cleaned || !hasAlnum || isUnsafeName(cleaned)) return fallback;
+  return cleaned.slice(0, maxLen) || fallback;
+}
+
+function sanitizePartStatsMap(rawPartStats) {
+  const clean = {};
+  if (!rawPartStats || typeof rawPartStats !== 'object') return clean;
+  let count = 0;
+  for (const [k, v] of Object.entries(rawPartStats)) {
+    if (count >= 24) break;
+    const code = String(k || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+    if (!code || !v || typeof v !== 'object') continue;
+    const total = clampInt(v.total, 0, 100);
+    const correct = clampInt(v.correct, 0, total);
+    if (total > 0) {
+      clean[code] = { correct, total };
+      count++;
+    }
+  }
+  return clean;
+}
+
+function mergePartStats(targetMap, incoming) {
+  if (!targetMap || !incoming) return;
+  const clean = sanitizePartStatsMap(incoming);
+  for (const [code, stat] of Object.entries(clean)) {
+    const cur = targetMap[code] || { correct: 0, total: 0 };
+    cur.correct += stat.correct;
+    cur.total += stat.total;
+    targetMap[code] = cur;
+  }
+}
+
+function buildAnalyticsList(map) {
+  if (!map || typeof map !== 'object') return [];
+  return Object.entries(map)
+    .map(([part, v]) => {
+      const total = Math.max(0, Number(v && v.total) || 0);
+      const correct = Math.max(0, Math.min(total, Number(v && v.correct) || 0));
+      return {
+        part,
+        correct,
+        total,
+        accuracy: total > 0 ? Math.round((correct / total) * 100) : 0
+      };
+    })
+    .filter(item => item.total > 0)
+    .sort((a, b) => (a.accuracy - b.accuracy) || (b.total - a.total) || a.part.localeCompare(b.part));
+}
 
 function clampInt(val, min, max) {
   const n = Math.round(Number(val) || 0);
@@ -111,6 +176,35 @@ function upstashRequest(pathname, bodyStr, cb) {
   }
 }
 
+function normalizePartStatsState(rawPs) {
+  const out = { all: {}, byClass: {} };
+  if (!rawPs || typeof rawPs !== 'object') return out;
+  if (rawPs.all && typeof rawPs.all === 'object') {
+    for (const [code, val] of Object.entries(rawPs.all)) {
+      const c = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+      if (!c || !val || typeof val !== 'object') continue;
+      const total = Math.max(0, Math.round(Number(val.total) || 0));
+      const correct = Math.max(0, Math.min(total, Math.round(Number(val.correct) || 0)));
+      if (total > 0) out.all[c] = { correct, total };
+    }
+  }
+  if (rawPs.byClass && typeof rawPs.byClass === 'object') {
+    for (const cls of ALL_CLASSES) {
+      const src = rawPs.byClass[cls];
+      if (!src || typeof src !== 'object') continue;
+      out.byClass[cls] = {};
+      for (const [code, val] of Object.entries(src)) {
+        const c = String(code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+        if (!c || !val || typeof val !== 'object') continue;
+        const total = Math.max(0, Math.round(Number(val.total) || 0));
+        const correct = Math.max(0, Math.min(total, Math.round(Number(val.correct) || 0)));
+        if (total > 0) out.byClass[cls][c] = { correct, total };
+      }
+    }
+  }
+  return out;
+}
+
 function loadLeaderboard() {
   try {
     if (fs.existsSync(LEADERBOARD_FILE)) {
@@ -119,6 +213,7 @@ function loadLeaderboard() {
         leaderboardState = {
           players: parsed.players,
           totalMatches: Number(parsed.totalMatches) || 0,
+          partStats: normalizePartStatsState(parsed.partStats),
           updatedAt: Number(parsed.updatedAt) || Date.now()
         };
       }
@@ -136,6 +231,7 @@ function loadLeaderboard() {
             leaderboardState = {
               players: remote.players,
               totalMatches: Number(remote.totalMatches) || 0,
+              partStats: normalizePartStatsState(remote.partStats),
               updatedAt: Number(remote.updatedAt) || Date.now()
             };
             try {
@@ -161,7 +257,7 @@ function saveLeaderboard() {
 
 function recordScore(raw) {
   if (!raw || typeof raw !== 'object') return;
-  const cleanStudent = String(raw.name || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20) || 'HERO';
+  const cleanStudent = sanitizeStudentName(raw.name, 'HERO', 20);
   const cls = ALL_CLASSES.includes(raw.className) ? raw.className : 'Junior 1A';
   const key = `${cleanStudent.toLowerCase()}|${cls}`;
   const pts = clampInt(raw.points, 0, 5000);
@@ -203,6 +299,15 @@ function recordScore(raw) {
   leaderboardState.players[key] = cur;
   leaderboardState.totalMatches = (leaderboardState.totalMatches || 0) + 1;
   leaderboardState.updatedAt = Date.now();
+
+  if (raw.partStats && typeof raw.partStats === 'object') {
+    if (!leaderboardState.partStats) leaderboardState.partStats = { all: {}, byClass: {} };
+    if (!leaderboardState.partStats.all) leaderboardState.partStats.all = {};
+    if (!leaderboardState.partStats.byClass) leaderboardState.partStats.byClass = {};
+    if (!leaderboardState.partStats.byClass[cls]) leaderboardState.partStats.byClass[cls] = {};
+    mergePartStats(leaderboardState.partStats.all, raw.partStats);
+    mergePartStats(leaderboardState.partStats.byClass[cls], raw.partStats);
+  }
 
   const keys = Object.keys(leaderboardState.players);
   if (keys.length > 300) {
@@ -251,12 +356,22 @@ function buildLeaderboardPayload() {
     .sort((a, b) => (b.points - a.points) || (b.wins - a.wins) || (b.bossClears - a.bossClears))
     .slice(0, 100);
 
+  const ps = leaderboardState.partStats || { all: {}, byClass: {} };
+  const byClassAnalytics = {};
+  for (const c of ALL_CLASSES) {
+    byClassAnalytics[c] = buildAnalyticsList(ps.byClass && ps.byClass[c]);
+  }
+
   return {
     classes: {
       original: buildClassList(SCHOOL_CLASSES.original),
       streaming: buildClassList(SCHOOL_CLASSES.streaming)
     },
     players,
+    analytics: {
+      all: buildAnalyticsList(ps.all),
+      byClass: byClassAnalytics
+    },
     totalMatches: leaderboardState.totalMatches || 0,
     updatedAt: leaderboardState.updatedAt || Date.now()
   };
@@ -264,7 +379,7 @@ function buildLeaderboardPayload() {
 
 function teacherUpsertPlayer(raw) {
   if (!raw || typeof raw !== 'object') return false;
-  const cleanName = String(raw.name || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20);
+  const cleanName = sanitizeStudentName(raw.name, '', 20);
   if (!cleanName) return false;
   const cls = ALL_CLASSES.includes(raw.className) ? raw.className : 'Junior 1A';
   const newKey = `${cleanName.toLowerCase()}|${cls}`;
@@ -309,7 +424,7 @@ function teacherDeletePlayer(key) {
 }
 
 function teacherResetLeaderboard() {
-  leaderboardState = { players: {}, totalMatches: 0, updatedAt: Date.now() };
+  leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
   saveLeaderboard();
   return true;
 }
@@ -378,6 +493,29 @@ function broadcastStats() {
   }
 }
 
+function getOpenRoomsPayload() {
+  const list = [];
+  for (const r of rooms.values()) {
+    if (!r || !r.host || r.guest || r.host.closed) continue;
+    list.push({
+      code: r.code,
+      hostName: r.host.playerName || 'PLAYER 1',
+      teamMode: r.teamMode || '1v1',
+      bossMode: Boolean(r.bossMode),
+      bossIndex: Number(r.bossIndex) || 0,
+      createdAt: r.createdAt || Date.now()
+    });
+  }
+  return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 12);
+}
+
+function broadcastOpenRooms() {
+  const msg = { t: 'open_rooms', rooms: getOpenRoomsPayload() };
+  for (const c of clients) {
+    sendJson(c, msg);
+  }
+}
+
 function makeRoomCode() {
   for (let tries = 0; tries < 200; tries++) {
     let code = '';
@@ -411,10 +549,11 @@ function detachFromRoom(client, notifyPeer = true) {
     sendJson(peer, { t: 'peer_left', code });
   }
   rooms.delete(code);
+  broadcastOpenRooms();
 }
 
 function cleanName(raw, fallback) {
-  const s = String(raw || '').trim().toUpperCase().slice(0, 16);
+  const s = sanitizeStudentName(raw, '', 16).toUpperCase();
   return s || fallback;
 }
 
@@ -434,6 +573,11 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'get_leaderboard') {
     sendJson(client, { t: 'leaderboard', data: buildLeaderboardPayload() });
+    return;
+  }
+
+  if (msg.t === 'get_open_rooms') {
+    sendJson(client, { t: 'open_rooms', rooms: getOpenRoomsPayload() });
     return;
   }
 
@@ -511,6 +655,7 @@ function handleWsMessage(client, rawText) {
       createdAt: Date.now()
     });
     sendJson(client, { t: 'room_created', code, side: 0, bossMode: client.bossMode, bossIndex: client.bossIndex, online: clients.size });
+    broadcastOpenRooms();
     return;
   }
 
@@ -554,6 +699,7 @@ function handleWsMessage(client, rawText) {
       bossIndex: Number(room.bossIndex) || 0,
       quick: false
     });
+    broadcastOpenRooms();
     return;
   }
 
@@ -657,6 +803,7 @@ function attachWebSocket(req, socket, head) {
   };
   clients.add(client);
   sendJson(client, { t: 'welcome', online: clients.size });
+  sendJson(client, { t: 'open_rooms', rooms: getOpenRoomsPayload() });
   broadcastStats();
 
   const pingInterval = setInterval(() => {

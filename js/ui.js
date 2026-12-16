@@ -445,6 +445,39 @@ QF.UI = (() => {
   let activeLbTab = 'classes';
   let lbResetConfirmTimer = null;
   let lbResetArmed = false;
+  let quickFallbackTimer = null;
+  let lastMissedRawQuestions = [];
+  let lastResultIsExamSprint = false;
+
+  const CLIENT_UNSAFE_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
+
+  function isUnsafeStudentName(raw) {
+    if (QF.Net && QF.Net.isUnsafeName && QF.Net.isUnsafeName(raw)) return true;
+    const s = String(raw || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+    const collapsed = s.toLowerCase()
+      .replace(/0/g, 'o').replace(/1/g, 'i').replace(/3/g, 'e').replace(/4/g, 'a')
+      .replace(/5/g, 's').replace(/7/g, 't').replace(/@/g, 'a').replace(/\$/g, 's')
+      .replace(/[^a-z0-9]+/g, '');
+    return CLIENT_UNSAFE_RE.test(collapsed) || CLIENT_UNSAFE_RE.test(s.toLowerCase());
+  }
+
+  const ANALYTICS_PART_NAMES = {
+    P1: 'Part 1: Irregular Verbs Table',
+    P2A: 'Part 2A: Simple Present',
+    P2B: 'Part 2B: Simple Past',
+    P2C: 'Part 2C: Mixed 5 Tenses',
+    P3: 'Part 3: True or False Grammar Notes',
+    P4: 'Part 4: Tense Matching',
+    P5: 'Part 5: Forming Sentences',
+    P6A: 'Part 6A: Present vs. Continuous',
+    P6B: 'Part 6B: Past vs. Continuous',
+    P7: 'Part 7: Rearrange Words',
+    U1: 'Unit 1: Simple Present',
+    U2: 'Unit 2: Present Continuous',
+    U3: 'Unit 3: Simple Past',
+    U4: 'Unit 4: Past Continuous & When/While',
+    U5: 'Unit 5: Talking About the Future & Tenses'
+  };
 
   function syncTeacherModalUI() {
     const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
@@ -453,10 +486,20 @@ QF.UI = (() => {
     const tBtn = $('lbTeacherBtn');
     const csvBtn = $('csvExportBtn');
     const editForm = $('lbEditForm');
+    const analyticsTab = $('lbAnalyticsTab');
     if (adminBar) adminBar.style.display = isT ? 'flex' : 'none';
     if (tBtn) tBtn.style.display = isT ? 'none' : '';
+    if (analyticsTab) analyticsTab.style.display = isT ? '' : 'none';
     if (isT && authBar) authBar.style.display = 'none';
     if (!isT && editForm) editForm.style.display = 'none';
+    if (!isT && activeLbTab === 'analytics') {
+      activeLbTab = 'classes';
+      document.querySelectorAll('#lbTabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'classes'));
+      if ($('lbClassView')) $('lbClassView').style.display = '';
+      if ($('lbPlayerView')) $('lbPlayerView').style.display = 'none';
+      if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = 'none';
+      if ($('lbFilterClass')) $('lbFilterClass').style.display = 'none';
+    }
     if (csvBtn) {
       const hasSrv = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
       const tok = (QF.Net && QF.Net.getTeacherToken && QF.Net.getTeacherToken()) || '';
@@ -490,6 +533,7 @@ QF.UI = (() => {
       document.querySelectorAll('#lbTabs button').forEach(x => x.classList.toggle('on', x === pTab));
       if ($('lbClassView')) $('lbClassView').style.display = 'none';
       if ($('lbPlayerView')) $('lbPlayerView').style.display = '';
+      if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = 'none';
       if ($('lbFilterClass')) $('lbFilterClass').style.display = '';
       if (lbDataCache) renderLeaderboard(lbDataCache);
     }
@@ -570,14 +614,15 @@ QF.UI = (() => {
     const savedClass = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     if (nameEl) {
       nameEl.value = savedName;
-      if (savedName) QF.STATE.players[0].name = savedName.toUpperCase().slice(0, 16);
+      if (savedName && !isUnsafeStudentName(savedName)) {
+        QF.STATE.players[0].name = savedName.toUpperCase().slice(0, 16);
+      } else if (isUnsafeStudentName(savedName)) {
+        QF.STATE.settings.studentName = '';
+        nameEl.value = '';
+        try { if (window.localStorage) window.localStorage.removeItem('qf_name'); } catch (_) {}
+      }
       nameEl.addEventListener('input', () => {
-        const v = nameEl.value.trim().slice(0, 20);
-        QF.STATE.settings.studentName = v;
-        try { if (window.localStorage) window.localStorage.setItem('qf_name', v); } catch (_) {}
-        if (v) QF.STATE.players[0].name = v.toUpperCase().slice(0, 16);
-        else QF.STATE.players[0].name = 'TEAM ALPHA';
-        syncProfileHeader();
+        if ($('profileErr')) $('profileErr').style.display = 'none';
       });
     }
     if (clsEl) {
@@ -590,14 +635,55 @@ QF.UI = (() => {
     }
     syncProfileHeader();
 
+    const closeProfileClean = () => {
+      if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      $('profileModal')?.classList.remove('show');
+      syncProfileHeader();
+    };
+
     // Profile Modal wiring
     if ($('profileChipBtn')) onTap($('profileChipBtn'), () => {
       QF.Audio.unlock(); QF.Audio.blip();
+      if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if ($('studentNameInput')) $('studentNameInput').value = QF.STATE.settings.studentName || '';
       $('profileModal')?.classList.add('show');
     });
-    const closeProf = () => { QF.Audio.blip(); $('profileModal')?.classList.remove('show'); syncProfileHeader(); };
-    if ($('profileCloseBtn')) onTap($('profileCloseBtn'), closeProf);
-    if ($('profileSaveBtn')) onTap($('profileSaveBtn'), closeProf);
+    if ($('profileSaveBtn')) onTap($('profileSaveBtn'), () => {
+      const raw = ($('studentNameInput')?.value || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (raw && isUnsafeStudentName(raw)) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Please use a classroom-appropriate student name.';
+          $('profileErr').style.display = 'block';
+        }
+        $('studentNameInput')?.focus();
+        return;
+      }
+      QF.Audio.select();
+      const v = raw.slice(0, 20);
+      QF.STATE.settings.studentName = v;
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem('qf_name', v);
+          window.localStorage.removeItem('qf_onboard_skipped');
+        }
+      } catch (_) {}
+      QF.STATE.players[0].name = v ? v.toUpperCase().slice(0, 16) : 'TEAM ALPHA';
+      if (clsEl) {
+        QF.STATE.settings.studentClass = clsEl.value;
+        try { if (window.localStorage) window.localStorage.setItem('qf_class', clsEl.value); } catch (_) {}
+      }
+      closeProfileClean();
+    });
+    const skipProfile = () => {
+      QF.Audio.blip();
+      try { if (window.localStorage) window.localStorage.setItem('qf_onboard_skipped', '1'); } catch (_) {}
+      closeProfileClean();
+    };
+    if ($('profileSkipBtn')) onTap($('profileSkipBtn'), skipProfile);
+    if ($('profileCloseBtn')) onTap($('profileCloseBtn'), skipProfile);
 
     // Home Hub Hero Showcase switcher
     renderHubHero();
@@ -628,6 +714,18 @@ QF.UI = (() => {
       showScreen(target);
     };
 
+    if ($('startSprintBtn')) onTap($('startSprintBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
+      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
+      QF.STATE.settings.bossMode = false;
+      QF.STATE.settings.playMode = 'solo';
+      syncViewportMode();
+      showScreen('battle');
+      QF.Battle.startExamSprint();
+    });
     if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
     if ($('goBossBtn')) onTap($('goBossBtn'), () => navigateTo('modeBoss'));
     if ($('goDecksBtn')) onTap($('goDecksBtn'), () => navigateTo('modeDecks'));
@@ -669,11 +767,14 @@ QF.UI = (() => {
       tabsEl.querySelectorAll('button').forEach(b => {
         onTap(b, () => {
           QF.Audio.blip();
-          activeLbTab = b.dataset.tab === 'players' ? 'players' : 'classes';
+          const t = b.dataset.tab;
+          activeLbTab = t === 'players' ? 'players' : (t === 'analytics' ? 'analytics' : 'classes');
           tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
           if ($('lbClassView')) $('lbClassView').style.display = activeLbTab === 'classes' ? '' : 'none';
           if ($('lbPlayerView')) $('lbPlayerView').style.display = activeLbTab === 'players' ? '' : 'none';
-          if ($('lbFilterClass')) $('lbFilterClass').style.display = activeLbTab === 'players' ? '' : 'none';
+          if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = activeLbTab === 'analytics' ? '' : 'none';
+          if ($('lbFilterClass')) $('lbFilterClass').style.display = (activeLbTab === 'players' || activeLbTab === 'analytics') ? '' : 'none';
+          if (lbDataCache) renderLeaderboard(lbDataCache);
         });
       });
     }
@@ -854,6 +955,43 @@ QF.UI = (() => {
         }
       }
     }
+
+    const aView = $('lbAnalyticsView');
+    if (aView) {
+      const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
+      const analytics = (data && data.analytics) || { all: [], byClass: {} };
+      const items = filterCls === 'all'
+        ? (analytics.all || [])
+        : ((analytics.byClass && analytics.byClass[filterCls]) || []);
+      if (!items.length) {
+        aView.innerHTML = `<div class="lb-empty">No part accuracy data recorded for ${escapeHtml(filterCls === 'all' ? 'All Classes' : filterCls)} yet — have students complete an Exam Sprint or Battle!</div>`;
+      } else {
+        const weakest = items[0];
+        const weakName = ANALYTICS_PART_NAMES[weakest.part] || `Part ${weakest.part}`;
+        aView.innerHTML = `
+          <div class="lb-radar-focus">
+            <span>🎯 PRIORITY FOCUS (${escapeHtml(filterCls === 'all' ? 'ALL J1 CLASSES' : filterCls)}):</span>
+            <b>${escapeHtml(weakName)} — ${weakest.accuracy}% (${weakest.correct}/${weakest.total})</b>
+          </div>
+          <div class="lb-radar-list">
+            ${items.map(item => {
+              const tier = item.accuracy < 60 ? 'weak' : item.accuracy < 80 ? 'mid' : 'strong';
+              const title = ANALYTICS_PART_NAMES[item.part] || `Part ${item.part}`;
+              return `
+                <div class="lb-radar-row ${tier}">
+                  <div class="lbr-head">
+                    <span class="lbr-code">${escapeHtml(item.part)}</span>
+                    <span class="lbr-name">${escapeHtml(title)}</span>
+                    <span class="lbr-score">${item.accuracy}% <small>(${item.correct}/${item.total})</small></span>
+                  </div>
+                  <div class="lbr-bar"><i style="width:${item.accuracy}%"></i></div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+    }
   }
 
   function initTitleScreen() {
@@ -1030,9 +1168,53 @@ QF.UI = (() => {
     p.activeSlot = 0;
   }
 
+  function clearQuickFallbackTimer() {
+    clearTimeout(quickFallbackTimer);
+    quickFallbackTimer = null;
+    if ($('quickFallbackBox')) $('quickFallbackBox').style.display = 'none';
+  }
+
+  function renderOpenRooms(rooms) {
+    const listEl = $('openRoomsList');
+    if (!listEl) return;
+    const list = Array.isArray(rooms) ? rooms : [];
+    if (!list.length) {
+      listEl.innerHTML = '<div class="or-empty">No open rooms right now — create one or tap Quick Match!</div>';
+      return;
+    }
+    listEl.innerHTML = list.map(r => {
+      const modeTxt = r.bossMode ? '👹 BOSS RAID' : `${String(r.teamMode || '1v1').toUpperCase()} VS`;
+      return `
+        <button type="button" class="or-item" data-code="${escapeAttr(r.code)}">
+          <span class="or-code">${escapeHtml(r.code)}</span>
+          <span class="or-host"><b>${escapeHtml(r.hostName || 'PLAYER 1')}</b><small>${escapeHtml(modeTxt)}</small></span>
+          <span class="or-join">JOIN →</span>
+        </button>
+      `;
+    }).join('');
+    listEl.querySelectorAll('.or-item').forEach(btn => {
+      onTap(btn, () => {
+        const rawName = ($('onlineNameInput')?.value || 'PLAYER 2').trim();
+        if (isUnsafeStudentName(rawName)) {
+          QF.Audio.wrong();
+          if ($('onlineWarn')) {
+            $('onlineWarn').style.display = 'block';
+            $('onlineWarn').textContent = '⚠ Please use a classroom-appropriate name before joining.';
+          }
+          return;
+        }
+        QF.Audio.unlock();
+        QF.Audio.select();
+        if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
+        QF.Net.joinRoom(btn.dataset.code, rawName);
+      });
+    });
+  }
+
   function openOnlineModal(prefillCode = '', autoJoin = false) {
     const ov = $('onlineModal');
     if (!ov) return;
+    clearQuickFallbackTimer();
     if ($('onlineNameInput') && !$('onlineNameInput').value.trim()) {
       const sName = (QF.STATE.settings.studentName || '').trim();
       $('onlineNameInput').value = sName ? sName.toUpperCase().slice(0, 16) : (QF.STATE.players[0].name === 'TEAM ALPHA' ? 'STUDENT' : QF.STATE.players[0].name);
@@ -1047,9 +1229,12 @@ QF.UI = (() => {
         warn.style.display = 'block';
         warn.textContent = 'To battle classmates live on phones, open the hosted online link or run "node server.js" on your Wi-Fi! (Solo vs CPU works offline right now.)';
       }
+      renderOpenRooms([]);
     } else {
       if (warn) warn.style.display = 'none';
       QF.Net.connect();
+      if (QF.Net.requestOpenRooms) QF.Net.requestOpenRooms();
+      renderOpenRooms(QF.Net.getOpenRooms ? QF.Net.getOpenRooms() : []);
       if (autoJoin && prefillCode) {
         QF.Net.joinRoom(prefillCode, $('onlineNameInput')?.value || 'PLAYER 2');
       }
@@ -1069,6 +1254,8 @@ QF.UI = (() => {
       }
       if (evt.t === 'stats') {
         if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
+      } else if (evt.t === 'open_rooms') {
+        renderOpenRooms(evt.rooms);
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
       } else if (evt.t === 'teacher_auth_ok') {
@@ -1079,6 +1266,7 @@ QF.UI = (() => {
       } else if (evt.t === 'teacher_logged_out') {
         syncTeacherModalUI();
       } else if (evt.t === 'unavailable' || evt.t === 'err') {
+        clearQuickFallbackTimer();
         const warn = $('onlineWarn');
         if (warn) {
           warn.style.display = 'block';
@@ -1087,21 +1275,28 @@ QF.UI = (() => {
         if ($('onlineForm')) $('onlineForm').style.display = '';
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
       } else if (evt.t === 'room_created') {
+        clearQuickFallbackTimer();
         if ($('onlineForm')) $('onlineForm').style.display = 'none';
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'flex';
         if ($('onlineRoomCode')) $('onlineRoomCode').textContent = evt.code;
         if ($('copyInviteBtn')) $('copyInviteBtn').style.display = '';
         if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Send this code or invite link in the group! Waiting for rival...';
       } else if (evt.t === 'queued') {
+        clearQuickFallbackTimer();
         if ($('onlineForm')) $('onlineForm').style.display = 'none';
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'flex';
         if ($('onlineRoomCode')) $('onlineRoomCode').textContent = '⚡ MATCH';
         if ($('copyInviteBtn')) $('copyInviteBtn').style.display = 'none';
         if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Looking for an online classmate...';
+        quickFallbackTimer = setTimeout(() => {
+          if ($('quickFallbackBox')) $('quickFallbackBox').style.display = 'flex';
+        }, 12000);
       } else if (evt.t === 'left') {
+        clearQuickFallbackTimer();
         if ($('onlineForm')) $('onlineForm').style.display = '';
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
       } else if (evt.t === 'room_ready') {
+        clearQuickFallbackTimer();
         $('onlineModal')?.classList.remove('show');
         QF.STATE.settings.playMode = 'online';
         QF.STATE.settings.bossMode = Boolean(evt.bossMode);
@@ -1148,29 +1343,53 @@ QF.UI = (() => {
       }
     });
 
+    const checkOnlineName = fallback => {
+      const val = ($('onlineNameInput')?.value || fallback).trim();
+      if (isUnsafeStudentName(val)) {
+        QF.Audio.wrong();
+        if ($('onlineWarn')) {
+          $('onlineWarn').style.display = 'block';
+          $('onlineWarn').textContent = '⚠ Please enter a classroom-appropriate name.';
+        }
+        return null;
+      }
+      return val || fallback;
+    };
+
     onTap($('onlineCloseBtn'), () => {
       QF.Audio.blip();
+      clearQuickFallbackTimer();
       $('onlineModal')?.classList.remove('show');
     });
+    if ($('refreshRoomsBtn')) onTap($('refreshRoomsBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.requestOpenRooms) QF.Net.requestOpenRooms();
+    });
     onTap($('quickMatchBtn'), () => {
+      const nm = checkOnlineName('STUDENT');
+      if (!nm) return;
       QF.Audio.unlock();
       QF.Audio.select();
       if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
       const bossOpts = { bossMode: Boolean(QF.STATE.settings.bossMode), bossIndex: Number(QF.STATE.settings.bossIndex) || 0 };
-      QF.Net.quickMatch($('onlineNameInput')?.value || 'STUDENT', QF.STATE.settings.teamMode, bossOpts);
+      QF.Net.quickMatch(nm, QF.STATE.settings.teamMode, bossOpts);
     });
     onTap($('createRoomBtn'), () => {
+      const nm = checkOnlineName('PLAYER 1');
+      if (!nm) return;
       QF.Audio.unlock();
       QF.Audio.select();
       if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
       const bossOpts = { bossMode: Boolean(QF.STATE.settings.bossMode), bossIndex: Number(QF.STATE.settings.bossIndex) || 0 };
-      QF.Net.createRoom($('onlineNameInput')?.value || 'PLAYER 1', QF.STATE.settings.teamMode, bossOpts);
+      QF.Net.createRoom(nm, QF.STATE.settings.teamMode, bossOpts);
     });
     onTap($('joinRoomBtn'), () => {
+      const nm = checkOnlineName('PLAYER 2');
+      if (!nm) return;
       QF.Audio.unlock();
       QF.Audio.select();
       if ($('onlineWarn')) $('onlineWarn').style.display = 'none';
-      QF.Net.joinRoom($('joinCodeInput')?.value || '', $('onlineNameInput')?.value || 'PLAYER 2');
+      QF.Net.joinRoom($('joinCodeInput')?.value || '', nm);
     });
     onTap($('copyInviteBtn'), () => {
       const link = QF.Net.getInviteUrl();
@@ -1185,9 +1404,26 @@ QF.UI = (() => {
     });
     onTap($('onlineCancelBtn'), () => {
       QF.Audio.blip();
+      clearQuickFallbackTimer();
       QF.Net.leaveRoom();
       if ($('onlineForm')) $('onlineForm').style.display = '';
       if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
+    });
+    if ($('quickFallbackSoloBtn')) onTap($('quickFallbackSoloBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.select();
+      clearQuickFallbackTimer();
+      QF.Net.leaveRoom();
+      $('onlineModal')?.classList.remove('show');
+      QF.STATE.settings.playMode = 'solo';
+      syncViewportMode();
+      const diff = (QF.STATE.settings.aiDiff || 'normal').toUpperCase();
+      QF.STATE.players[1].name = `CPU (${diff})`;
+      QF.STATE.players[1].ready = true;
+      randomizeSideRoster(1);
+      QF.STATE.players[0].ready = false;
+      renderSelectScreen();
+      showScreen('select');
     });
   }
 
@@ -2027,7 +2263,13 @@ QF.UI = (() => {
   }
 
   function updateBattleHUD(match) {
-    $('roundLbl').textContent = match.isBossRaid ? 'BOSS RAID' : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
+    $('roundLbl').textContent = match.isExamSprint
+      ? 'EXAM SPRINT'
+      : match.isMistakeRetry
+        ? 'MISTAKE DRILL'
+        : match.isBossRaid
+          ? 'BOSS RAID'
+          : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     const bossHud = $('bossHud');
     if (bossHud) {
       if (match.isBossRaid && match.boss) {
@@ -2137,6 +2379,13 @@ QF.UI = (() => {
   function updateClock(timeLeft, timeMax) {
     const numEl = $('clockNum');
     const box = $('clockBox');
+    const m = QF.Battle && QF.Battle.getMatch ? QF.Battle.getMatch() : null;
+    if (m && m.isDrill) {
+      const cur = Math.min(Math.max(1, m.drillIndex || 1), Math.max(1, m.drillTarget || 15));
+      numEl.textContent = `${cur}/${m.drillTarget || 15}`;
+      box.classList.remove('hurry');
+      return;
+    }
     if (timeMax <= 0) {
       numEl.textContent = '∞';
       box.classList.remove('hurry');
@@ -2567,8 +2816,105 @@ QF.UI = (() => {
     requestAnimationFrame(() => syncArenaLayout(false));
   }
 
+  function renderMistakeNotebook(match) {
+    const box = $('resMistakes');
+    const retryBtn = $('retryMistakesBtn');
+    const localIdx = (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) ? 1 : 0;
+    const is2P = QF.STATE.settings && QF.STATE.settings.playMode === '2p' && !match.isBossSolo && !match.isDrill;
+    const rawList = is2P
+      ? [
+          ...(match.sides[0].missedQuestions || []).map(m => ({ ...m, who: match.sides[0].name })),
+          ...(match.sides[1].missedQuestions || []).map(m => ({ ...m, who: match.sides[1].name }))
+        ]
+      : ((match.sides[localIdx] && match.sides[localIdx].missedQuestions) || []);
+
+    const seen = new Set();
+    const list = [];
+    rawList.forEach(item => {
+      const key = item.id || item.prompt;
+      if (!seen.has(key)) {
+        seen.add(key);
+        list.push(item);
+      }
+    });
+    lastMissedRawQuestions = list.map(m => m.rawQuestion).filter(Boolean);
+
+    if (retryBtn) {
+      retryBtn.style.display = lastMissedRawQuestions.length ? '' : 'none';
+      retryBtn.textContent = `🔁 RETRY MY MISTAKES (${lastMissedRawQuestions.length})`;
+    }
+    if (!box) return;
+    if (!list.length) {
+      box.style.display = 'block';
+      box.innerHTML = `<div class="rm-perfect">🌟 <b>ZERO MISTAKES!</b> Clean sweep — no items in your Mistake Notebook this round.</div>`;
+      return;
+    }
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="rm-head">
+        <b>📓 MISTAKE NOTEBOOK (${list.length} TO REVIEW)</b>
+        <small>Check each grammar rule, then tap Retry My Mistakes!</small>
+      </div>
+      <div class="rm-list">
+        ${list.map((m, idx) => `
+          <div class="rm-item">
+            <div class="rm-meta">
+              <span class="rm-num">#${idx + 1}</span>
+              ${m.part ? `<span class="rm-part">${escapeHtml(m.part)}</span>` : ''}
+              ${m.pageTag ? `<span class="rm-page">${escapeHtml(m.pageTag)}</span>` : ''}
+              ${m.who ? `<span class="rm-who">${escapeHtml(m.who)}</span>` : ''}
+            </div>
+            <div class="rm-q">${escapeHtml(m.prompt)}</div>
+            <div class="rm-ans">
+              <span class="rm-wrong">✗ Yours: ${escapeHtml(m.chosenText || 'Missed')}</span>
+              <span class="rm-right">✓ Answer: ${escapeHtml(m.correctText || '')}</span>
+            </div>
+            <div class="rm-tip">💡 ${escapeHtml(m.ruleHint || '')}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
   function showResultScreen(match, winnerIdx) {
+    lastResultIsExamSprint = Boolean(match && match.isExamSprint);
     const loreEl = $('bossLoreCard');
+    if (match.isDrill) {
+      if (loreEl) loreEl.style.display = 'none';
+      const s0 = match.sides[0];
+      const acc = s0.totalAnswered ? Math.round((s0.correctCount / s0.totalAnswered) * 100) : 0;
+      const avg = s0.totalAnswered ? (s0.totalTimeUsed / s0.totalAnswered).toFixed(1) : '0.0';
+      let rank = 'C';
+      let rankCls = 'rank-b';
+      if (acc >= 95) { rank = 'S+'; rankCls = 'rank-splus'; }
+      else if (acc >= 85) { rank = 'S'; rankCls = 'rank-s'; }
+      else if (acc >= 70) { rank = 'A'; rankCls = 'rank-a'; }
+      else if (acc >= 55) { rank = 'B'; rankCls = 'rank-b'; }
+
+      const rankEl = $('resRank');
+      rankEl.className = `res-rank ${rankCls}`;
+      rankEl.querySelector('b').textContent = rank;
+
+      $('resFighterImg').src = QF.Characters.getSpriteUrl(s0.fighter.id, 'idle');
+      $('resWin').innerHTML = match.isExamSprint
+        ? `⏱️ EXAM SPRINT DONE!<small>${escapeHtml(s0.name)} • ${s0.correctCount}/${s0.totalAnswered} Correct (${acc}%)</small>`
+        : `🔁 MISTAKE DRILL DONE!<small>${escapeHtml(s0.name)} • ${s0.correctCount}/${s0.totalAnswered} Fixed (${acc}%)</small>`;
+      $('resQuote').textContent = acc >= 80
+        ? `“${s0.fighter.winQuote}”`
+        : '“Review your Mistake Notebook below and drill again before Dec 28!”';
+
+      $('resStats').innerHTML = `
+        <div class="rs a">
+          <h4>${escapeHtml(s0.name)} (${escapeHtml(s0.fighter.short)})</h4>
+          <div>Score: <b>${s0.correctCount} / ${s0.totalAnswered}</b> (${acc}%)</div>
+          <div>Avg Response: <b>${avg}s</b> • Best Combo: <b>${s0.maxCombo}</b></div>
+        </div>
+      `;
+      renderMistakeNotebook(match);
+      showScreen('result');
+      return;
+    }
+
     if (match.isBossRaid && match.boss) {
       const bDef = match.boss.def || (QF.BOSSES && QF.BOSSES[0]);
       const victory = winnerIdx >= 0;
@@ -2620,6 +2966,7 @@ QF.UI = (() => {
           <div class="blc-body">${escapeHtml(bDef.factBody)}</div>
         `;
       }
+      renderMistakeNotebook(match);
       showScreen('result');
       return;
     }
@@ -2671,6 +3018,7 @@ QF.UI = (() => {
       `;
     }).join('');
     $('resStats').innerHTML = cards;
+    renderMistakeNotebook(match);
     showScreen('result');
   }
 
@@ -2717,6 +3065,14 @@ QF.UI = (() => {
 
     onTap($('rematchBtn'), () => {
       QF.Audio.select();
+      if (lastResultIsExamSprint) {
+        QF.STATE.settings.playMode = 'solo';
+        QF.STATE.settings.bossMode = false;
+        syncViewportMode();
+        showScreen('battle');
+        QF.Battle.startExamSprint();
+        return;
+      }
       if (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) {
         QF.Net.sendRelay({ ev: 'rematch' });
         return;
@@ -2726,6 +3082,19 @@ QF.UI = (() => {
       }
       launchVSIntro();
     });
+
+    if ($('retryMistakesBtn')) {
+      onTap($('retryMistakesBtn'), () => {
+        if (!lastMissedRawQuestions.length) return;
+        QF.Audio.unlock();
+        QF.Audio.select();
+        QF.STATE.settings.playMode = 'solo';
+        QF.STATE.settings.bossMode = false;
+        syncViewportMode();
+        showScreen('battle');
+        QF.Battle.startMistakeRetry(lastMissedRawQuestions);
+      });
+    }
 
     onTap($('reselectBtn'), () => {
       QF.Audio.blip();
@@ -2955,9 +3324,17 @@ QF.UI = (() => {
       showScreen('title');
       if (queryRoom) {
         openOnlineModal(queryRoom, true);
+      } else {
+        let skipped = false;
+        try { skipped = Boolean(window.localStorage && window.localStorage.getItem('qf_onboard_skipped')); } catch (_) {}
+        if (!QF.STATE.settings.studentName && !skipped) {
+          if ($('profileWelcome')) $('profileWelcome').style.display = 'block';
+          $('profileModal')?.classList.add('show');
+        }
       }
     },
     showScreen,
+    syncViewportMode,
     syncArenaLayout,
     initBattleHUD,
     syncSideIdentity,

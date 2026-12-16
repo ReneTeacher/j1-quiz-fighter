@@ -48,7 +48,7 @@ QF.AI = (() => {
   }
 
   function update(match, dt) {
-    if (!match || match.paused) return;
+    if (!match || match.paused || match.isDrill) return;
     if (!QF.STATE || QF.STATE.settings.playMode !== 'solo') return;
     const prof = getProfile();
 
