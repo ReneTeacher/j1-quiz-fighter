@@ -322,6 +322,26 @@ QF.Effects = (() => {
     }
   }
 
+  function spawnFloorDust(x, floorY, dir = 1, color = '#e2e8f0', count = 7) {
+    for (let i = 0; i < count; i++) {
+      const spread = (Math.random() - 0.15) * (95 + Math.random() * 90);
+      particles.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: (floorY || 500) - 4 - Math.random() * 14,
+        vx: dir * spread,
+        vy: -20 - Math.random() * 55,
+        size: 10 + Math.random() * 12,
+        life: 0,
+        maxLife: 0.28 + Math.random() * 0.18,
+        color: i % 2 === 0 ? color : '#cbd5e1',
+        kind: 'smoke',
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 5,
+        gravity: -12
+      });
+    }
+  }
+
   function spawnConfetti(w, h, count = 68) {
     const colors = ['#ffd23f', '#00e5ff', '#ff5a1c', '#4ade80', '#ec4899', '#a855f7', '#ffffff'];
     for (let i = 0; i < count; i++) {
@@ -1907,6 +1927,7 @@ QF.Effects = (() => {
     spawnCelebrationBurst,
     spawnStreakEmber,
     spawnMissPuff,
+    spawnFloorDust,
     spawnConfetti,
     spawnTransformBurst,
     spawnDomainWave,

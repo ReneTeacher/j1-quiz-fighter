@@ -5,7 +5,10 @@ QF.Characters = (() => {
   function getSpriteUrl(fighterId, pose = 'idle', isAwakened = false) {
     const f = (QF.FIGHTERS || []).find(item => item.id === fighterId) || (QF.FIGHTERS || [])[0];
     if (!f || !f.sprites) return 'assets/characters/shakespeare_idle.png';
-    if (isAwakened && f.sprites.awakened) return f.sprites.awakened;
+    if (isAwakened) {
+      if (pose === 'idle') return f.sprites.awakened || f.sprites.idle;
+      return f.sprites[pose] || f.sprites.awakened || f.sprites.idle;
+    }
     return f.sprites[pose] || f.sprites.idle;
   }
 

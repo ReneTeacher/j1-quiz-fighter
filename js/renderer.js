@@ -125,14 +125,22 @@ QF.Renderer = (() => {
     return spriteCache[src];
   }
 
-  function preloadAll() {
+  function preloadFighters(fighterIds) {
     const poses = ['idle', 'attack', 'skill', 'hit', 'awakened'];
+    const ids = Array.isArray(fighterIds) ? fighterIds : [];
+    for (const id of ids) {
+      for (const pose of poses) {
+        const u = QF.Characters.getSpriteUrl(id, pose, pose === 'awakened');
+        if (u) loadImage(u);
+      }
+    }
+  }
+
+  function preloadAll() {
     const urls = new Set();
     for (const f of QF.FIGHTERS) {
-      for (const pose of poses) {
-        const u = QF.Characters.getSpriteUrl(f.id, pose, pose === 'awakened');
-        if (u) urls.add(u);
-      }
+      const u = QF.Characters.getSpriteUrl(f.id, 'idle', false);
+      if (u) urls.add(u);
     }
     for (const url of urls) {
       loadImage(url);
@@ -1184,7 +1192,7 @@ QF.Renderer = (() => {
     const aspect = (img.naturalWidth || 360) / (img.naturalHeight || 400);
     const awakenScale = actor.awakened ? 1.06 : 1.0;
     const archScale = fighter.archetype === 'defense' ? 1.04 : 1.0;
-    let drawH = spriteHeight * (pose === 'attack' ? 1.04 : 1.0) * awakenScale * archScale;
+    let drawH = spriteHeight * (pose === 'attack' ? 1.07 : pose === 'skill' ? 1.05 : 1.0) * awakenScale * archScale;
     if (availableH) drawH = Math.min(drawH, availableH * 0.96);
     let drawW = drawH * aspect;
     if (drawW > maxWidth) {
@@ -1388,9 +1396,9 @@ QF.Renderer = (() => {
     const stretchX = 1 - idleBob * 0.015 + (actor.scaleXOffset || 0);
     ctx.scale(facing * stretchX, stretchY);
 
-    if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || (sideState && sideState.shield > 0)) {
+    if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0)) {
       ctx.shadowColor = fighter.glow;
-      ctx.shadowBlur = actor.state === 'super' ? 28 : (sideState && sideState.shield > 0 ? 18 : 16);
+      ctx.shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
     }
     ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
 
@@ -1563,6 +1571,7 @@ QF.Renderer = (() => {
 
   return {
     preloadAll,
+    preloadFighters,
     getPoseImage,
     drawVfxFrame,
     setArenaBounds,

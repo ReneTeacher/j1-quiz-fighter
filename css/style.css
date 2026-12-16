@@ -3224,7 +3224,7 @@ body.hub-active .bottom-nav { display: grid; }
   justify-content: center;
   gap: 2.2vh;
   pointer-events: auto;
-  z-index: 20;
+  z-index: 40;
 }
 .overlay.show { display: flex; }
 .overlay h2 { font-family: var(--font); font-size: clamp(44px, 10vh, 110px); margin: 0; letter-spacing: .1em; }
@@ -3972,7 +3972,7 @@ body.single-view[data-local-side="1"] #clashAns0 {
   .deck-chip { order: 3; width: 100%; justify-content: center; }
   .deck-chip b { max-width: 100%; }
   #title.active,
-  .hub-subscreen.active { padding: 128px 10px 72px; justify-content: flex-start; }
+  .hub-subscreen.active { padding: 128px 10px 90px; justify-content: flex-start; }
   .hub-layout { grid-template-columns: 1fr; gap: 10px; width: 100%; }
   .hub-head .hub-logo { font-size: 32px; }
   .hub-hero-stage { height: 195px; }

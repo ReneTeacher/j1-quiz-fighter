@@ -1214,8 +1214,49 @@ QF.UI = (() => {
     });
 
     // Segmented Hub Navigation
+    const dismissModalEl = m => {
+      if (!m || !m.classList.contains('show')) return false;
+      m.classList.remove('show');
+      if (m.id === 'profileModal') {
+        if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+        if ($('profileErr')) $('profileErr').style.display = 'none';
+        try { if (window.localStorage) window.localStorage.setItem('qf_onboard_skipped', '1'); } catch (_) {}
+      }
+      return true;
+    };
+
+    const closeAllModals = () => {
+      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'kbModal'].forEach(id => {
+        dismissModalEl($(id));
+      });
+    };
+
+    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal'].forEach(id => {
+      const m = $(id);
+      if (!m) return;
+      m.addEventListener('pointerdown', e => {
+        if (e.target === m) {
+          QF.Audio.blip();
+          dismissModalEl(m);
+        }
+      });
+    });
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        const order = ['pasteModal', 'kbModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
+        for (const id of order) {
+          if (dismissModalEl($(id))) {
+            QF.Audio.blip();
+            break;
+          }
+        }
+      }
+    });
+
     const navigateTo = target => {
       QF.Audio.unlock(); QF.Audio.blip();
+      closeAllModals();
       if (target === 'leaderboard') {
         openLeaderboardModal();
         return;

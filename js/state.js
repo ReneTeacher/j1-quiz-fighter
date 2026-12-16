@@ -51,9 +51,9 @@ QF.FIGHTERS = [
     faceZoom: '400%',
     sprites: {
       idle: 'assets/characters/brucelee_idle.png',
-      attack: 'assets/characters/brucelee_idle.png',
-      skill: 'assets/characters/brucelee_idle.png',
-      hit: 'assets/characters/brucelee_idle.png',
+      attack: 'assets/characters/brucelee_attack.png',
+      skill: 'assets/characters/brucelee_skill.png',
+      hit: 'assets/characters/brucelee_hit.png',
       awakened: 'assets/characters/brucelee_awakened.png'
     },
     awaken: {
@@ -112,9 +112,9 @@ QF.FIGHTERS = [
     faceZoom: '440%',
     sprites: {
       idle: 'assets/characters/libai_idle.png',
-      attack: 'assets/characters/libai_idle.png',
-      skill: 'assets/characters/libai_idle.png',
-      hit: 'assets/characters/libai_idle.png',
+      attack: 'assets/characters/libai_attack.png',
+      skill: 'assets/characters/libai_skill.png',
+      hit: 'assets/characters/libai_hit.png',
       awakened: 'assets/characters/libai_awakened.png'
     },
     awaken: {
@@ -173,9 +173,9 @@ QF.FIGHTERS = [
     faceZoom: '440%',
     sprites: {
       idle: 'assets/characters/jensen_idle.png',
-      attack: 'assets/characters/jensen_idle.png',
-      skill: 'assets/characters/jensen_idle.png',
-      hit: 'assets/characters/jensen_idle.png',
+      attack: 'assets/characters/jensen_attack.png',
+      skill: 'assets/characters/jensen_skill.png',
+      hit: 'assets/characters/jensen_hit.png',
       awakened: 'assets/characters/jensen_awakened.png'
     },
     awaken: {
@@ -234,9 +234,9 @@ QF.FIGHTERS = [
     faceZoom: '440%',
     sprites: {
       idle: 'assets/characters/elon_idle.png',
-      attack: 'assets/characters/elon_idle.png',
-      skill: 'assets/characters/elon_idle.png',
-      hit: 'assets/characters/elon_idle.png',
+      attack: 'assets/characters/elon_attack.png',
+      skill: 'assets/characters/elon_skill.png',
+      hit: 'assets/characters/elon_hit.png',
       awakened: 'assets/characters/elon_awakened.png'
     },
     awaken: {
@@ -295,9 +295,9 @@ QF.FIGHTERS = [
     faceZoom: '415%',
     sprites: {
       idle: 'assets/characters/churchill_idle.png',
-      attack: 'assets/characters/churchill_idle.png',
-      skill: 'assets/characters/churchill_idle.png',
-      hit: 'assets/characters/churchill_idle.png',
+      attack: 'assets/characters/churchill_attack.png',
+      skill: 'assets/characters/churchill_skill.png',
+      hit: 'assets/characters/churchill_hit.png',
       awakened: 'assets/characters/churchill_awakened.png'
     },
     awaken: {
@@ -356,9 +356,9 @@ QF.FIGHTERS = [
     faceZoom: '415%',
     sprites: {
       idle: 'assets/characters/luther_idle.png',
-      attack: 'assets/characters/luther_idle.png',
-      skill: 'assets/characters/luther_idle.png',
-      hit: 'assets/characters/luther_idle.png',
+      attack: 'assets/characters/luther_attack.png',
+      skill: 'assets/characters/luther_skill.png',
+      hit: 'assets/characters/luther_hit.png',
       awakened: 'assets/characters/luther_awakened.png'
     },
     awaken: {
@@ -417,9 +417,9 @@ QF.FIGHTERS = [
     faceZoom: '420%',
     sprites: {
       idle: 'assets/characters/beethoven_idle.png',
-      attack: 'assets/characters/beethoven_idle.png',
-      skill: 'assets/characters/beethoven_idle.png',
-      hit: 'assets/characters/beethoven_idle.png',
+      attack: 'assets/characters/beethoven_attack.png',
+      skill: 'assets/characters/beethoven_skill.png',
+      hit: 'assets/characters/beethoven_hit.png',
       awakened: 'assets/characters/beethoven_awakened.png'
     },
     awaken: {
@@ -478,9 +478,9 @@ QF.FIGHTERS = [
     faceZoom: '415%',
     sprites: {
       idle: 'assets/characters/mrbeast_idle.png',
-      attack: 'assets/characters/mrbeast_idle.png',
-      skill: 'assets/characters/mrbeast_idle.png',
-      hit: 'assets/characters/mrbeast_idle.png',
+      attack: 'assets/characters/mrbeast_attack.png',
+      skill: 'assets/characters/mrbeast_skill.png',
+      hit: 'assets/characters/mrbeast_hit.png',
       awakened: 'assets/characters/mrbeast_awakened.png'
     },
     awaken: {
@@ -539,9 +539,9 @@ QF.FIGHTERS = [
     faceZoom: '345%',
     sprites: {
       idle: 'assets/characters/einstein_idle.png',
-      attack: 'assets/characters/einstein_idle.png',
-      skill: 'assets/characters/einstein_idle.png',
-      hit: 'assets/characters/einstein_idle.png',
+      attack: 'assets/characters/einstein_attack.png',
+      skill: 'assets/characters/einstein_skill.png',
+      hit: 'assets/characters/einstein_hit.png',
       awakened: 'assets/characters/einstein_awakened.png'
     },
     awaken: {
@@ -600,9 +600,9 @@ QF.FIGHTERS = [
     faceZoom: '410%',
     sprites: {
       idle: 'assets/characters/stevejobs_idle.png',
-      attack: 'assets/characters/stevejobs_idle.png',
-      skill: 'assets/characters/stevejobs_idle.png',
-      hit: 'assets/characters/stevejobs_idle.png',
+      attack: 'assets/characters/stevejobs_attack.png',
+      skill: 'assets/characters/stevejobs_skill.png',
+      hit: 'assets/characters/stevejobs_hit.png',
       awakened: 'assets/characters/stevejobs_awakened.png'
     },
     awaken: {
@@ -661,9 +661,9 @@ QF.FIGHTERS = [
     faceZoom: '425%',
     sprites: {
       idle: 'assets/characters/taylor_idle.png',
-      attack: 'assets/characters/taylor_idle.png',
-      skill: 'assets/characters/taylor_idle.png',
-      hit: 'assets/characters/taylor_idle.png',
+      attack: 'assets/characters/taylor_attack.png',
+      skill: 'assets/characters/taylor_skill.png',
+      hit: 'assets/characters/taylor_hit.png',
       awakened: 'assets/characters/taylor_awakened.png'
     },
     awaken: {
@@ -722,9 +722,9 @@ QF.FIGHTERS = [
     faceZoom: '415%',
     sprites: {
       idle: 'assets/characters/zhugeliang_idle.png',
-      attack: 'assets/characters/zhugeliang_idle.png',
-      skill: 'assets/characters/zhugeliang_idle.png',
-      hit: 'assets/characters/zhugeliang_idle.png',
+      attack: 'assets/characters/zhugeliang_attack.png',
+      skill: 'assets/characters/zhugeliang_skill.png',
+      hit: 'assets/characters/zhugeliang_hit.png',
       awakened: 'assets/characters/zhugeliang_awakened.png'
     },
     awaken: {
@@ -783,9 +783,9 @@ QF.FIGHTERS = [
     faceZoom: '405%',
     sprites: {
       idle: 'assets/characters/stevenhe_idle.png',
-      attack: 'assets/characters/stevenhe_idle.png',
-      skill: 'assets/characters/stevenhe_idle.png',
-      hit: 'assets/characters/stevenhe_idle.png',
+      attack: 'assets/characters/stevenhe_attack.png',
+      skill: 'assets/characters/stevenhe_skill.png',
+      hit: 'assets/characters/stevenhe_hit.png',
       awakened: 'assets/characters/stevenhe_awakened.png'
     },
     awaken: {
@@ -845,7 +845,7 @@ QF.FIGHTERS = [
     sprites: {
       idle: 'assets/characters/shakespeare_idle.png',
       attack: 'assets/characters/shakespeare_idle.png',
-      skill: 'assets/characters/shakespeare_idle.png',
+      skill: 'assets/characters/shakespeare_awakened.png',
       hit: 'assets/characters/shakespeare_idle.png',
       awakened: 'assets/characters/shakespeare_awakened.png'
     },
@@ -905,7 +905,7 @@ QF.FIGHTERS = [
     faceZoom: '405%',
     sprites: {
       idle: 'assets/characters/ishowspeed_idle.png',
-      attack: 'assets/characters/ishowspeed_idle.png',
+      attack: 'assets/characters/ishowspeed_awakened.png',
       skill: 'assets/characters/ishowspeed_idle.png',
       hit: 'assets/characters/ishowspeed_idle.png',
       awakened: 'assets/characters/ishowspeed_awakened.png'
