@@ -17,7 +17,7 @@
         <span class="pc-avatar">👤</span>
         <span class="pc-text">
           <b id="profileChipName">HERO</b>
-          <small id="profileChipClass">Junior 1A</small>
+          <small id="profileChipClass">Junior 1A · J1 Class 1</small>
         </span>
         <span class="pc-edit">EDIT</span>
       </button>
@@ -642,22 +642,25 @@
             <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
             <div id="profileErr" class="pf-err" style="display:none"></div>
           </div>
-          <div class="pf-row">
-            <label for="studentClassSelect">CLASS TRACK</label>
-            <select id="studentClassSelect" aria-label="Student Class">
-              <optgroup label="Original Class">
+          <div class="pf-dual-row">
+            <div class="pf-row">
+              <label for="studentClassSelect">ORIGINAL CLASS</label>
+              <select id="studentClassSelect" aria-label="Original Class">
                 <option value="Junior 1A">Junior 1A</option>
                 <option value="Junior 1B">Junior 1B</option>
                 <option value="Junior 1C">Junior 1C</option>
                 <option value="Junior 1D">Junior 1D</option>
-              </optgroup>
-              <optgroup label="Streaming Class">
+              </select>
+            </div>
+            <div class="pf-row">
+              <label for="studentStreamClassSelect">STREAMING CLASS</label>
+              <select id="studentStreamClassSelect" aria-label="Streaming Class">
                 <option value="J1 Class 1">J1 Class 1</option>
                 <option value="J1 Class 2">J1 Class 2</option>
                 <option value="J1 Class 3">J1 Class 3</option>
                 <option value="J1 Class 4">J1 Class 4</option>
-              </optgroup>
-            </select>
+              </select>
+            </div>
           </div>
           <button id="profileSaveBtn" class="btn big" type="button">✓ SAVE PROFILE</button>
           <button id="profileSkipBtn" class="btn small alt pf-skip-btn" type="button">📺 CLASSROOM BOARD (SKIP)</button>
@@ -716,20 +719,20 @@
           <input id="lbEdOrigKey" type="hidden" value="">
           <div class="lb-ed-grid">
             <label><span>NAME</span><input id="lbEdName" type="text" maxlength="20" placeholder="Student Name"></label>
-            <label><span>CLASS</span>
+            <label><span>ORIG CLASS</span>
               <select id="lbEdClass">
-                <optgroup label="Original Class">
-                  <option value="Junior 1A">Junior 1A</option>
-                  <option value="Junior 1B">Junior 1B</option>
-                  <option value="Junior 1C">Junior 1C</option>
-                  <option value="Junior 1D">Junior 1D</option>
-                </optgroup>
-                <optgroup label="Streaming Class">
-                  <option value="J1 Class 1">J1 Class 1</option>
-                  <option value="J1 Class 2">J1 Class 2</option>
-                  <option value="J1 Class 3">J1 Class 3</option>
-                  <option value="J1 Class 4">J1 Class 4</option>
-                </optgroup>
+                <option value="Junior 1A">Junior 1A</option>
+                <option value="Junior 1B">Junior 1B</option>
+                <option value="Junior 1C">Junior 1C</option>
+                <option value="Junior 1D">Junior 1D</option>
+              </select>
+            </label>
+            <label><span>STREAM CLASS</span>
+              <select id="lbEdStreamClass">
+                <option value="J1 Class 1">J1 Class 1</option>
+                <option value="J1 Class 2">J1 Class 2</option>
+                <option value="J1 Class 3">J1 Class 3</option>
+                <option value="J1 Class 4">J1 Class 4</option>
               </select>
             </label>
             <label><span>HERO</span><input id="lbEdHero" type="text" maxlength="16" placeholder="ELON"></label>

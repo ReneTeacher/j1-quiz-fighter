@@ -445,6 +445,7 @@ body.hub-active .bottom-nav { display: grid; }
 /* Profile Modal */
 .profile-card { width: min(440px, 94vw); }
 .profile-form { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.pf-dual-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .pf-row { display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .pf-row label { font-family: var(--font); font-size: 11.5px; color: #38bdf8; letter-spacing: .06em; }
 .pf-row input,
@@ -4438,7 +4439,7 @@ body.single-view .battle-panels { order: 3; }
 }
 .lb-pr-row.top { background: rgba(251, 191, 36, .08); }
 .lb-pname { color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lb-pcls { color: #7dd3fc; font-size: 11.5px; }
+.lb-pcls { color: #7dd3fc; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb-phero { color: #cbd5e1; font-size: 11.5px; }
 .lb-ppts { font-family: var(--font); color: #fde047; text-align: right; }
 .lb-empty { padding: 26px 16px; text-align: center; color: #94a3b8; font-weight: 700; }

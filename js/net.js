@@ -80,7 +80,10 @@ QF.Net = (() => {
     };
     const allCls = [...sc.original, ...sc.streaming];
     const name = sanitizeName(entry.name, 'HERO', 20);
-    const className = allCls.includes(entry.className) ? entry.className : 'Junior 1A';
+    const className = sc.original.includes(entry.className) ? entry.className : 'Junior 1A';
+    const streamClass = sc.streaming.includes(entry.streamClass)
+      ? entry.streamClass
+      : (sc.streaming.includes(entry.className) ? entry.className : 'J1 Class 1');
     const pts = Math.max(0, Math.round(Number(entry.points) || 0));
     const wins = Number(entry.wins) ? 1 : 0;
     const bossCleared = Number(entry.bossCleared) ? 1 : 0;
@@ -89,11 +92,13 @@ QF.Net = (() => {
     const acc = Math.round((correct / total) * 100);
     const bestCombo = Math.max(0, Math.round(Number(entry.bestCombo) || 0));
 
-    let existing = data.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.className === className);
+    let existing = data.players.find(p => p.name.toLowerCase() === name.toLowerCase() && p.className === className && (p.streamClass || 'J1 Class 1') === streamClass);
     if (!existing) {
       existing = {
+        key: `${name.toLowerCase()}|${className}|${streamClass}`,
         name,
         className,
+        streamClass,
         fighterId: entry.fighterId || 'elon',
         fighterShort: entry.fighterShort || 'ELON',
         points: 0,
@@ -118,10 +123,10 @@ QF.Net = (() => {
     data.totalMatches = (data.totalMatches || 0) + 1;
 
     const updateTrack = trackList => trackList.map(c => {
-      if (c.className !== className) return c;
-      const members = data.players.filter(p => p.className === className);
+      if (c.className !== className && c.className !== streamClass) return c;
+      const members = data.players.filter(p => p.className === c.className || p.streamClass === c.className);
       return {
-        className,
+        className: c.className,
         totalPoints: (c.totalPoints || 0) + pts,
         totalWins: (c.totalWins || 0) + wins,
         bossClears: (c.bossClears || 0) + bossCleared,
@@ -138,6 +143,7 @@ QF.Net = (() => {
       psRaw.all = psRaw.all || {};
       psRaw.byClass = psRaw.byClass || {};
       psRaw.byClass[className] = psRaw.byClass[className] || {};
+      psRaw.byClass[streamClass] = psRaw.byClass[streamClass] || {};
       for (const [k, v] of Object.entries(entry.partStats)) {
         const code = String(k || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
         if (!code || !v || typeof v !== 'object') continue;
@@ -146,6 +152,7 @@ QF.Net = (() => {
         if (tot <= 0) continue;
         psRaw.all[code] = { correct: ((psRaw.all[code] && psRaw.all[code].correct) || 0) + cor, total: ((psRaw.all[code] && psRaw.all[code].total) || 0) + tot };
         psRaw.byClass[className][code] = { correct: ((psRaw.byClass[className][code] && psRaw.byClass[className][code].correct) || 0) + cor, total: ((psRaw.byClass[className][code] && psRaw.byClass[className][code].total) || 0) + tot };
+        psRaw.byClass[streamClass][code] = { correct: ((psRaw.byClass[streamClass][code] && psRaw.byClass[streamClass][code].correct) || 0) + cor, total: ((psRaw.byClass[streamClass][code] && psRaw.byClass[streamClass][code].total) || 0) + tot };
       }
       data.partStatsRaw = psRaw;
       const byClass = {};
@@ -391,7 +398,7 @@ QF.Net = (() => {
     };
     const players = data.players || [];
     const buildTrack = list => list.map(className => {
-      const members = players.filter(p => p.className === className);
+      const members = players.filter(p => p.className === className || p.streamClass === className);
       return {
         className,
         totalPoints: members.reduce((s, p) => s + (p.points || 0), 0),
@@ -435,8 +442,13 @@ QF.Net = (() => {
     const data = loadLocalLeaderboard();
     const cleanName = String(entry.name || '').trim().slice(0, 20);
     if (!cleanName) return;
-    const cls = entry.className || 'Junior 1A';
-    const newKey = `${cleanName.toLowerCase()}|${cls}`;
+    const sc = (window.QF && window.QF.SCHOOL_CLASSES) || {
+      original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
+      streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+    };
+    const cls = sc.original.includes(entry.className) ? entry.className : 'Junior 1A';
+    const streamCls = sc.streaming.includes(entry.streamClass) ? entry.streamClass : 'J1 Class 1';
+    const newKey = `${cleanName.toLowerCase()}|${cls}|${streamCls}`;
     const origKey = entry.origKey || '';
     data.players = (data.players || []).filter(p => {
       const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
@@ -446,6 +458,7 @@ QF.Net = (() => {
       key: newKey,
       name: cleanName,
       className: cls,
+      streamClass: streamCls,
       fighterShort: String(entry.fighterShort || 'HERO').trim().toUpperCase().slice(0, 16) || 'HERO',
       points: Math.max(0, Math.round(Number(entry.points) || 0)),
       wins: Math.max(0, Math.round(Number(entry.wins) || 0)),

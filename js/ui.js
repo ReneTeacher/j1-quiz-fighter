@@ -520,6 +520,7 @@ QF.UI = (() => {
     $('lbEdOrigKey').value = (player && player.key) || '';
     $('lbEdName').value = (player && player.name) || '';
     $('lbEdClass').value = (player && player.className) || 'Junior 1A';
+    if ($('lbEdStreamClass')) $('lbEdStreamClass').value = (player && player.streamClass) || 'J1 Class 1';
     $('lbEdHero').value = (player && player.fighterShort) || 'ELON';
     $('lbEdPoints').value = String((player && player.points) ?? 0);
     $('lbEdWins').value = String((player && player.wins) ?? 0);
@@ -564,8 +565,9 @@ QF.UI = (() => {
   function syncProfileHeader() {
     const nm = (QF.STATE.settings.studentName || '').trim() || 'HERO';
     const cls = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
+    const sCls = (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
-    if ($('profileChipClass')) $('profileChipClass').textContent = cls;
+    if ($('profileChipClass')) $('profileChipClass').textContent = `${cls} · ${sCls}`;
   }
 
   function renderBossPicker() {
@@ -610,8 +612,10 @@ QF.UI = (() => {
   function initStudentAndBossControls() {
     const nameEl = $('studentNameInput');
     const clsEl = $('studentClassSelect');
+    const streamEl = $('studentStreamClassSelect');
     const savedName = (QF.STATE.settings.studentName || '').trim();
     const savedClass = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
+    const savedStreamClass = (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     if (nameEl) {
       nameEl.value = savedName;
       if (savedName && !isUnsafeStudentName(savedName)) {
@@ -633,6 +637,14 @@ QF.UI = (() => {
         syncProfileHeader();
       });
     }
+    if (streamEl) {
+      streamEl.value = savedStreamClass;
+      streamEl.addEventListener('change', () => {
+        QF.STATE.settings.studentStreamClass = streamEl.value;
+        try { if (window.localStorage) window.localStorage.setItem('qf_stream_class', streamEl.value); } catch (_) {}
+        syncProfileHeader();
+      });
+    }
     syncProfileHeader();
 
     const closeProfileClean = () => {
@@ -648,6 +660,8 @@ QF.UI = (() => {
       if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
       if ($('profileErr')) $('profileErr').style.display = 'none';
       if ($('studentNameInput')) $('studentNameInput').value = QF.STATE.settings.studentName || '';
+      if (clsEl) clsEl.value = QF.STATE.settings.studentClass || 'Junior 1A';
+      if (streamEl) streamEl.value = QF.STATE.settings.studentStreamClass || 'J1 Class 1';
       $('profileModal')?.classList.add('show');
     });
     if ($('profileSaveBtn')) onTap($('profileSaveBtn'), () => {
@@ -674,6 +688,10 @@ QF.UI = (() => {
       if (clsEl) {
         QF.STATE.settings.studentClass = clsEl.value;
         try { if (window.localStorage) window.localStorage.setItem('qf_class', clsEl.value); } catch (_) {}
+      }
+      if (streamEl) {
+        QF.STATE.settings.studentStreamClass = streamEl.value;
+        try { if (window.localStorage) window.localStorage.setItem('qf_stream_class', streamEl.value); } catch (_) {}
       }
       closeProfileClean();
     });
@@ -834,6 +852,7 @@ QF.UI = (() => {
           origKey: $('lbEdOrigKey')?.value || '',
           name,
           className: $('lbEdClass')?.value || 'Junior 1A',
+          streamClass: $('lbEdStreamClass')?.value || 'J1 Class 1',
           fighterShort: $('lbEdHero')?.value || 'HERO',
           points: Number($('lbEdPoints')?.value) || 0,
           wins: Number($('lbEdWins')?.value) || 0,
@@ -909,7 +928,7 @@ QF.UI = (() => {
     if (pView) {
       const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
       const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
-      const rows = (data.players || []).filter(p => filterCls === 'all' || p.className === filterCls);
+      const rows = (data.players || []).filter(p => filterCls === 'all' || p.className === filterCls || p.streamClass === filterCls);
       if (!rows.length) {
         pView.innerHTML = '<div class="lb-empty">No match scores recorded here yet — finish a battle or Boss Raid to claim #1!</div>';
       } else {
@@ -920,11 +939,12 @@ QF.UI = (() => {
             </div>
             ${rows.slice(0, 60).map((p, idx) => {
               const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
+              const clsLabel = p.streamClass ? `${p.className} · ${p.streamClass}` : p.className;
               return `
                 <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
                   <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
                   <span class="lb-pname">${escapeHtml(p.name)}</span>
-                  <span class="lb-pcls">${escapeHtml(p.className)}</span>
+                  <span class="lb-pcls" title="${escapeAttr(clsLabel)}">${escapeHtml(clsLabel)}</span>
                   <span class="lb-phero">${escapeHtml(p.fighterShort || '')}</span>
                   <span>${p.wins || 0}</span>
                   <span>${p.bossClears || 0}</span>

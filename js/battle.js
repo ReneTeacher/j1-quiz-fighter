@@ -2856,10 +2856,14 @@ QF.Battle = (() => {
     );
     const rawName = (cfg.studentName || '').trim();
     const displayName = rawName || `${s.fighter.short} (${cfg.playMode === '2p' ? ('P' + (mySideIdx + 1)) : 'Hero'})`;
-    const className = (cfg.studentClass && String(cfg.studentClass).trim()) || 'Junior 1A';
+    const origList = (QF.SCHOOL_CLASSES && QF.SCHOOL_CLASSES.original) || ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'];
+    const streamList = (QF.SCHOOL_CLASSES && QF.SCHOOL_CLASSES.streaming) || ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4'];
+    const className = origList.includes(cfg.studentClass) ? cfg.studentClass : 'Junior 1A';
+    const streamClass = streamList.includes(cfg.studentStreamClass) ? cfg.studentStreamClass : 'J1 Class 1';
     QF.Net.submitScore({
       name: displayName,
       className,
+      streamClass,
       fighterId: s.fighter.id,
       fighterShort: s.fighter.short,
       points: pts,

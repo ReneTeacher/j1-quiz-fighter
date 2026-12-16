@@ -1134,7 +1134,22 @@ QF.STATE = {
     teamMode: '1v1',
     bossMode: false,
     bossIndex: 0,
-    studentClass: (typeof localStorage !== 'undefined' && localStorage.getItem('qf_class')) || 'Junior 1A',
+    studentClass: (() => {
+      try {
+        const c = typeof localStorage !== 'undefined' && localStorage.getItem('qf_class');
+        if (c && QF.SCHOOL_CLASSES.original.includes(c)) return c;
+      } catch (_) {}
+      return 'Junior 1A';
+    })(),
+    studentStreamClass: (() => {
+      try {
+        const sc = typeof localStorage !== 'undefined' && localStorage.getItem('qf_stream_class');
+        if (sc && QF.SCHOOL_CLASSES.streaming.includes(sc)) return sc;
+        const legacy = typeof localStorage !== 'undefined' && localStorage.getItem('qf_class');
+        if (legacy && QF.SCHOOL_CLASSES.streaming.includes(legacy)) return legacy;
+      } catch (_) {}
+      return 'J1 Class 1';
+    })(),
     studentName: (typeof localStorage !== 'undefined' && localStorage.getItem('qf_name')) || '',
     powerDraft: true,
     arenaEvents: true,
