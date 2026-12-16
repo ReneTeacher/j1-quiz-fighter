@@ -612,25 +612,30 @@ QF.UI = (() => {
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
     const isTeacherAcc = Boolean(loggedIn && acc.isTeacher);
-    const nm = loggedIn ? acc.username : ((QF.STATE.settings.studentName || '').trim() || 'GUEST');
+    const inTeacherGuest = Boolean(teacherGuestUnlocked && !loggedIn);
+    const nm = loggedIn ? acc.username : (inTeacherGuest ? 'CLASSROOM GUEST' : 'SIGN IN REQUIRED');
     const cls = loggedIn ? acc.className : (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     const sCls = loggedIn ? acc.streamClass : (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     const cNo = loggedIn ? (acc.classNo || '') : (QF.STATE.settings.studentClassNo || '').trim();
-    if ($('profileChipBtn')) $('profileChipBtn').classList.toggle('is-teacher', isTeacherAcc);
+    if ($('profileChipBtn')) $('profileChipBtn').classList.toggle('is-teacher', isTeacherAcc || inTeacherGuest);
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
     if ($('profileChipClass')) {
       $('profileChipClass').textContent = isTeacherAcc
         ? 'Master Teacher · Admin Mode'
-        : (loggedIn || (QF.STATE.settings.studentName || '').trim())
-          ? `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`
-          : 'Tap to Login / Sign Up';
+        : inTeacherGuest
+          ? 'Teacher Board · Demo Protection ON'
+          : loggedIn
+            ? `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`
+            : 'Create Account or Log In to Play';
     }
     if ($('profileChipBadge')) {
       $('profileChipBadge').textContent = isTeacherAcc
         ? '👨‍🏫 ADMIN'
-        : loggedIn
-          ? `LV.${acc.level || 1}`
-          : ((QF.STATE.settings.studentName || '').trim() ? 'EDIT' : 'LOGIN');
+        : inTeacherGuest
+          ? '📺 BOARD'
+          : loggedIn
+            ? `LV.${acc.level || 1}`
+            : '🔒 LOGIN';
     }
     if ($('rewardsCoinsNum')) $('rewardsCoinsNum').textContent = loggedIn ? String(acc.coins || 0) : '0';
     if ($('rewardsDot')) {
@@ -641,28 +646,82 @@ QF.UI = (() => {
   }
 
   let accModalMode = 'register';
+  let teacherGuestUnlocked = false;
+  let pendingTeacherGuestMode = false;
+  let pendingRoomInvite = '';
+  let authResumeGuardTimer = null;
+
+  function isAccountUnlocked() {
+    if (teacherGuestUnlocked) return true;
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    return Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+  }
+
+  function openAccountGate(welcomeMsg, mode) {
+    if (mode) accModalMode = mode;
+    if ($('profileErr')) $('profileErr').style.display = 'none';
+    if ($('profileWelcome')) {
+      if (welcomeMsg) {
+        $('profileWelcome').innerHTML = welcomeMsg;
+      } else {
+        $('profileWelcome').innerHTML = '🔒 <b>Account Required to Play!</b> Sign up for your personal J1 Student Account (or Log In) to battle, earn Storm Coins, unlock Skins &amp; Pets, and save class rankings. <em>(Practice game only — not real test marks!)</em>';
+      }
+      $('profileWelcome').style.display = 'block';
+    }
+    if ($('studentNameInput') && !$('studentNameInput').value.trim() && QF.STATE.settings.studentName) {
+      $('studentNameInput').value = QF.STATE.settings.studentName;
+    }
+    if ($('studentClassNoInput') && !$('studentClassNoInput').value.trim() && QF.STATE.settings.studentClassNo) {
+      $('studentClassNoInput').value = QF.STATE.settings.studentClassNo;
+    }
+    if ($('studentClassSelect') && QF.STATE.settings.studentClass) {
+      $('studentClassSelect').value = QF.STATE.settings.studentClass;
+    }
+    if ($('studentStreamClassSelect') && QF.STATE.settings.studentStreamClass) {
+      $('studentStreamClassSelect').value = QF.STATE.settings.studentStreamClass;
+    }
+    syncAccountModalState();
+    $('profileModal')?.classList.add('show');
+  }
+
+  function requireAccountUnlocked(welcomeMsg) {
+    if (isAccountUnlocked()) return true;
+    openAccountGate(welcomeMsg);
+    return false;
+  }
 
   function syncAccountModalState() {
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
     const isTeacherAcc = Boolean(loggedIn && acc.isTeacher);
+    const inTeacherGuest = Boolean(teacherGuestUnlocked && !loggedIn);
+    const unlocked = isAccountUnlocked();
+    $('profileModal')?.classList.toggle('auth-locked', !unlocked);
+    if ($('profileCloseBtn')) $('profileCloseBtn').style.display = unlocked ? '' : 'none';
     if ($('profileModalTitle')) {
-      $('profileModalTitle').textContent = isTeacherAcc
-        ? '👨‍🏫 TEACHER ACCOUNT'
-        : loggedIn
-          ? '👤 MY STUDENT ACCOUNT'
-          : '👤 STUDENT ACCOUNT & LOGIN';
+      $('profileModalTitle').textContent = inTeacherGuest
+        ? '📺 CLASSROOM GUEST MODE'
+        : isTeacherAcc
+          ? '👨‍🏫 TEACHER ACCOUNT'
+          : loggedIn
+            ? '👤 MY STUDENT ACCOUNT'
+            : '🔒 SIGN IN TO PLAY';
     }
     if ($('accLoggedBar')) {
       $('accLoggedBar').style.display = loggedIn ? 'flex' : 'none';
       $('accLoggedBar').classList.toggle('is-teacher', isTeacherAcc);
     }
     if ($('accTeacherQuickPanel')) $('accTeacherQuickPanel').style.display = isTeacherAcc ? 'flex' : 'none';
-    if ($('accModeTabs')) $('accModeTabs').style.display = loggedIn ? 'none' : '';
+    if ($('accGuestBar')) $('accGuestBar').style.display = inTeacherGuest ? 'flex' : 'none';
+    if ($('accModeTabs')) $('accModeTabs').style.display = (loggedIn || inTeacherGuest) ? 'none' : '';
     if ($('registerPinRow')) $('registerPinRow').style.display = loggedIn ? 'none' : '';
-    if ($('profileSkipBtn')) $('profileSkipBtn').style.display = loggedIn ? 'none' : '';
 
-    if (loggedIn && acc) {
+    if (inTeacherGuest) {
+      if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+      if ($('accLoginFields')) $('accLoginFields').style.display = 'none';
+      if ($('accTeacherFields')) $('accTeacherFields').style.display = 'none';
+      if ($('accRegisterFields')) $('accRegisterFields').style.display = 'none';
+    } else if (loggedIn && acc) {
       if ($('albLevelBadge')) $('albLevelBadge').textContent = isTeacherAcc ? '👨‍🏫 ADMIN' : `LV.${acc.level || 1}`;
       if ($('albName')) $('albName').textContent = acc.username.toUpperCase();
       if ($('albTitle')) $('albTitle').textContent = acc.titleName || (isTeacherAcc ? 'Master Teacher' : 'Grammar Rookie');
@@ -1153,6 +1212,10 @@ QF.UI = (() => {
     syncProfileHeader();
 
     const closeProfileClean = () => {
+      if (!isAccountUnlocked()) {
+        openAccountGate();
+        return;
+      }
       if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
       if ($('profileErr')) $('profileErr').style.display = 'none';
       $('profileModal')?.classList.remove('show');
@@ -1209,6 +1272,33 @@ QF.UI = (() => {
       if (QF.Net && QF.Net.loginTeacherAccount) QF.Net.loginTeacherAccount(u, p);
     };
     if ($('teacherLoginSubmitBtn')) onTap($('teacherLoginSubmitBtn'), submitTeacherLogin);
+    if ($('teacherGuestSubmitBtn')) onTap($('teacherGuestSubmitBtn'), () => {
+      const p = ($('teacherPinInput')?.value || '').trim();
+      if (p.length < 4) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Enter your Teacher PIN to unlock Classroom Guest Mode.';
+          $('profileErr').style.display = 'block';
+        }
+        $('teacherPinInput')?.focus();
+        return;
+      }
+      QF.Audio.unlock();
+      QF.Audio.select();
+      pendingTeacherGuestMode = true;
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if (QF.Net && QF.Net.teacherLogin) QF.Net.teacherLogin(p);
+    });
+    if ($('exitTeacherGuestBtn')) onTap($('exitTeacherGuestBtn'), () => {
+      QF.Audio.blip();
+      teacherGuestUnlocked = false;
+      pendingTeacherGuestMode = false;
+      if (QF.Battle && QF.Battle.stopMatch) QF.Battle.stopMatch();
+      if (QF.Net && QF.Net.teacherLogout) QF.Net.teacherLogout();
+      showScreen('title');
+      syncProfileHeader();
+      openAccountGate();
+    });
     if ($('teacherPinInput')) {
       $('teacherPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitTeacherLogin(); } });
     }
@@ -1317,6 +1407,7 @@ QF.UI = (() => {
     });
     if ($('rewardsBtn')) onTap($('rewardsBtn'), () => {
       QF.Audio.unlock(); QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
       openRewardsModal('daily');
     });
     if ($('rewardsCloseBtn')) onTap($('rewardsCloseBtn'), () => {
@@ -1331,13 +1422,10 @@ QF.UI = (() => {
         });
       });
     }
-    const skipProfile = () => {
+    if ($('profileCloseBtn')) onTap($('profileCloseBtn'), () => {
       QF.Audio.blip();
-      try { if (window.localStorage) window.localStorage.setItem('qf_onboard_skipped', '1'); } catch (_) {}
       closeProfileClean();
-    };
-    if ($('profileSkipBtn')) onTap($('profileSkipBtn'), skipProfile);
-    if ($('profileCloseBtn')) onTap($('profileCloseBtn'), skipProfile);
+    });
 
     // Home Hub Hero Showcase switcher
     renderHubHero();
@@ -1355,11 +1443,11 @@ QF.UI = (() => {
     // Segmented Hub Navigation
     const dismissModalEl = m => {
       if (!m || !m.classList.contains('show')) return false;
+      if (m.id === 'profileModal' && !isAccountUnlocked()) return false;
       m.classList.remove('show');
       if (m.id === 'profileModal') {
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
-        try { if (window.localStorage) window.localStorage.setItem('qf_onboard_skipped', '1'); } catch (_) {}
       }
       return true;
     };
@@ -1403,6 +1491,7 @@ QF.UI = (() => {
 
     const navigateTo = target => {
       QF.Audio.unlock(); QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
       closeAllModals();
       if (target === 'leaderboard') {
         openLeaderboardModal();
@@ -1423,6 +1512,7 @@ QF.UI = (() => {
 
     if ($('startSprintBtn')) onTap($('startSprintBtn'), () => {
       QF.Audio.unlock();
+      if (!requireAccountUnlocked()) return;
       QF.Audio.select();
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
       const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
@@ -1461,6 +1551,7 @@ QF.UI = (() => {
     const openLb = () => {
       QF.Audio.unlock();
       QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
       openLeaderboardModal();
     };
     if ($('openLeaderboardBtn')) onTap($('openLeaderboardBtn'), openLb);
@@ -2023,6 +2114,7 @@ QF.UI = (() => {
 
     const launchSelectedSetup = isBoss => {
       QF.Audio.unlock();
+      if (!requireAccountUnlocked()) return;
       QF.STATE.settings.bossMode = Boolean(isBoss);
       const sel = QF.getSelectedDeck(QF.STATE.settings);
       if (!sel.questions.length) {
@@ -2065,6 +2157,7 @@ QF.UI = (() => {
     onTap($('settingsBtn'), () => {
       QF.Audio.unlock();
       QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
       $('settingsModal').classList.add('show');
     });
     onTap($('settingsCloseBtn'), () => {
@@ -2211,11 +2304,18 @@ QF.UI = (() => {
       } else if (evt.t === 'open_rooms') {
         renderOpenRooms(evt.rooms);
       } else if (evt.t === 'auth_ok') {
+        if (authResumeGuardTimer) { clearTimeout(authResumeGuardTimer); authResumeGuardTimer = null; }
+        teacherGuestUnlocked = false;
+        pendingTeacherGuestMode = false;
         applyAccountToSettings(evt.account);
         $('profileModal')?.classList.remove('show');
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
-        if (evt.account && evt.account.canClaimDaily && !evt.resumed) {
+        if (pendingRoomInvite) {
+          const code = pendingRoomInvite;
+          pendingRoomInvite = '';
+          openOnlineModal(code, true);
+        } else if (evt.account && evt.account.canClaimDaily && !evt.resumed) {
           openRewardsModal('daily');
         }
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
@@ -2226,16 +2326,25 @@ QF.UI = (() => {
           $('profileErr').style.display = 'block';
         }
       } else if (evt.t === 'auth_logged_out' || evt.t === 'auth_invalid') {
+        if (authResumeGuardTimer) { clearTimeout(authResumeGuardTimer); authResumeGuardTimer = null; }
+        teacherGuestUnlocked = false;
+        pendingTeacherGuestMode = false;
         teacherAccountsCache = [];
         myRedemptionsCache = [];
         teacherVouchersData = { vouchers: [], redemptions: [] };
         pinResetTarget = null;
         lbAccNoticeMsg = '';
         lbVoucherNoticeMsg = '';
+        ['rewardsModal', 'leaderboardModal', 'onlineModal', 'settingsModal'].forEach(id => $(id)?.classList.remove('show'));
+        if (QF.STATE.screen === 'battle' && QF.Battle && QF.Battle.stopMatch) {
+          QF.Battle.stopMatch();
+        }
+        if (QF.STATE.screen !== 'title') showScreen('title');
         syncProfileHeader();
         syncTeacherModalUI();
         renderHubHero();
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+        openAccountGate();
       } else if (evt.t === 'account_state') {
         if (evt.account) applyAccountToSettings(evt.account);
         if (evt.message && $('rmNotice')) {
@@ -2281,7 +2390,39 @@ QF.UI = (() => {
         renderLeaderboard(evt.data);
       } else if (evt.t === 'teacher_auth_ok') {
         syncTeacherModalUI();
+        if (pendingTeacherGuestMode) {
+          pendingTeacherGuestMode = false;
+          teacherGuestUnlocked = true;
+          QF.STATE.settings.playMode = '2p';
+          QF.STATE.settings.phoneView = 'desktop';
+          $('profileModal')?.classList.remove('show');
+          if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+          if ($('profileErr')) $('profileErr').style.display = 'none';
+          syncProfileHeader();
+          syncViewportMode();
+          const stEl = $('stageToast');
+          if (stEl) {
+            stEl.textContent = '📺 Classroom Guest Mode unlocked (Teacher Only)';
+            stEl.classList.remove('show');
+            void stEl.offsetWidth;
+            stEl.classList.add('show');
+            clearTimeout(stageToastTimer);
+            stageToastTimer = setTimeout(() => stEl.classList.remove('show'), 2200);
+          }
+          if (pendingRoomInvite) {
+            const code = pendingRoomInvite;
+            pendingRoomInvite = '';
+            openOnlineModal(code, true);
+          }
+        }
       } else if (evt.t === 'teacher_auth_err') {
+        if (pendingTeacherGuestMode) {
+          pendingTeacherGuestMode = false;
+          if ($('profileErr')) {
+            $('profileErr').textContent = '⚠ ' + (evt.message || 'Incorrect Teacher PIN.');
+            $('profileErr').style.display = 'block';
+          }
+        }
         if ($('lbPinErr')) $('lbPinErr').textContent = evt.message || 'Incorrect Teacher PIN.';
         QF.Audio.wrong();
       } else if (evt.t === 'teacher_logged_out') {
@@ -2291,6 +2432,11 @@ QF.UI = (() => {
         lbAccNoticeMsg = '';
         lbVoucherNoticeMsg = '';
         syncTeacherModalUI();
+        if (teacherGuestUnlocked && !(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn())) {
+          teacherGuestUnlocked = false;
+          syncProfileHeader();
+          openAccountGate();
+        }
       } else if (evt.t === 'teacher_accounts') {
         renderTeacherAccounts(evt.accounts || []);
       } else if (evt.t === 'teacher_action_ok') {
@@ -4367,22 +4513,33 @@ QF.UI = (() => {
       }
       syncViewportMode();
       showScreen('title');
-      if (QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable()) {
-        QF.Net.connect();
-      }
+      try { if (window.localStorage) window.localStorage.removeItem('qf_onboard_skipped'); } catch (_) {}
+      let hasTok = false;
+      try { hasTok = Boolean(window.localStorage && window.localStorage.getItem('qf_auth_token')); } catch (_) {}
+      const alreadyIn = isAccountUnlocked();
+      const srvAvail = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
+      if (srvAvail) QF.Net.connect();
       if (queryRoom) {
-        openOnlineModal(queryRoom, true);
-      } else {
-        let skipped = false;
-        let hasTok = false;
-        try {
-          skipped = Boolean(window.localStorage && window.localStorage.getItem('qf_onboard_skipped'));
-          hasTok = Boolean(window.localStorage && window.localStorage.getItem('qf_auth_token'));
-        } catch (_) {}
-        if (!hasTok && !QF.STATE.settings.studentName && !skipped) {
-          if ($('profileWelcome')) $('profileWelcome').style.display = 'block';
-          syncAccountModalState();
-          $('profileModal')?.classList.add('show');
+        if (alreadyIn) {
+          openOnlineModal(queryRoom, true);
+        } else {
+          pendingRoomInvite = queryRoom;
+          const roomMsg = `🔒 <b>Account Required!</b> Sign up or log in to join Room <b>${escapeHtml(queryRoom)}</b>.`;
+          if (hasTok && srvAvail) {
+            authResumeGuardTimer = setTimeout(() => {
+              if (!isAccountUnlocked()) openAccountGate(roomMsg);
+            }, 3500);
+          } else {
+            openAccountGate(roomMsg);
+          }
+        }
+      } else if (!alreadyIn) {
+        if (hasTok && srvAvail) {
+          authResumeGuardTimer = setTimeout(() => {
+            if (!isAccountUnlocked()) openAccountGate();
+          }, 3500);
+        } else {
+          openAccountGate();
         }
       }
     },

@@ -5054,6 +5054,33 @@ body.single-view .battle-panels { order: 3; }
   color: #1a0a00 !important;
   border-color: #fef08a !important;
 }
+.overlay.auth-locked {
+  background: rgba(4, 7, 18, 0.90);
+  backdrop-filter: blur(8px);
+}
+.teacher-guest-btn {
+  width: 100%;
+  margin-top: 6px;
+  border-color: rgba(56, 189, 248, 0.65);
+}
+.acc-guest-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(14, 116, 144, 0.32), rgba(15, 23, 42, 0.85));
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+}
+.agb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font);
+  font-size: 14px;
+  color: #7dd3fc;
+}
 .acc-teacher-quick {
   display: flex;
   flex-direction: column;

@@ -2972,7 +2972,7 @@ QF.Battle = (() => {
 
   function submitMatchLeaderboard(mySideIdx, won, bossCleared) {
     if (!match || !QF.Net || !QF.Net.submitScore) return;
-    if (QF.Net.isTeacherAccount && QF.Net.isTeacherAccount()) return;
+    if ((QF.Net.isTeacherAccount && QF.Net.isTeacherAccount()) || (QF.Net.isTeacher && QF.Net.isTeacher() && !(QF.Net.isLoggedIn && QF.Net.isLoggedIn()))) return;
     const s = match.sides[mySideIdx];
     if (!s || s.totalAnswered <= 0) return;
     const cfg = QF.STATE.settings || {};

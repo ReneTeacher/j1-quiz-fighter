@@ -652,7 +652,7 @@
           <button id="profileCloseBtn" class="btn small" type="button">✕</button>
         </div>
         <div class="profile-form">
-          <div id="profileWelcome" class="pf-welcome" style="display:none">👋 Create your personal Student Account (or Log In) to save progress, claim Daily Login Rewards, complete Missions, and unlock Battle Auras! <em>(Practice game only — not real test marks!)</em></div>
+          <div id="profileWelcome" class="pf-welcome" style="display:none">🔒 <b>Account Required to Play!</b> Sign up for your personal J1 Student Account (or Log In) to battle, earn Storm Coins, unlock Skins &amp; Pets, and save class rankings. <em>(Practice game only — not real test marks!)</em></div>
 
           <div id="accLoggedBar" class="acc-logged-bar" style="display:none">
             <div class="alb-top">
@@ -680,6 +680,17 @@
               <button id="tQuickAccBtn" class="btn small alt" type="button">👥 MANAGE STUDENT ACCOUNTS</button>
             </div>
             <div class="atq-note">🛡️ Demo Protection ON: Teacher matches do not count toward student class rankings.</div>
+          </div>
+
+          <div id="accGuestBar" class="acc-guest-bar" style="display:none">
+            <div class="agb-head">
+              <b>📺 CLASSROOM GUEST MODE</b>
+              <span class="alb-lv">TEACHER UNLOCKED</span>
+            </div>
+            <div class="atq-note">🛡️ Demo Protection ON: Classroom Guest matches do not count toward student rankings.</div>
+            <div class="alb-actions">
+              <button id="exitTeacherGuestBtn" class="btn small alt lb-danger" type="button">🔒 EXIT GUEST &amp; REQUIRE LOGIN</button>
+            </div>
           </div>
 
           <div id="accModeTabs" class="seg compact acc-tabs">
@@ -711,6 +722,7 @@
               <input id="teacherPinInput" type="password" maxlength="24" placeholder="Enter Teacher PIN..." autocomplete="current-password">
             </div>
             <button id="teacherLoginSubmitBtn" class="btn big teacher-submit-btn" type="button">👨‍🏫 LOG IN AS TEACHER</button>
+            <button id="teacherGuestSubmitBtn" class="btn alt teacher-guest-btn" type="button">📺 CLASSROOM GUEST MODE (TEACHER ONLY)</button>
           </div>
 
           <div id="accRegisterFields" class="acc-reg-fields">
@@ -752,7 +764,6 @@
           </div>
 
           <div id="profileErr" class="pf-err" style="display:none"></div>
-          <button id="profileSkipBtn" class="btn small alt pf-skip-btn" type="button">📺 CLASSROOM BOARD (PLAY AS GUEST)</button>
         </div>
       </div>
     </div>
