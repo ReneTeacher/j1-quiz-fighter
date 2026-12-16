@@ -24,6 +24,109 @@ QF.Battle = (() => {
     }
   }
 
+  function cancelSkirmish(actor) {
+    if (!actor || actor.state !== 'skirmish') return;
+    actor.state = 'idle';
+    actor.pose = 'idle';
+    actor.animPhase = null;
+    actor.animOpts = null;
+    actor.yOffset = 0;
+    actor.rot = 0;
+    actor.scaleXOffset = 0;
+    actor.scaleYOffset = 0;
+  }
+
+  function cancelAllSkirmishes() {
+    if (!match || !Array.isArray(match.actors)) return;
+    match.actors.forEach(cancelSkirmish);
+  }
+
+  function runSkirmishMove(kind, nextWorldId = '') {
+    if (!match || match.phase !== 'fight' || match.paused) return;
+    const { w } = QF.Renderer.getSize();
+    const a0 = match.actors[0];
+    const a1 = match.actors[1];
+    const boss = match.boss;
+    const bossTarget = Boolean(match.isBossRaid && boss && boss.hp > 0);
+    if (!a0 || a0.state !== 'idle' || match.sides[0].hp <= 0) return;
+    if (!bossTarget && (!a1 || a1.state !== 'idle' || match.sides[1].hp <= 0)) return;
+
+    const dir0 = 1;
+    const dir1 = -1;
+    const centerX = w * 0.50;
+    if (QF.Stage3D && QF.Stage3D.setChoreographyCamera) {
+      QF.Stage3D.setChoreographyCamera((Math.random() - 0.5) * 3.4, kind === 'warp' ? 0.45 : 0.16);
+    }
+
+    if (kind === 'warp') {
+      const m = QF.Renderer.getArenaMetrics();
+      const targetWorld = nextWorldId || ((QF.Stage3D && QF.Stage3D.getNextSceneWorldId) ? QF.Stage3D.getNextSceneWorldId(a0.fighter.id) : 'elon');
+      const jump = a => {
+        if (!a) return;
+        a.state = 'skirmish';
+        a.pose = 'skill';
+        a.animPhase = 'skirmishWarp';
+        a.animTimer = 0;
+        a.animOpts = { shifted: false, targetWorld };
+      };
+      jump(a0);
+      if (!bossTarget && a1 && match.sides[1].hp > 0) jump(a1);
+      QF.Effects.spawnPopup(w * 0.5, m.popupY - 26, '🎬 ARENA SCENE JUMP!', '#38bdf8', 0.95);
+      return;
+    }
+
+    if (kind === 'leap') {
+      const hopper = (!bossTarget && a1 && match.sides[1].hp > 0 && Math.random() < 0.5) ? a1 : a0;
+      const d = hopper.side === 0 ? 1 : -1;
+      hopper.state = 'skirmish';
+      hopper.pose = 'attack';
+      hopper.animPhase = 'skirmishLeap';
+      hopper.animTimer = 0;
+      hopper.animOpts = { dir: d, targetX: hopper.homeX + d * (w * 0.16), landed: false };
+      return;
+    }
+
+    if (kind === 'deflect') {
+      const atkSide = (!bossTarget && a1 && match.sides[1].hp > 0 && Math.random() < 0.5) ? 1 : 0;
+      const atk = match.actors[atkSide];
+      const def = bossTarget ? null : match.actors[1 - atkSide];
+      const hm = QF.Renderer.getArenaMetrics();
+      atk.state = 'skirmish';
+      atk.pose = 'attack';
+      atk.animPhase = 'skirmishLeap';
+      atk.animTimer = 0;
+      atk.animOpts = { dir: atkSide === 0 ? 1 : -1, targetX: atk.homeX + (atkSide === 0 ? 1 : -1) * w * 0.10, landed: false };
+      QF.Effects.spawnSlash(centerX, hm.hitY, (Math.random() - 0.5) * 0.6, 85, atk.fighter.color, '#ffffff');
+      if (def) {
+        def.state = 'skirmish';
+        def.pose = 'skill';
+        def.animPhase = 'skirmishDeflect';
+        def.animTimer = 0;
+        def.animOpts = { sparked: false, col: def.fighter.glow || '#38bdf8' };
+      }
+      return;
+    }
+
+    a0.state = 'skirmish';
+    a0.pose = 'attack';
+    a0.animPhase = 'skirmishClash';
+    a0.animTimer = 0;
+    a0.animOpts = {
+      dir: dir0,
+      targetX: bossTarget ? Math.max(a0.homeX + 60, boss.x - w * 0.15) : centerX - w * 0.06,
+      clashed: false,
+      colA: a0.fighter.color || '#00e5ff',
+      colB: bossTarget ? (boss.def.glow || '#ffd23f') : (a1.fighter.glow || '#ffd23f')
+    };
+    if (!bossTarget && a1 && match.sides[1].hp > 0) {
+      a1.state = 'skirmish';
+      a1.pose = 'attack';
+      a1.animPhase = 'skirmishClash';
+      a1.animTimer = 0;
+      a1.animOpts = { dir: dir1, targetX: centerX + w * 0.06, clashed: true };
+    }
+  }
+
   const GRAMMAR_RULE_BY_ID = {
     T2_P3_1: 'Use the simple present with "always" for habits and routines; do not start a declarative statement with "Does".',
     T2_P3_2: 'Question tags repeat the subject pronoun (not the noun): "The children ..., aren\'t they?"',
@@ -411,6 +514,7 @@ QF.Battle = (() => {
         totalTimeUsed: s.totalTimeUsed,
         damageDealt: s.damageDealt,
         maxCombo: s.maxCombo,
+        cosmeticAura: s.cosmeticAura || 'aura_none',
         missedQuestions: i === 1 ? (s.missedQuestions || []).slice(0, 20) : [],
         question: i === 1 ? s.question : null,
         roster: s.roster.map(r => ({
@@ -661,9 +765,12 @@ QF.Battle = (() => {
 
     const makeSide = (side, p, roster) => {
       const lead = roster[0];
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
       return {
         side,
         name: p.name || (side === 0 ? 'TEAM ALPHA' : 'TEAM BRAVO'),
+        cosmeticAura: (side === localIdx && acc && acc.equippedAura) ? acc.equippedAura : 'aura_none',
         roster,
         activeIdx: 0,
         fighter: lead.fighter,
@@ -760,6 +867,8 @@ QF.Battle = (() => {
       lastCountdownSec: null,
       pinchTriggered: false,
       streakEmberAcc: 0,
+      choreoTimer: 3.0,
+      sceneJumpTimer: 17.5,
       roundFightElapsed: 0,
       clashTriggeredThisRound: false,
       relayMidDraftDone: false,
@@ -931,6 +1040,8 @@ QF.Battle = (() => {
     if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(null);
     match.lastCountdownSec = null;
     match.pinchTriggered = false;
+    match.choreoTimer = 2.8;
+    match.sceneJumpTimer = 17.5;
     match.domainClash = { active: false, balance: 0.5, targetBalance: 0.5 };
     match.pendingStrikes = [];
     if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('battle');
@@ -1176,6 +1287,7 @@ QF.Battle = (() => {
       return;
     }
     if (!match || match.phase !== 'fight' || match.paused) return;
+    cancelAllSkirmishes();
     const s = match.sides[sideIdx];
     if (s.meter < 50 || s.lockout > 0 || s.hp <= 0) return;
 
@@ -1389,6 +1501,7 @@ QF.Battle = (() => {
       return;
     }
     if (!match || match.phase !== 'fight' || match.paused) return;
+    cancelAllSkirmishes();
     const s = match.sides[sideIdx];
     if (s.meter < 100 || s.lockout > 0 || s.hp <= 0) return;
 
@@ -1410,6 +1523,7 @@ QF.Battle = (() => {
       return;
     }
     if (!match || match.phase !== 'fight' || match.paused) return;
+    cancelAllSkirmishes();
     const s = match.sides[sideIdx];
     const f = s.fighter;
     const aw = f.awaken;
@@ -2219,6 +2333,7 @@ QF.Battle = (() => {
 
   function handleWrongOrTimeout(sideIdx, isTimeout) {
     if (!match || match.phase !== 'fight') return;
+    cancelAllSkirmishes();
     const s = match.sides[sideIdx];
     if (s.hp <= 0) return;
     const oppSide = match.sides[1 - sideIdx];
@@ -2862,6 +2977,7 @@ QF.Battle = (() => {
     const streamClass = streamList.includes(cfg.studentStreamClass) ? cfg.studentStreamClass : 'J1 Class 1';
     const classNoNum = Math.round(Number(cfg.studentClassNo));
     const classNo = (cfg.studentClassNo && Number.isFinite(classNoNum) && classNoNum >= 1 && classNoNum <= 38) ? String(classNoNum) : '';
+    const accObj = (QF.Net.getAccount && QF.Net.getAccount()) || null;
     QF.Net.submitScore({
       name: displayName,
       classNo,
@@ -2876,8 +2992,21 @@ QF.Battle = (() => {
       bestCombo: s.maxCombo || 0,
       bossCleared: bossCleared ? 1 : 0,
       bossId: match.isBossRaid && match.boss ? match.boss.def.id : '',
+      level: accObj ? accObj.level : 0,
+      title: accObj ? accObj.titleName : '',
       partStats: s.partStats || {}
     });
+    if (QF.Net.recordMatchReward) {
+      QF.Net.recordMatchReward({
+        correct: s.correctCount,
+        total: s.totalAnswered,
+        maxCombo: s.maxCombo || 0,
+        won: Boolean(won),
+        bossCleared: Boolean(bossCleared),
+        isBossRaid: Boolean(match.isBossRaid),
+        isExamSprint: Boolean(match.isExamSprint)
+      });
+    }
   }
 
   function finishDrill() {
@@ -2960,6 +3089,7 @@ QF.Battle = (() => {
   }
 
   function executeAttack(attackerIdx, rawDmg, power, speedBonus, opts = {}) {
+    cancelAllSkirmishes();
     const defenderIdx = 1 - attackerIdx;
     const atkActor = match.actors[attackerIdx];
     const defActor = match.actors[defenderIdx];
@@ -3274,6 +3404,94 @@ QF.Battle = (() => {
     } else if (actor.state === 'victory') {
       actor.yOffset = -Math.abs(Math.sin(actor.animTimer * 4.2)) * 16 * jumpScale;
       actor.rot = 0;
+    } else if (actor.state === 'skirmish') {
+      const t = actor.animTimer;
+      const o = actor.animOpts || {};
+      if (actor.animPhase === 'skirmishClash') {
+        if (t < 0.22) {
+          const k = t / 0.22;
+          actor.x = actor.homeX + (o.targetX - actor.homeX) * (1 - Math.pow(1 - k, 2));
+          actor.yOffset = -Math.sin(k * Math.PI * 0.5) * 26 * jumpScale;
+          actor.rot = (o.dir || 1) * 0.1;
+          if (Math.random() < 0.55) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'attack', alpha: 0.55 });
+        } else if (!o.clashed) {
+          o.clashed = true;
+          actor.x = o.targetX;
+          const midX = (m.w || 1280) * 0.5;
+          QF.Effects.spawnSkirmishClash(midX, m.hitY - 12 * jumpScale, o.colA, o.colB);
+          QF.Effects.cam.shake = Math.max(QF.Effects.cam.shake, 7);
+        } else if (t < 0.42) {
+          actor.yOffset = -22 * jumpScale;
+          actor.rot = (o.dir || 1) * 0.06;
+        } else if (t < 0.88) {
+          const k = (t - 0.42) / 0.46;
+          actor.x = o.targetX + (actor.homeX - o.targetX) * k;
+          actor.yOffset = -Math.sin(k * Math.PI) * 38 * jumpScale;
+          actor.rot = -(o.dir || 1) * 0.08 * (1 - k);
+          actor.pose = 'idle';
+        } else {
+          cancelSkirmish(actor);
+          actor.x = actor.homeX;
+        }
+      } else if (actor.animPhase === 'skirmishLeap') {
+        if (t < 0.36) {
+          const k = t / 0.36;
+          actor.x = actor.homeX + (o.targetX - actor.homeX) * Math.sin(k * Math.PI * 0.5);
+          actor.yOffset = -Math.sin(k * Math.PI) * 56 * jumpScale;
+          actor.rot = (o.dir || 1) * 0.12 * Math.sin(k * Math.PI);
+          if (Math.random() < 0.5) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: actor.pose, alpha: 0.45 });
+        } else if (t < 0.78) {
+          const k = (t - 0.36) / 0.42;
+          actor.x = o.targetX + (actor.homeX - o.targetX) * k;
+          actor.yOffset = -Math.sin((1 - k) * Math.PI * 0.5) * 18 * jumpScale;
+          actor.rot = 0;
+          actor.pose = 'idle';
+        } else {
+          if (!o.landed) {
+            o.landed = true;
+            QF.Effects.spawnRing(actor.homeX, m.floorY - 6, actor.fighter.glow || '#38bdf8', 75, 4);
+          }
+          cancelSkirmish(actor);
+          actor.x = actor.homeX;
+        }
+      } else if (actor.animPhase === 'skirmishDeflect') {
+        if (t < 0.25) {
+          actor.yOffset = -14 * jumpScale * (t / 0.25);
+        } else if (!o.sparked) {
+          o.sparked = true;
+          QF.Effects.spawnBurst(actor.x + (actor.side === 0 ? 30 : -30), m.hitY, o.col || '#38bdf8', '#ffffff', 12, 360, 'spark');
+          QF.Effects.spawnRing(actor.x, m.hitY, o.col || '#38bdf8', 95, 5);
+        } else if (t < 0.75) {
+          actor.yOffset = -14 * jumpScale * (1 - (t - 0.25) / 0.5);
+        } else {
+          cancelSkirmish(actor);
+          actor.x = actor.homeX;
+        }
+      } else if (actor.animPhase === 'skirmishWarp') {
+        if (t < 0.14) {
+          actor.yOffset = 10 * jumpScale * (t / 0.14);
+        } else if (t < 0.48) {
+          const k = (t - 0.14) / 0.34;
+          actor.yOffset = -135 * jumpScale * Math.sin(k * Math.PI * 0.5);
+          if (Math.random() < 0.6) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: 0, pose: 'skill', alpha: 0.6 });
+        } else if (!o.shifted) {
+          o.shifted = true;
+          if (actor.side === 0) {
+            QF.Effects.triggerSceneJump(actor.fighter.glow || '#00e5ff');
+            if (!match.isBossRaid && o.targetWorld) shiftStageWorld(o.targetWorld, true);
+          }
+        } else if (t < 0.96) {
+          const k = (t - 0.48) / 0.48;
+          actor.yOffset = -135 * jumpScale * Math.cos(k * Math.PI * 0.5);
+          actor.pose = 'idle';
+        } else {
+          QF.Effects.spawnRing(actor.homeX, m.floorY - 6, '#ffffff', 105, 5);
+          cancelSkirmish(actor);
+          actor.x = actor.homeX;
+        }
+      } else {
+        cancelSkirmish(actor);
+      }
     }
   }
 
@@ -3407,6 +3625,29 @@ QF.Battle = (() => {
           if (match.sides[i].streak >= 3 && QF.Effects.spawnStreakEmber) {
             QF.Effects.spawnStreakEmber(match.actors[i].x, m.floorY - 10, match.sides[i].fighter.color, match.sides[i].fighter.glow);
           }
+        }
+      }
+
+      // Autonomous Thinking-Time Fight Choreography & Movie Scene Jumps
+      match.choreoTimer = (match.choreoTimer !== undefined ? match.choreoTimer : 3.0) - rawDt;
+      match.sceneJumpTimer = (match.sceneJumpTimer !== undefined ? match.sceneJumpTimer : 17.5) - rawDt;
+      const anyAwakened = match.sides.some(sd => sd.awakenTimer > 0);
+      const actorsReady = match.actors[0] && match.actors[0].state === 'idle' &&
+        (match.isBossRaid ? (match.boss && match.boss.hp > 0) : (match.actors[1] && match.actors[1].state === 'idle'));
+      const aliveOk = match.sides[0].hp > 0 && (match.isBossRaid || match.sides[1].hp > 0);
+      if (actorsReady && aliveOk) {
+        if (match.sceneJumpTimer <= 0 && !anyAwakened && !match.isBossRaid) {
+          match.sceneJumpTimer = 17.0 + Math.random() * 5.0;
+          match.choreoTimer = 3.2;
+          const nextW = (QF.Stage3D && QF.Stage3D.getNextSceneWorldId) ? QF.Stage3D.getNextSceneWorldId(match.sides[0].fighter.id) : 'jensen';
+          runSkirmishMove('warp', nextW);
+          emitFX({ k: 'skirmish', kind: 'warp', worldId: nextW });
+        } else if (match.choreoTimer <= 0) {
+          match.choreoTimer = 3.0 + Math.random() * 1.6;
+          const pool = ['clash', 'leap', 'deflect'];
+          const kind = pool[Math.floor(Math.random() * pool.length)];
+          runSkirmishMove(kind, '');
+          emitFX({ k: 'skirmish', kind });
         }
       }
 
@@ -3650,6 +3891,7 @@ QF.Battle = (() => {
       missedQuestions: Array.isArray(ss.missedQuestions) ? ss.missedQuestions.slice() : [],
       partStats: {},
       rawQuestion: ss.question || null,
+      cosmeticAura: ss.cosmeticAura || 'aura_none',
       correctCount: ss.correctCount || 0,
       wrongCount: ss.wrongCount || 0,
       totalAnswered: ss.totalAnswered || 0,
@@ -3805,6 +4047,7 @@ QF.Battle = (() => {
       ms.totalTimeUsed = rs.totalTimeUsed;
       ms.damageDealt = rs.damageDealt;
       ms.maxCombo = rs.maxCombo;
+      if (rs.cosmeticAura) ms.cosmeticAura = rs.cosmeticAura;
       if (Array.isArray(rs.missedQuestions) && (idx === 1 || rs.missedQuestions.length)) {
         ms.missedQuestions = rs.missedQuestions.slice();
       }
@@ -4011,6 +4254,8 @@ QF.Battle = (() => {
       if (wa) { wa.state = 'victory'; wa.pose = 'skill'; }
       QF.UI.clearPanels();
       QF.UI.showBanner(fx.banner || (fx.k === 'time_up' ? 'TIME UP!' : 'K.O.!'), 1500, fx.k === 'ko');
+    } else if (fx.k === 'skirmish') {
+      runSkirmishMove(fx.kind || 'clash', fx.worldId || '');
     } else if (fx.k === 'result') {
       if (fx.snap) applyRemoteSnapshot(fx.snap);
       if (match) {

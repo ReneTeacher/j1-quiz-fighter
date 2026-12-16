@@ -355,6 +355,29 @@ QF.Effects = (() => {
     });
   }
 
+  function spawnSkirmishClash(x, y, colA = '#00e5ff', colB = '#ffd23f') {
+    spawnRing(x, y, '#ffffff', 120, 6);
+    spawnRing(x, y, colA, 155, 5);
+    spawnSlash(x, y, -0.55 + (Math.random() - 0.5) * 0.3, 88, colA, '#ffffff');
+    spawnSlash(x, y, 0.55 + (Math.random() - 0.5) * 0.3, 88, colB, '#ffffff');
+    spawnBurst(x, y, colA, colB, 16, 460, 'spark');
+    spawnBurst(x, y, '#ffffff', colB, 5, 340, 'star');
+  }
+
+  function triggerSceneJump(color = '#00e5ff') {
+    const m = getArena();
+    const cx = (m.w || 1280) * 0.5;
+    const cy = m.hitY || (m.floorY - 90);
+    cam.speedLines = Math.max(cam.speedLines, 0.58);
+    cam.speedColor = color;
+    cam.flashAlpha = Math.max(cam.flashAlpha, 0.22);
+    cam.flashColor = color;
+    cam.targetZoom = Math.max(cam.targetZoom, 1.07);
+    spawnDomainWave(cx, cy, color, '#ffffff');
+    spawnRing(cx, cy, color, 260, 10);
+    spawnBurst(cx, cy, color, '#ffd23f', 24, 620, 'star');
+  }
+
   function triggerHitImpact(x, y, dir, fighter, power = 'light', opts = {}) {
     const m = getArena();
     const isSuper = power === 'super';
@@ -1887,6 +1910,8 @@ QF.Effects = (() => {
     spawnConfetti,
     spawnTransformBurst,
     spawnDomainWave,
+    spawnSkirmishClash,
+    triggerSceneJump,
     triggerHitImpact,
     triggerSuperCutin,
     triggerAwakenCutin,

@@ -889,9 +889,22 @@ QF.Stage3D = (() => {
     return WORLDS[nextId].label;
   }
 
+  const MOVIE_WORLDS = ['elon', 'brucelee', 'jensen', 'shakespeare', 'einstein', 'beethoven', 'stevejobs', 'zhugeliang', 'taylor', 'mrbeast', 'ishowspeed', 'cleopatra', 'tesla'];
+
   function getWorldLabel(worldId) {
     const w = WORLDS[worldId];
     return w ? w.label : 'STORM ARENA';
+  }
+
+  function getNextSceneWorldId(excludeId) {
+    const pool = MOVIE_WORLDS.filter(id => WORLDS[id] && id !== excludeId && id !== currentWorldId);
+    if (!pool.length) return 'elon';
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function setChoreographyCamera(yawVal, punchImpulse = 0) {
+    camYawTarget = Math.max(-3.2, Math.min(3.2, Number(yawVal) || 0));
+    if (punchImpulse > 0) camPunch = Math.min(0.85, camPunch + punchImpulse);
   }
 
   function triggerCameraPunch(kind) {
@@ -1033,6 +1046,8 @@ QF.Stage3D = (() => {
     setWorld,
     getCurrentWorld: () => currentWorldId,
     getWorldLabel,
+    getNextSceneWorldId,
+    setChoreographyCamera,
     triggerCameraPunch,
     render
   };

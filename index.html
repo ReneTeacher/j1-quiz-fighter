@@ -13,19 +13,22 @@
   <div id="ui">
     <!-- Persistent Top App Header (Hub & Mode Screens) -->
     <header id="appHeader" class="app-header">
-      <button id="profileChipBtn" class="profile-chip" type="button" title="Edit Student Name & Class">
+      <button id="profileChipBtn" class="profile-chip" type="button" title="Student Account, Name & Class">
         <span class="pc-avatar">👤</span>
         <span class="pc-text">
-          <b id="profileChipName">HERO</b>
-          <small id="profileChipClass">Junior 1A · J1 Class 1</small>
+          <b id="profileChipName">GUEST</b>
+          <small id="profileChipClass">Tap to Login / Sign Up</small>
         </span>
-        <span class="pc-edit">EDIT</span>
+        <span class="pc-edit" id="profileChipBadge">LOGIN</span>
       </button>
       <button id="deckChipBtn" class="deck-chip" type="button" title="Choose Quiz Deck">
         <span>📚</span>
         <b id="deckChipText">All J1 Units • 358 Qs</b>
       </button>
       <div class="hdr-tools">
+        <button id="rewardsBtn" class="btn small alt rewards-chip" type="button" title="Daily Rewards, Missions & Shop">
+          🎁 <span id="rewardsCoinsNum">0</span><i id="rewardsDot" class="rew-dot" style="display:none"></i>
+        </button>
         <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
         <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
         <button id="settingsBtn" class="btn small alt" type="button">⚙</button>
@@ -430,6 +433,7 @@
         </div>
       </div>
 
+      <div id="resRewards" class="res-rewards" style="display:none"></div>
       <div id="resStats" class="res-stats"></div>
       <div id="bossLoreCard" class="boss-lore-card" style="display:none"></div>
       <div id="resMistakes" class="res-mistakes" style="display:none"></div>
@@ -632,45 +636,111 @@
     <div id="profileModal" class="overlay">
       <div class="kb-card profile-card">
         <div class="kb-head">
-          <span>👤 STUDENT PROFILE</span>
+          <span id="profileModalTitle">👤 STUDENT ACCOUNT</span>
           <button id="profileCloseBtn" class="btn small" type="button">✕</button>
         </div>
         <div class="profile-form">
-          <div id="profileWelcome" class="pf-welcome" style="display:none">👋 Welcome to Quiz Fighter! Enter your name &amp; class to practice for your test &amp; climb the Hall of Fame (practice game only — not real test marks!).</div>
-          <div class="pf-name-no-row">
-            <div class="pf-row">
-              <label for="studentNameInput">STUDENT NAME</label>
-              <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
+          <div id="profileWelcome" class="pf-welcome" style="display:none">👋 Create your personal Student Account (or Log In) to save progress, claim Daily Login Rewards, complete Missions, and unlock Battle Auras! <em>(Practice game only — not real test marks!)</em></div>
+
+          <div id="accLoggedBar" class="acc-logged-bar" style="display:none">
+            <div class="alb-top">
+              <span id="albLevelBadge" class="alb-lv">LV.1</span>
+              <div class="alb-title-wrap">
+                <b id="albName">STUDENT</b>
+                <small id="albTitle">⚔️ Grammar Rookie</small>
+              </div>
+              <span id="albCoinsBadge" class="alb-coins">🪙 100</span>
             </div>
-            <div class="pf-row">
-              <label for="studentClassNoInput">CLASS NO.</label>
-              <input id="studentClassNoInput" type="number" min="1" max="38" inputmode="numeric" placeholder="e.g. 12">
+            <div class="alb-xp-row">
+              <div class="alb-xp-bar"><i id="albXpFill" style="width:0%"></i></div>
+              <span id="albXpText">0 / 100 XP</span>
+            </div>
+            <div class="alb-actions">
+              <button id="profileOpenRewardsBtn" class="btn small" type="button">🎁 DAILY REWARDS &amp; SHOP</button>
+              <button id="profileLogoutBtn" class="btn small alt lb-danger" type="button">🚪 LOG OUT</button>
             </div>
           </div>
+
+          <div id="accModeTabs" class="seg compact acc-tabs">
+            <button type="button" class="on" data-accmode="register">✨ CREATE ACCOUNT</button>
+            <button type="button" data-accmode="login">🔐 LOG IN</button>
+          </div>
+
+          <div id="accLoginFields" class="acc-login-fields" style="display:none">
+            <div class="pf-row">
+              <label for="loginUserInput">USERNAME</label>
+              <input id="loginUserInput" type="text" maxlength="20" placeholder="Enter your username..." autocomplete="username">
+            </div>
+            <div class="pf-row">
+              <label for="loginPinInput">SECRET PIN</label>
+              <input id="loginPinInput" type="password" maxlength="16" placeholder="Enter your PIN (4+ chars)..." autocomplete="current-password">
+            </div>
+            <button id="loginSubmitBtn" class="btn big" type="button">🔓 LOG IN &amp; SYNC REWARDS</button>
+          </div>
+
+          <div id="accRegisterFields" class="acc-reg-fields">
+            <div class="pf-name-no-row">
+              <div class="pf-row">
+                <label for="studentNameInput">USERNAME / DISPLAY NAME</label>
+                <input id="studentNameInput" type="text" maxlength="20" placeholder="Enter your name...">
+              </div>
+              <div class="pf-row">
+                <label for="studentClassNoInput">CLASS NO.</label>
+                <input id="studentClassNoInput" type="number" min="1" max="38" inputmode="numeric" placeholder="1–38">
+              </div>
+            </div>
+            <div id="registerPinRow" class="pf-row">
+              <label for="studentPinInput">CREATE SECRET PIN (4–16 CHARS, TO LOG IN LATER)</label>
+              <input id="studentPinInput" type="password" maxlength="16" placeholder="e.g. 1234 or secret word" autocomplete="new-password">
+            </div>
+            <div class="pf-dual-row">
+              <div class="pf-row">
+                <label for="studentClassSelect">ORIGINAL CLASS</label>
+                <select id="studentClassSelect" aria-label="Original Class">
+                  <option value="Junior 1A">Junior 1A</option>
+                  <option value="Junior 1B">Junior 1B</option>
+                  <option value="Junior 1C">Junior 1C</option>
+                  <option value="Junior 1D">Junior 1D</option>
+                </select>
+              </div>
+              <div class="pf-row">
+                <label for="studentStreamClassSelect">STREAMING CLASS</label>
+                <select id="studentStreamClassSelect" aria-label="Streaming Class">
+                  <option value="J1 Class 1">J1 Class 1</option>
+                  <option value="J1 Class 2">J1 Class 2</option>
+                  <option value="J1 Class 3">J1 Class 3</option>
+                  <option value="J1 Class 4">J1 Class 4</option>
+                </select>
+              </div>
+            </div>
+            <button id="profileSaveBtn" class="btn big" type="button">✨ CREATE ACCOUNT (+100 🪙)</button>
+          </div>
+
           <div id="profileErr" class="pf-err" style="display:none"></div>
-          <div class="pf-dual-row">
-            <div class="pf-row">
-              <label for="studentClassSelect">ORIGINAL CLASS</label>
-              <select id="studentClassSelect" aria-label="Original Class">
-                <option value="Junior 1A">Junior 1A</option>
-                <option value="Junior 1B">Junior 1B</option>
-                <option value="Junior 1C">Junior 1C</option>
-                <option value="Junior 1D">Junior 1D</option>
-              </select>
-            </div>
-            <div class="pf-row">
-              <label for="studentStreamClassSelect">STREAMING CLASS</label>
-              <select id="studentStreamClassSelect" aria-label="Streaming Class">
-                <option value="J1 Class 1">J1 Class 1</option>
-                <option value="J1 Class 2">J1 Class 2</option>
-                <option value="J1 Class 3">J1 Class 3</option>
-                <option value="J1 Class 4">J1 Class 4</option>
-              </select>
-            </div>
-          </div>
-          <button id="profileSaveBtn" class="btn big" type="button">✓ SAVE PROFILE</button>
-          <button id="profileSkipBtn" class="btn small alt pf-skip-btn" type="button">📺 CLASSROOM BOARD (SKIP)</button>
+          <button id="profileSkipBtn" class="btn small alt pf-skip-btn" type="button">📺 CLASSROOM BOARD (PLAY AS GUEST)</button>
         </div>
+      </div>
+    </div>
+
+    <div id="rewardsModal" class="overlay">
+      <div class="lb-card rewards-card">
+        <div class="kb-head">
+          <span>🎁 REWARDS, MISSIONS &amp; SHOP</span>
+          <div class="rm-hdr-badges">
+            <span id="rmLevelBadge" class="online-badge">LV.1</span>
+            <span id="rmCoinsBadge" class="online-badge coins-badge">🪙 0</span>
+            <button id="rewardsCloseBtn" class="btn small" type="button">✕</button>
+          </div>
+        </div>
+        <div id="rmNotice" class="rm-notice" style="display:none"></div>
+        <div id="rmTabs" class="seg compact">
+          <button type="button" class="on" data-rmtab="daily">📅 DAILY LOGIN</button>
+          <button type="button" data-rmtab="missions">📋 MISSIONS</button>
+          <button type="button" data-rmtab="shop">🛍️ AURA &amp; TITLE SHOP</button>
+        </div>
+        <div id="rmDailyView" class="rm-body"></div>
+        <div id="rmMissionsView" class="rm-body" style="display:none"></div>
+        <div id="rmShopView" class="rm-body" style="display:none"></div>
       </div>
     </div>
 

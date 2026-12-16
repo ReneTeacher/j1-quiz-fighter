@@ -1005,6 +1005,49 @@ QF.SCHOOL_CLASSES = {
   streaming: ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
 };
 
+QF.PROGRESSION = {
+  DAILY_REWARDS: [
+    { day: 1, coins: 80,  xp: 40,  label: 'Day 1 Welcome' },
+    { day: 2, coins: 120, xp: 60,  label: 'Day 2 Streak' },
+    { day: 3, coins: 160, xp: 80,  badge: 'streak_3', label: '3-Day Scholar' },
+    { day: 4, coins: 200, xp: 100, label: 'Day 4 Bonus' },
+    { day: 5, coins: 260, xp: 120, label: 'Day 5 Surge' },
+    { day: 6, coins: 320, xp: 150, label: 'Day 6 Master' },
+    { day: 7, coins: 500, xp: 250, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
+  ],
+  DAILY_MISSIONS: [
+    { id: 'play_match',  icon: '⚔️', name: 'Warm Up Battle',    desc: 'Play 1 Battle or Exam Sprint',      target: 1,  coins: 80,  xp: 50 },
+    { id: 'correct_10',  icon: '✓',  name: 'Grammar Sharp',     desc: 'Answer 10 Grammar Qs Correctly',    target: 10, coins: 100, xp: 75 },
+    { id: 'exam_sprint', icon: '⏱️', name: 'Test 2 Sprinter',   desc: 'Finish a Test 2 Exam Sprint',       target: 1,  coins: 150, xp: 100 },
+    { id: 'combo_5',     icon: '🔥', name: 'Unstoppable Combo', desc: 'Reach a 5-Hit Answer Streak',       target: 5,  coins: 120, xp: 80 },
+    { id: 'boss_raid',   icon: '👹', name: 'Boss Challenger',   desc: 'Fight or Defeat a 3D Raid Boss',    target: 1,  coins: 140, xp: 90 }
+  ],
+  SHOP_ITEMS: [
+    { id: 'aura_none',    kind: 'aura',  price: 0,   icon: '✨', name: 'Standard Ring',  desc: 'Classic fighter chakra crest',      color: '#94a3b8' },
+    { id: 'aura_cyber',   kind: 'aura',  price: 180, icon: '⚡', name: 'Cyber Voltage',  desc: 'Crackling cyan lightning arcs',     color: '#00e5ff' },
+    { id: 'aura_flame',   kind: 'aura',  price: 280, icon: '🔥', name: 'Phoenix Blaze',  desc: 'Rising solar flare embers',         color: '#f97316' },
+    { id: 'aura_sakura',  kind: 'aura',  price: 320, icon: '🌸', name: 'Sakura Storm',   desc: 'Swirling pink anime petals',        color: '#f472b6' },
+    { id: 'aura_galaxy',  kind: 'aura',  price: 480, icon: '🌌', name: 'Cosmic Nebula',  desc: 'Orbiting starlight & void rings',   color: '#a855f7' },
+    { id: 'aura_dragon',  kind: 'aura',  price: 750, icon: '🐉', name: 'Golden Dragon',  desc: 'Imperial gold spirals (or Day 7!)', color: '#facc15' },
+    { id: 'title_rookie', kind: 'title', price: 0,   icon: '⚔️', name: 'Grammar Rookie', desc: 'Starting Arena Fighter title',      color: '#cbd5e1' },
+    { id: 'title_tense',  kind: 'title', price: 150, icon: '⏱️', name: 'Tense Hunter',   desc: 'Past & Present master tag',         color: '#38bdf8' },
+    { id: 'title_slayer', kind: 'title', price: 260, icon: '👹', name: 'Boss Slayer',    desc: 'Conqueror of 3D Raid Bosses',       color: '#fb7185' },
+    { id: 'title_scholar',kind: 'title', price: 400, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
+    { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' }
+  ],
+  BADGES: [
+    { id: 'first_win',      icon: '🏆', name: 'First Victory',  desc: 'Win a Versus duel or Exam Sprint' },
+    { id: 'perfect_sprint', icon: '💯', name: 'Perfect Sprint', desc: 'Score 90%+ in Test 2 Exam Sprint' },
+    { id: 'boss_slayer',    icon: '👹', name: 'Boss Slayer',    desc: 'Defeat a 3D Raid Boss' },
+    { id: 'combo_king',     icon: '🔥', name: 'Combo King',     desc: 'Hit an 8+ answer streak' },
+    { id: 'streak_3',       icon: '📅', name: '3-Day Scholar',  desc: 'Log in 3 days in a row' },
+    { id: 'streak_7',       icon: '👑', name: '7-Day Legend',   desc: 'Complete a 7-day login streak' }
+  ],
+  xpForNextLevel(level) {
+    return 100 + Math.max(0, (Number(level) || 1) - 1) * 60;
+  }
+};
+
 QF.BOSSES = [
   {
     id: 'tense_rex',

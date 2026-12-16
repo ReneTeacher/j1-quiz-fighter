@@ -1192,6 +1192,61 @@ QF.Renderer = (() => {
       drawH = drawW / aspect;
     }
 
+    // Equipped Cosmetic Store Aura (non-blocking behind fighter)
+    const cosAura = actor.state !== 'ko' && sideState && sideState.cosmeticAura;
+    if (cosAura && cosAura !== 'aura_none') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (cosAura === 'aura_cyber') {
+        const pulse = 0.5 + 0.35 * Math.sin(time * 9);
+        ctx.strokeStyle = `rgba(0, 229, 255, ${pulse})`;
+        ctx.lineWidth = 2.6;
+        for (let e = 0; e < 3; e++) {
+          const ang = time * 4 + (e * Math.PI * 2) / 3;
+          const rx = sx + Math.cos(ang) * drawH * 0.28;
+          const ry = sy - drawH * 0.45 + Math.sin(ang * 1.3) * drawH * 0.26;
+          ctx.beginPath();
+          ctx.moveTo(rx - 14, ry + 12);
+          ctx.lineTo(rx + 2, ry - 4);
+          ctx.lineTo(rx + 16, ry - 18);
+          ctx.stroke();
+        }
+      } else if (cosAura === 'aura_flame') {
+        drawVfxFrame(ctx, 'aura_flame_gold', 0, sx, sy - drawH * 0.5, drawH * 1.05, drawH * 1.25, Math.sin(time * 5) * 0.04, 0.52, true);
+      } else if (cosAura === 'aura_sakura') {
+        for (let k = 0; k < 6; k++) {
+          const a = time * 2.2 + (k * Math.PI * 2) / 6;
+          const px = sx + Math.cos(a) * drawH * 0.34;
+          const py = sy - drawH * 0.16 - ((time * 28 + k * 24) % (drawH * 0.72));
+          ctx.fillStyle = k % 2 === 0 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(251, 207, 232, 0.9)';
+          ctx.beginPath();
+          ctx.ellipse(px, py, 5, 3, a, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cosAura === 'aura_galaxy') {
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy - drawH * 0.48, drawH * 0.44, drawH * 0.15, time * 1.4, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 5; k++) {
+          const a = time * 2.8 + (k * Math.PI * 2) / 5;
+          ctx.fillStyle = '#e9d5ff';
+          ctx.beginPath();
+          ctx.arc(sx + Math.cos(a) * drawH * 0.38, sy - drawH * 0.48 + Math.sin(a) * drawH * 0.14, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (cosAura === 'aura_dragon') {
+        drawVfxFrame(ctx, 'aura_flame_gold', 0, sx, sy - drawH * 0.52, drawH * 1.18, drawH * 1.4, Math.sin(time * 3.5) * 0.05, 0.65, true);
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.82)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sx, sy - drawH * 0.5, drawH * 0.42, time * 2.5, time * 2.5 + Math.PI * 1.4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Animated real VFX image auras (awakened, superReady, or charged meter >= 50)
     const meterVal = sideState ? (sideState.meter || 0) : 0;
     const showAura = actor.state !== 'ko' && (actor.awakened || actor.superReady || meterVal >= 50);

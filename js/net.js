@@ -13,7 +13,61 @@ QF.Net = (() => {
   let listeners = [];
   let openRooms = [];
   let teacherToken = '';
+  let authToken = '';
+  let account = null;
+  let lastMatchReward = null;
   const LB_CACHE_KEY = 'qf_leaderboard_v1';
+  const AUTH_TOKEN_KEY = 'qf_auth_token';
+  const LOCAL_ACC_KEY = 'qf_local_account_v1';
+
+  try {
+    if (typeof localStorage !== 'undefined') {
+      authToken = localStorage.getItem(AUTH_TOKEN_KEY) || '';
+    }
+  } catch (_) {}
+
+  function persistAuthToken(tok) {
+    authToken = String(tok || '');
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (authToken) localStorage.setItem(AUTH_TOKEN_KEY, authToken);
+        else localStorage.removeItem(AUTH_TOKEN_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function saveLocalAccount(acc) {
+    account = acc || null;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        if (acc) localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(acc));
+        else localStorage.removeItem(LOCAL_ACC_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function loadLocalAccountFallback() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(LOCAL_ACC_KEY);
+        if (raw) return JSON.parse(raw);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function getSchoolDateLocal() {
+    const ms = Date.now() + 8 * 3600 * 1000;
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+
+  function hasUnclaimedRewards() {
+    if (!account) return false;
+    if (account.canClaimDaily) return true;
+    const defs = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.DAILY_MISSIONS) || [];
+    const ms = account.missions || {};
+    return defs.some(d => ms[d.id] && !ms[d.id].claimed && (ms[d.id].progress || 0) >= d.target);
+  }
 
   const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
 
@@ -219,6 +273,9 @@ QF.Net = (() => {
     ws.onopen = () => {
       status = 'lobby';
       emit({ t: 'status', status, online: onlineCount });
+      if (authToken && !pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume'))) {
+        ws.send(JSON.stringify({ t: 'auth_resume', token: authToken }));
+      }
       while (pendingQueue.length && ws && ws.readyState === 1) {
         ws.send(JSON.stringify(pendingQueue.shift()));
       }
@@ -261,6 +318,39 @@ QF.Net = (() => {
       if (msg.t === 'open_rooms') {
         openRooms = Array.isArray(msg.rooms) ? msg.rooms : [];
         emit({ t: 'open_rooms', rooms: openRooms.slice() });
+        return;
+      }
+
+      if (msg.t === 'auth_ok') {
+        if (msg.token) persistAuthToken(msg.token);
+        if (msg.account) saveLocalAccount(msg.account);
+        emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed) });
+        return;
+      }
+      if (msg.t === 'auth_err') {
+        emit({ t: 'auth_err', message: msg.message || 'Authentication failed.' });
+        return;
+      }
+      if (msg.t === 'auth_invalid' || msg.t === 'auth_logged_out') {
+        persistAuthToken('');
+        saveLocalAccount(null);
+        emit({ t: msg.t });
+        return;
+      }
+      if (msg.t === 'account_state') {
+        if (msg.account) saveLocalAccount(msg.account);
+        emit({ t: 'account_state', account, message: msg.message || '' });
+        return;
+      }
+      if (msg.t === 'reward_claimed') {
+        if (msg.account) saveLocalAccount(msg.account);
+        emit({ t: 'reward_claimed', kind: msg.kind, day: msg.day, missionId: msg.missionId, delta: msg.delta, account });
+        return;
+      }
+      if (msg.t === 'match_reward') {
+        if (msg.account) saveLocalAccount(msg.account);
+        lastMatchReward = { delta: msg.delta, account };
+        emit({ t: 'match_reward', delta: msg.delta, account });
         return;
       }
 
@@ -528,6 +618,135 @@ QF.Net = (() => {
     return String(params.get('room') || '').trim().toUpperCase().slice(0, 6);
   }
 
+  function registerAccount(payload) {
+    const p = payload || {};
+    if (isServerAvailable()) {
+      rawSend({
+        t: 'auth_register',
+        username: p.username,
+        pin: p.pin,
+        classNo: p.classNo,
+        className: p.className,
+        streamClass: p.streamClass
+      });
+      return;
+    }
+    const today = getSchoolDateLocal();
+    const prog = (window.QF && window.QF.PROGRESSION) || {};
+    const missions = {};
+    (prog.DAILY_MISSIONS || []).forEach(m => { missions[m.id] = { progress: 0, claimed: false }; });
+    const offlineAcc = {
+      username: sanitizeName(p.username, 'HERO', 20),
+      classNo: String(p.classNo || '1'),
+      className: p.className || 'Junior 1A',
+      streamClass: p.streamClass || 'J1 Class 1',
+      level: 1,
+      xp: 0,
+      xpNext: 100,
+      coins: 100,
+      loginStreak: 1,
+      dailyClaimedDate: '',
+      canClaimDaily: true,
+      today,
+      missions,
+      ownedItems: ['aura_none', 'title_rookie'],
+      equippedAura: 'aura_none',
+      equippedTitle: 'title_rookie',
+      titleName: 'Grammar Rookie',
+      badges: [],
+      stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
+    };
+    persistAuthToken('offline_tok');
+    saveLocalAccount(offlineAcc);
+    emit({ t: 'auth_ok', account: offlineAcc, isNew: true });
+  }
+
+  function loginAccount(username, pin) {
+    if (isServerAvailable()) {
+      rawSend({ t: 'auth_login', username, pin });
+      return;
+    }
+    const saved = loadLocalAccountFallback();
+    if (saved && saved.username && saved.username.toLowerCase() === String(username || '').trim().toLowerCase()) {
+      persistAuthToken('offline_tok');
+      saveLocalAccount(saved);
+      emit({ t: 'auth_ok', account: saved, isNew: false });
+    } else {
+      emit({ t: 'auth_err', message: 'Offline mode: create an account first or connect to the server.' });
+    }
+  }
+
+  function logoutAccount() {
+    if (isServerAvailable() && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: 'auth_logout', token: authToken }));
+    }
+    persistAuthToken('');
+    saveLocalAccount(null);
+    emit({ t: 'auth_logged_out' });
+  }
+
+  function updateAccountProfile(payload) {
+    if (!authToken && !account) return;
+    const p = payload || {};
+    if (isServerAvailable()) {
+      rawSend({ t: 'account_update_profile', token: authToken, classNo: p.classNo, className: p.className, streamClass: p.streamClass });
+      return;
+    }
+    if (account) {
+      account.classNo = String(p.classNo || account.classNo);
+      account.className = p.className || account.className;
+      account.streamClass = p.streamClass || account.streamClass;
+      saveLocalAccount(account);
+      emit({ t: 'account_state', account });
+    }
+  }
+
+  function claimDailyReward() {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'claim_daily', token: authToken });
+      return;
+    }
+    const today = getSchoolDateLocal();
+    if (account.dailyClaimedDate === today) return;
+    const prog = (window.QF && window.QF.PROGRESSION) || {};
+    const rw = (prog.DAILY_REWARDS || [])[Math.max(0, Math.min(6, (account.loginStreak || 1) - 1))] || { coins: 80, xp: 40 };
+    account.coins = (account.coins || 0) + rw.coins;
+    account.xp = (account.xp || 0) + rw.xp;
+    account.dailyClaimedDate = today;
+    account.canClaimDaily = false;
+    saveLocalAccount(account);
+    emit({ t: 'reward_claimed', kind: 'daily', delta: { coins: rw.coins, xp: rw.xp, levelsGained: 0 }, account });
+  }
+
+  function claimMission(missionId) {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'claim_mission', token: authToken, missionId });
+    }
+  }
+
+  function buyShopItem(itemId) {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'buy_item', token: authToken, itemId });
+    }
+  }
+
+  function equipShopItem(itemId) {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'equip_item', token: authToken, itemId });
+    }
+  }
+
+  function recordMatchReward(summary) {
+    if (!authToken || !account || !summary) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'record_match_reward', token: authToken, summary });
+    }
+  }
+
   return {
     isServerAvailable,
     isOnline: () => status === 'matched' && (role === 'host' || role === 'guest'),
@@ -552,6 +771,21 @@ QF.Net = (() => {
     getCachedLeaderboard,
     isUnsafeName,
     sanitizeName,
+    getAccount: () => account,
+    getAuthToken: () => authToken,
+    isLoggedIn: () => Boolean(authToken && account),
+    hasUnclaimedRewards,
+    getLastMatchReward: () => lastMatchReward,
+    clearLastMatchReward: () => { lastMatchReward = null; },
+    registerAccount,
+    loginAccount,
+    logoutAccount,
+    updateAccountProfile,
+    claimDailyReward,
+    claimMission,
+    buyShopItem,
+    equipShopItem,
+    recordMatchReward,
     isTeacher: () => Boolean(teacherToken),
     getTeacherToken: () => teacherToken,
     teacherLogin,

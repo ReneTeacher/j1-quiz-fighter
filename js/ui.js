@@ -563,13 +563,320 @@ QF.UI = (() => {
     }
   }
 
+  let activeRewardsTab = 'daily';
+
   function syncProfileHeader() {
-    const nm = (QF.STATE.settings.studentName || '').trim() || 'HERO';
-    const cls = (QF.STATE.settings.studentClass || 'Junior 1A').trim();
-    const sCls = (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
-    const cNo = (QF.STATE.settings.studentClassNo || '').trim();
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+    const nm = loggedIn ? acc.username : ((QF.STATE.settings.studentName || '').trim() || 'GUEST');
+    const cls = loggedIn ? acc.className : (QF.STATE.settings.studentClass || 'Junior 1A').trim();
+    const sCls = loggedIn ? acc.streamClass : (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
+    const cNo = loggedIn ? (acc.classNo || '') : (QF.STATE.settings.studentClassNo || '').trim();
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
-    if ($('profileChipClass')) $('profileChipClass').textContent = `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`;
+    if ($('profileChipClass')) {
+      $('profileChipClass').textContent = (loggedIn || (QF.STATE.settings.studentName || '').trim())
+        ? `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`
+        : 'Tap to Login / Sign Up';
+    }
+    if ($('profileChipBadge')) {
+      $('profileChipBadge').textContent = loggedIn ? `LV.${acc.level || 1}` : ((QF.STATE.settings.studentName || '').trim() ? 'EDIT' : 'LOGIN');
+    }
+    if ($('rewardsCoinsNum')) $('rewardsCoinsNum').textContent = loggedIn ? String(acc.coins || 0) : '0';
+    if ($('rewardsDot')) {
+      const hasDot = Boolean(loggedIn && QF.Net && QF.Net.hasUnclaimedRewards && QF.Net.hasUnclaimedRewards());
+      $('rewardsDot').style.display = hasDot ? 'block' : 'none';
+    }
+    syncAccountModalState();
+  }
+
+  let accModalMode = 'register';
+
+  function syncAccountModalState() {
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+    if ($('profileModalTitle')) $('profileModalTitle').textContent = loggedIn ? '👤 MY STUDENT ACCOUNT' : '👤 STUDENT ACCOUNT & LOGIN';
+    if ($('accLoggedBar')) $('accLoggedBar').style.display = loggedIn ? 'flex' : 'none';
+    if ($('accModeTabs')) $('accModeTabs').style.display = loggedIn ? 'none' : '';
+    if ($('registerPinRow')) $('registerPinRow').style.display = loggedIn ? 'none' : '';
+    if ($('profileSkipBtn')) $('profileSkipBtn').style.display = loggedIn ? 'none' : '';
+
+    if (loggedIn && acc) {
+      if ($('albLevelBadge')) $('albLevelBadge').textContent = `LV.${acc.level || 1}`;
+      if ($('albName')) $('albName').textContent = acc.username.toUpperCase();
+      if ($('albTitle')) $('albTitle').textContent = acc.titleName || 'Grammar Rookie';
+      if ($('albCoinsBadge')) $('albCoinsBadge').textContent = `🪙 ${acc.coins || 0}`;
+      const xpPct = Math.max(0, Math.min(100, Math.round(((acc.xp || 0) / Math.max(1, acc.xpNext || 100)) * 100)));
+      if ($('albXpFill')) $('albXpFill').style.width = `${xpPct}%`;
+      if ($('albXpText')) $('albXpText').textContent = `${acc.xp || 0} / ${acc.xpNext || 100} XP`;
+      if ($('accLoginFields')) $('accLoginFields').style.display = 'none';
+      if ($('accRegisterFields')) $('accRegisterFields').style.display = '';
+      if ($('studentNameInput')) {
+        $('studentNameInput').value = acc.username;
+        $('studentNameInput').readOnly = true;
+      }
+      if ($('profileSaveBtn')) $('profileSaveBtn').textContent = '✓ UPDATE CLASS DETAILS';
+    } else {
+      if ($('studentNameInput')) $('studentNameInput').readOnly = false;
+      if ($('accLoginFields')) $('accLoginFields').style.display = accModalMode === 'login' ? 'flex' : 'none';
+      if ($('accRegisterFields')) $('accRegisterFields').style.display = accModalMode === 'login' ? 'none' : 'flex';
+      if ($('profileSaveBtn')) $('profileSaveBtn').textContent = '✨ CREATE ACCOUNT (+100 🪙)';
+    }
+    if ($('accModeTabs')) {
+      $('accModeTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.accmode === accModalMode));
+    }
+  }
+
+  function applyAccountToSettings(acc) {
+    if (!acc) return;
+    QF.STATE.settings.studentName = acc.username || '';
+    QF.STATE.settings.studentClassNo = acc.classNo || '';
+    QF.STATE.settings.studentClass = acc.className || 'Junior 1A';
+    QF.STATE.settings.studentStreamClass = acc.streamClass || 'J1 Class 1';
+    QF.STATE.players[0].name = acc.username ? acc.username.toUpperCase().slice(0, 16) : 'TEAM ALPHA';
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem('qf_name', QF.STATE.settings.studentName);
+        window.localStorage.setItem('qf_class_no', QF.STATE.settings.studentClassNo);
+        window.localStorage.setItem('qf_class', QF.STATE.settings.studentClass);
+        window.localStorage.setItem('qf_stream_class', QF.STATE.settings.studentStreamClass);
+        window.localStorage.removeItem('qf_onboard_skipped');
+      }
+    } catch (_) {}
+    const m = QF.Battle && QF.Battle.getMatch && QF.Battle.getMatch();
+    if (m && m.sides) {
+      const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
+      if (m.sides[localIdx]) m.sides[localIdx].cosmeticAura = acc.equippedAura || 'aura_none';
+    }
+    syncProfileHeader();
+  }
+
+  function renderRewardsModal() {
+    const prog = QF.PROGRESSION || {};
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+
+    if ($('rmLevelBadge')) $('rmLevelBadge').textContent = loggedIn ? `LV.${acc.level || 1}` : 'GUEST';
+    if ($('rmCoinsBadge')) $('rmCoinsBadge').textContent = loggedIn ? `🪙 ${acc.coins || 0}` : '🪙 0';
+
+    const dailyView = $('rmDailyView');
+    const missView = $('rmMissionsView');
+    const shopView = $('rmShopView');
+
+    if (!loggedIn) {
+      const guestHtml = `
+        <div class="rm-guest-box">
+          <b>🔐 Log in or Create a Student Account to Earn Rewards!</b>
+          <p>Collect Daily Login Streaks, complete Missions, earn Storm Coins &amp; XP, and unlock Battle Auras &amp; Hero Titles.</p>
+          <button type="button" class="btn big" id="rmGuestLoginBtn">✨ LOG IN / CREATE ACCOUNT</button>
+        </div>
+      `;
+      if (dailyView) dailyView.innerHTML = guestHtml;
+      if (missView) missView.innerHTML = guestHtml;
+      if (shopView) shopView.innerHTML = guestHtml;
+      [dailyView, missView, shopView].forEach(v => {
+        const b = v && v.querySelector('#rmGuestLoginBtn');
+        if (b) onTap(b, () => {
+          QF.Audio.blip();
+          $('rewardsModal')?.classList.remove('show');
+          $('profileModal')?.classList.add('show');
+          syncAccountModalState();
+        });
+      });
+      return;
+    }
+
+    if (dailyView) {
+      const days = prog.DAILY_REWARDS || [];
+      const curDay = Math.max(1, Math.min(7, acc.loginStreak || 1));
+      const canClaim = Boolean(acc.canClaimDaily);
+      dailyView.innerHTML = `
+        <div class="rm-sub-head">
+          <span>🔥 LOGIN STREAK: <b>DAY ${curDay} / 7</b></span>
+          <small>${canClaim ? 'Tap Claim to collect today’s bonus!' : '✓ Today’s reward claimed — come back tomorrow!'}</small>
+        </div>
+        <div class="daily-grid">
+          ${days.map(d => {
+            const isPast = d.day < curDay;
+            const isToday = d.day === curDay;
+            const claimed = isPast || (isToday && !canClaim);
+            const ready = isToday && canClaim;
+            return `
+              <div class="day-card ${claimed ? 'claimed' : ''} ${ready ? 'ready' : ''}">
+                <span class="dc-day">DAY ${d.day}</span>
+                <b class="dc-coins">🪙 +${d.coins}</b>
+                <small class="dc-xp">+${d.xp} XP${d.unlockItem ? ' • 🐉 Aura' : ''}</small>
+                <span class="dc-state">${claimed ? '✓ CLAIMED' : ready ? '🎁 TODAY!' : escapeHtml(d.label)}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        ${canClaim ? `<button id="claimDailyBtn" type="button" class="btn huge rm-claim-big">🎁 CLAIM DAY ${curDay} REWARD!</button>` : ''}
+      `;
+      const cBtn = dailyView.querySelector('#claimDailyBtn');
+      if (cBtn) {
+        onTap(cBtn, () => {
+          QF.Audio.unlock();
+          QF.Audio.select();
+          if (QF.Net && QF.Net.claimDailyReward) QF.Net.claimDailyReward();
+        });
+      }
+    }
+
+    if (missView) {
+      const defs = prog.DAILY_MISSIONS || [];
+      const ms = acc.missions || {};
+      missView.innerHTML = `
+        <div class="rm-sub-head">
+          <span>📋 TODAY’S MISSIONS (${escapeHtml(acc.today || '')})</span>
+          <small>Resets every day — play Sprint, Versus, or Raid Bosses!</small>
+        </div>
+        <div class="mission-list">
+          ${defs.map(d => {
+            const st = ms[d.id] || { progress: 0, claimed: false };
+            const p = Math.min(d.target, st.progress || 0);
+            const pct = Math.round((p / Math.max(1, d.target)) * 100);
+            const done = p >= d.target;
+            const canClaim = done && !st.claimed;
+            return `
+              <div class="mission-row ${st.claimed ? 'claimed' : canClaim ? 'ready' : ''}">
+                <span class="mr-icon">${d.icon}</span>
+                <div class="mr-main">
+                  <div class="mr-title"><b>${escapeHtml(d.name)}</b> <small>${escapeHtml(d.desc)}</small></div>
+                  <div class="mr-prog-wrap">
+                    <div class="mr-bar"><i style="width:${pct}%"></i></div>
+                    <span>${p}/${d.target}</span>
+                  </div>
+                </div>
+                <div class="mr-act">
+                  <span class="mr-rew">🪙${d.coins} + ${d.xp}XP</span>
+                  ${st.claimed
+                    ? '<span class="mr-done">✓ DONE</span>'
+                    : canClaim
+                      ? `<button type="button" class="btn small rm-claim-m" data-mid="${escapeAttr(d.id)}">CLAIM!</button>`
+                      : '<span class="mr-wait">IN PROGRESS</span>'}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      missView.querySelectorAll('.rm-claim-m').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Audio.select();
+          if (QF.Net && QF.Net.claimMission) QF.Net.claimMission(btn.dataset.mid);
+        });
+      });
+    }
+
+    if (shopView) {
+      const items = prog.SHOP_ITEMS || [];
+      const owned = new Set(acc.ownedItems || []);
+      const badges = prog.BADGES || [];
+      const unlockedBadges = new Set(acc.badges || []);
+      shopView.innerHTML = `
+        <div class="rm-sub-head">
+          <span>🛍️ BATTLE AURAS &amp; HERO TITLES</span>
+          <small>Equip Auras to glow in every battle — Titles show on Hall of Fame!</small>
+        </div>
+        <div class="shop-grid">
+          ${items.map(it => {
+            const isOwned = owned.has(it.id);
+            const isEquipped = (it.kind === 'aura' ? acc.equippedAura === it.id : acc.equippedTitle === it.id);
+            const canAfford = (acc.coins || 0) >= it.price;
+            return `
+              <div class="shop-item ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
+                <div class="si-top">
+                  <span class="si-icon">${it.icon}</span>
+                  <div class="si-meta">
+                    <b>${escapeHtml(it.name)}</b>
+                    <small>${it.kind === 'aura' ? 'BATTLE AURA' : 'HERO TITLE'} • ${escapeHtml(it.desc)}</small>
+                  </div>
+                </div>
+                <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
+                  ${isEquipped ? '✓ EQUIPPED' : isOwned ? 'EQUIP' : `🪙 ${it.price} BUY`}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+        <div class="rm-sub-head" style="margin-top:8px">
+          <span>🏅 ACHIEVEMENT BADGES (${unlockedBadges.size}/${badges.length})</span>
+        </div>
+        <div class="badge-strip">
+          ${badges.map(b => {
+            const has = unlockedBadges.has(b.id);
+            return `<span class="badge-pill ${has ? 'on' : ''}" title="${escapeAttr(b.desc)}">${b.icon} ${escapeHtml(b.name)}</span>`;
+          }).join('')}
+        </div>
+      `;
+      shopView.querySelectorAll('.si-btn').forEach(btn => {
+        onTap(btn, () => {
+          const id = btn.dataset.iid;
+          const isOwned = btn.dataset.owned === '1';
+          QF.Audio.unlock();
+          if (isOwned) {
+            QF.Audio.blip();
+            if (QF.Net && QF.Net.equipShopItem) QF.Net.equipShopItem(id);
+          } else {
+            QF.Audio.select();
+            if (QF.Net && QF.Net.buyShopItem) QF.Net.buyShopItem(id);
+          }
+        });
+      });
+    }
+  }
+
+  function openRewardsModal(tab = 'daily') {
+    activeRewardsTab = tab;
+    if ($('rmNotice')) $('rmNotice').style.display = 'none';
+    const tabsEl = $('rmTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.rmtab === activeRewardsTab));
+    }
+    if ($('rmDailyView')) $('rmDailyView').style.display = activeRewardsTab === 'daily' ? '' : 'none';
+    if ($('rmMissionsView')) $('rmMissionsView').style.display = activeRewardsTab === 'missions' ? '' : 'none';
+    if ($('rmShopView')) $('rmShopView').style.display = activeRewardsTab === 'shop' ? '' : 'none';
+    renderRewardsModal();
+    $('rewardsModal')?.classList.add('show');
+  }
+
+  function renderResultRewardsStrip() {
+    const box = $('resRewards');
+    if (!box) return;
+    const rewardData = QF.Net && QF.Net.getLastMatchReward ? QF.Net.getLastMatchReward() : null;
+    const acc = (rewardData && rewardData.account) || (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+    if (!loggedIn) {
+      box.style.display = 'none';
+      return;
+    }
+    const d = (rewardData && rewardData.delta) || null;
+    const xpPct = Math.max(0, Math.min(100, Math.round(((acc.xp || 0) / Math.max(1, acc.xpNext || 100)) * 100)));
+    const defs = (QF.PROGRESSION && QF.PROGRESSION.DAILY_MISSIONS) || [];
+    const ms = acc.missions || {};
+    const readyCount = defs.filter(m => ms[m.id] && !ms[m.id].claimed && (ms[m.id].progress || 0) >= m.target).length;
+    box.style.display = 'flex';
+    box.innerHTML = `
+      <div class="rr-left">
+        <span class="rr-lv">LV.${acc.level || 1}</span>
+        <div class="rr-xp-col">
+          <b>${escapeHtml(acc.username)} ${d ? `<em class="rr-delta">+${d.coins} 🪙 • +${d.xp} XP</em>` : ''}</b>
+          <div class="rr-bar"><i style="width:${xpPct}%"></i></div>
+        </div>
+      </div>
+      <div class="rr-right">
+        ${d && d.levelsGained > 0 ? '<span class="rr-lvlup">🎉 LEVEL UP! (+100 🪙)</span>' : ''}
+        ${readyCount > 0 ? `<button type="button" class="btn small rr-claim-btn">🎁 CLAIM ${readyCount} MISSION${readyCount > 1 ? 'S' : ''}!</button>` : `<button type="button" class="btn small alt rr-open-btn">🎁 REWARDS &amp; SHOP (🪙 ${acc.coins || 0})</button>`}
+      </div>
+    `;
+    const btn = box.querySelector('.rr-claim-btn, .rr-open-btn');
+    if (btn) {
+      onTap(btn, () => {
+        QF.Audio.blip();
+        openRewardsModal(readyCount > 0 ? 'missions' : 'daily');
+      });
+    }
   }
 
   function renderBossPicker() {
@@ -664,23 +971,60 @@ QF.UI = (() => {
       syncProfileHeader();
     };
 
+    if ($('accModeTabs')) {
+      $('accModeTabs').querySelectorAll('button').forEach(b => {
+        onTap(b, () => {
+          QF.Audio.blip();
+          accModalMode = b.dataset.accmode === 'login' ? 'login' : 'register';
+          if ($('profileErr')) $('profileErr').style.display = 'none';
+          syncAccountModalState();
+        });
+      });
+    }
+
+    const submitLogin = () => {
+      const u = ($('loginUserInput')?.value || '').trim();
+      const p = ($('loginPinInput')?.value || '').trim();
+      if (!u || p.length < 4) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Enter your username and PIN (at least 4 characters).';
+          $('profileErr').style.display = 'block';
+        }
+        return;
+      }
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if (QF.Net && QF.Net.loginAccount) QF.Net.loginAccount(u, p);
+    };
+    if ($('loginSubmitBtn')) onTap($('loginSubmitBtn'), submitLogin);
+    if ($('loginPinInput')) {
+      $('loginPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitLogin(); } });
+    }
+
     // Profile Modal wiring
     if ($('profileChipBtn')) onTap($('profileChipBtn'), () => {
       QF.Audio.unlock(); QF.Audio.blip();
       if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
       if ($('profileErr')) $('profileErr').style.display = 'none';
-      if ($('studentNameInput')) $('studentNameInput').value = QF.STATE.settings.studentName || '';
-      if (classNoEl) classNoEl.value = QF.STATE.settings.studentClassNo || '';
-      if (clsEl) clsEl.value = QF.STATE.settings.studentClass || 'Junior 1A';
-      if (streamEl) streamEl.value = QF.STATE.settings.studentStreamClass || 'J1 Class 1';
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+      if ($('studentNameInput')) $('studentNameInput').value = loggedIn ? acc.username : (QF.STATE.settings.studentName || '');
+      if (classNoEl) classNoEl.value = (loggedIn ? acc.classNo : QF.STATE.settings.studentClassNo) || '';
+      if (clsEl) clsEl.value = (loggedIn ? acc.className : QF.STATE.settings.studentClass) || 'Junior 1A';
+      if (streamEl) streamEl.value = (loggedIn ? acc.streamClass : QF.STATE.settings.studentStreamClass) || 'J1 Class 1';
+      if ($('studentPinInput')) $('studentPinInput').value = '';
+      syncAccountModalState();
       $('profileModal')?.classList.add('show');
     });
     if ($('profileSaveBtn')) onTap($('profileSaveBtn'), () => {
+      const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn());
       const raw = ($('studentNameInput')?.value || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
-      if (raw && isUnsafeStudentName(raw)) {
+      if (!raw || raw.length < 2 || isUnsafeStudentName(raw)) {
         QF.Audio.wrong();
         if ($('profileErr')) {
-          $('profileErr').textContent = '⚠ Please use a classroom-appropriate student name.';
+          $('profileErr').textContent = '⚠ Please enter a classroom-appropriate username (2–20 chars).';
           $('profileErr').style.display = 'block';
         }
         $('studentNameInput')?.focus();
@@ -689,7 +1033,7 @@ QF.UI = (() => {
       const rawNo = ($('studentClassNoInput')?.value || '').trim();
       const parsedNo = /^\d{1,2}$/.test(rawNo) ? Number(rawNo) : NaN;
       const validNo = (Number.isInteger(parsedNo) && parsedNo >= 1 && parsedNo <= 38) ? String(parsedNo) : '';
-      if (raw && !validNo) {
+      if (!validNo) {
         QF.Audio.wrong();
         if ($('profileErr')) {
           $('profileErr').textContent = '⚠ Please enter your Class Number (1–38).';
@@ -698,28 +1042,67 @@ QF.UI = (() => {
         $('studentClassNoInput')?.focus();
         return;
       }
-      QF.Audio.select();
-      const v = raw.slice(0, 20);
-      QF.STATE.settings.studentName = v;
-      QF.STATE.settings.studentClassNo = validNo;
-      try {
-        if (window.localStorage) {
-          window.localStorage.setItem('qf_name', v);
-          window.localStorage.setItem('qf_class_no', validNo);
-          window.localStorage.removeItem('qf_onboard_skipped');
+
+      const clsVal = clsEl ? clsEl.value : 'Junior 1A';
+      const streamVal = streamEl ? streamEl.value : 'J1 Class 1';
+
+      if (loggedIn) {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.updateAccountProfile) {
+          QF.Net.updateAccountProfile({ classNo: validNo, className: clsVal, streamClass: streamVal });
         }
-      } catch (_) {}
-      QF.STATE.players[0].name = v ? v.toUpperCase().slice(0, 16) : 'TEAM ALPHA';
-      if (clsEl) {
-        QF.STATE.settings.studentClass = clsEl.value;
-        try { if (window.localStorage) window.localStorage.setItem('qf_class', clsEl.value); } catch (_) {}
+        closeProfileClean();
+        return;
       }
-      if (streamEl) {
-        QF.STATE.settings.studentStreamClass = streamEl.value;
-        try { if (window.localStorage) window.localStorage.setItem('qf_stream_class', streamEl.value); } catch (_) {}
+
+      const pin = ($('studentPinInput')?.value || '').trim();
+      if (pin.length < 4 || pin.length > 16) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Create a secret PIN (4–16 characters) so only you can log into your account.';
+          $('profileErr').style.display = 'block';
+        }
+        $('studentPinInput')?.focus();
+        return;
       }
-      closeProfileClean();
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if (QF.Net && QF.Net.registerAccount) {
+        QF.Net.registerAccount({
+          username: raw.slice(0, 20),
+          pin,
+          classNo: validNo,
+          className: clsVal,
+          streamClass: streamVal
+        });
+      }
     });
+    if ($('profileLogoutBtn')) onTap($('profileLogoutBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.logoutAccount) QF.Net.logoutAccount();
+    });
+    if ($('profileOpenRewardsBtn')) onTap($('profileOpenRewardsBtn'), () => {
+      QF.Audio.blip();
+      $('profileModal')?.classList.remove('show');
+      openRewardsModal('daily');
+    });
+    if ($('rewardsBtn')) onTap($('rewardsBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      openRewardsModal('daily');
+    });
+    if ($('rewardsCloseBtn')) onTap($('rewardsCloseBtn'), () => {
+      QF.Audio.blip();
+      $('rewardsModal')?.classList.remove('show');
+    });
+    if ($('rmTabs')) {
+      $('rmTabs').querySelectorAll('button').forEach(b => {
+        onTap(b, () => {
+          QF.Audio.blip();
+          openRewardsModal(b.dataset.rmtab || 'daily');
+        });
+      });
+    }
     const skipProfile = () => {
       QF.Audio.blip();
       try { if (window.localStorage) window.localStorage.setItem('qf_onboard_skipped', '1'); } catch (_) {}
@@ -967,10 +1350,12 @@ QF.UI = (() => {
               const pk = p.key || `${String(p.name || '').toLowerCase()}|${p.className}`;
               const clsBase = p.classNo ? `${p.className} #${p.classNo}` : p.className;
               const clsLabel = p.streamClass ? `${clsBase} · ${p.streamClass}` : clsBase;
+              const lvBadge = p.level ? `<em class="lb-lv">LV.${p.level}</em>` : '';
+              const titleBadge = p.title ? `<small class="lb-utitle">${escapeHtml(p.title)}</small>` : '';
               return `
                 <div class="lb-pr-row ${idx < 3 ? 'top' : ''}">
                   <span class="lb-rank">${idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : idx + 1}</span>
-                  <span class="lb-pname">${escapeHtml(p.name)}</span>
+                  <span class="lb-pname">${lvBadge}${escapeHtml(p.name)}${titleBadge}</span>
                   <span class="lb-pcls" title="${escapeAttr(clsLabel)}">${escapeHtml(clsLabel)}</span>
                   <span class="lb-phero">${escapeHtml(p.fighterShort || '')}</span>
                   <span>${p.wins || 0}</span>
@@ -1303,6 +1688,39 @@ QF.UI = (() => {
         if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
       } else if (evt.t === 'open_rooms') {
         renderOpenRooms(evt.rooms);
+      } else if (evt.t === 'auth_ok') {
+        applyAccountToSettings(evt.account);
+        $('profileModal')?.classList.remove('show');
+        if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
+        if ($('profileErr')) $('profileErr').style.display = 'none';
+        if (evt.account && evt.account.canClaimDaily && !evt.resumed) {
+          openRewardsModal('daily');
+        }
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'auth_err') {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ ' + (evt.message || 'Account error.');
+          $('profileErr').style.display = 'block';
+        }
+      } else if (evt.t === 'auth_logged_out' || evt.t === 'auth_invalid') {
+        syncProfileHeader();
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'account_state') {
+        if (evt.account) applyAccountToSettings(evt.account);
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
+      } else if (evt.t === 'reward_claimed') {
+        if (evt.account) applyAccountToSettings(evt.account);
+        if (QF.Audio.win) QF.Audio.win();
+        if ($('rmNotice') && evt.delta) {
+          $('rmNotice').textContent = `🎉 Claimed +${evt.delta.coins || 0} 🪙 & +${evt.delta.xp || 0} XP!${evt.delta.levelsGained ? ` (+${evt.delta.levelsGained} LEVEL UP!)` : ''}`;
+          $('rmNotice').style.display = 'block';
+        }
+        renderRewardsModal();
+        if (QF.STATE.screen === 'result') renderResultRewardsStrip();
+      } else if (evt.t === 'match_reward') {
+        if (evt.account) applyAccountToSettings(evt.account);
+        if (QF.STATE.screen === 'result') renderResultRewardsStrip();
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
       } else if (evt.t === 'teacher_auth_ok') {
@@ -2958,6 +3376,7 @@ QF.UI = (() => {
         </div>
       `;
       renderMistakeNotebook(match);
+      renderResultRewardsStrip();
       showScreen('result');
       return;
     }
@@ -3014,6 +3433,7 @@ QF.UI = (() => {
         `;
       }
       renderMistakeNotebook(match);
+      renderResultRewardsStrip();
       showScreen('result');
       return;
     }
@@ -3066,6 +3486,7 @@ QF.UI = (() => {
     }).join('');
     $('resStats').innerHTML = cards;
     renderMistakeNotebook(match);
+    renderResultRewardsStrip();
     showScreen('result');
   }
 
@@ -3369,13 +3790,21 @@ QF.UI = (() => {
       }
       syncViewportMode();
       showScreen('title');
+      if (QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable()) {
+        QF.Net.connect();
+      }
       if (queryRoom) {
         openOnlineModal(queryRoom, true);
       } else {
         let skipped = false;
-        try { skipped = Boolean(window.localStorage && window.localStorage.getItem('qf_onboard_skipped')); } catch (_) {}
-        if (!QF.STATE.settings.studentName && !skipped) {
+        let hasTok = false;
+        try {
+          skipped = Boolean(window.localStorage && window.localStorage.getItem('qf_onboard_skipped'));
+          hasTok = Boolean(window.localStorage && window.localStorage.getItem('qf_auth_token'));
+        } catch (_) {}
+        if (!hasTok && !QF.STATE.settings.studentName && !skipped) {
           if ($('profileWelcome')) $('profileWelcome').style.display = 'block';
+          syncAccountModalState();
           $('profileModal')?.classList.add('show');
         }
       }

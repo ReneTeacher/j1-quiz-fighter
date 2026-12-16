@@ -11,12 +11,47 @@ const os = require('os');
 const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
+const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
+const REDIS_ACCOUNTS_KEY = 'qf_accounts_v1';
 const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
 const TEACHER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
+const ACCOUNT_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const teacherTokens = new Map();
+
+const DAILY_REWARDS = [
+  { day: 1, coins: 80,  xp: 40,  label: 'Day 1 Welcome' },
+  { day: 2, coins: 120, xp: 60,  label: 'Day 2 Streak' },
+  { day: 3, coins: 160, xp: 80,  badge: 'streak_3', label: '3-Day Scholar' },
+  { day: 4, coins: 200, xp: 100, label: 'Day 4 Bonus' },
+  { day: 5, coins: 260, xp: 120, label: 'Day 5 Surge' },
+  { day: 6, coins: 320, xp: 150, label: 'Day 6 Master' },
+  { day: 7, coins: 500, xp: 250, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
+];
+
+const DAILY_MISSIONS = [
+  { id: 'play_match',  target: 1,  coins: 80,  xp: 50 },
+  { id: 'correct_10',  target: 10, coins: 100, xp: 75 },
+  { id: 'exam_sprint', target: 1,  coins: 150, xp: 100 },
+  { id: 'combo_5',     target: 5,  coins: 120, xp: 80 },
+  { id: 'boss_raid',   target: 1,  coins: 140, xp: 90 }
+];
+
+const SHOP_ITEMS = [
+  { id: 'aura_none',    kind: 'aura',  price: 0,   name: 'Standard Ring' },
+  { id: 'aura_cyber',   kind: 'aura',  price: 180, name: 'Cyber Voltage' },
+  { id: 'aura_flame',   kind: 'aura',  price: 280, name: 'Phoenix Blaze' },
+  { id: 'aura_sakura',  kind: 'aura',  price: 320, name: 'Sakura Storm' },
+  { id: 'aura_galaxy',  kind: 'aura',  price: 480, name: 'Cosmic Nebula' },
+  { id: 'aura_dragon',  kind: 'aura',  price: 750, name: 'Golden Dragon' },
+  { id: 'title_rookie', kind: 'title', price: 0,   name: 'Grammar Rookie' },
+  { id: 'title_tense',  kind: 'title', price: 150, name: 'Tense Hunter' },
+  { id: 'title_slayer', kind: 'title', price: 260, name: 'Boss Slayer' },
+  { id: 'title_scholar',kind: 'title', price: 400, name: 'Honor Scholar' },
+  { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' }
+];
 
 const SCHOOL_CLASSES = {
   original: ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'],
@@ -47,6 +82,7 @@ const clients = new Set();
 const rooms = new Map();
 const quickQueue = [];
 let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
+let accountsState = { users: {}, sessions: {}, updatedAt: Date.now() };
 
 const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
 
@@ -327,6 +363,10 @@ function recordScore(raw) {
   cur.total += total;
   cur.bestCombo = Math.max(cur.bestCombo || 0, bestCombo);
   cur.bossClears = (cur.bossClears || 0) + bossCleared;
+  if (Number(raw.level) > 0) cur.level = clampInt(raw.level, 1, 999);
+  if (raw.title && typeof raw.title === 'string') {
+    cur.title = String(raw.title).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 28);
+  }
   cur.updatedAt = Date.now();
   leaderboardState.players[key] = cur;
   leaderboardState.totalMatches = (leaderboardState.totalMatches || 0) + 1;
@@ -389,6 +429,8 @@ function buildLeaderboardPayload() {
         matches: p.matches || 0,
         bestCombo: p.bestCombo || 0,
         bossClears: p.bossClears || 0,
+        level: p.level || 0,
+        title: p.title || '',
         accuracy: p.total > 0 ? Math.round((p.correct / p.total) * 100) : 0
       };
     })
@@ -500,6 +542,189 @@ function buildLeaderboardCsv() {
 }
 
 loadLeaderboard();
+
+function getSchoolDateStr(offsetDays = 0) {
+  const ms = Date.now() + 8 * 3600 * 1000 + offsetDays * 86400 * 1000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function hashAccountPin(pin, saltHex) {
+  const salt = saltHex || crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(String(pin || ''), salt, 32).toString('hex');
+  return { salt, hash };
+}
+
+function verifyAccountPin(pin, user) {
+  if (!user || !user.salt || !user.pinHash) return false;
+  try {
+    const derived = crypto.scryptSync(String(pin || ''), user.salt, 32);
+    const stored = Buffer.from(user.pinHash, 'hex');
+    return derived.length === stored.length && crypto.timingSafeEqual(derived, stored);
+  } catch (_) {
+    return false;
+  }
+}
+
+function xpNeededForLevel(level) {
+  return 100 + Math.max(0, (Number(level) || 1) - 1) * 60;
+}
+
+function applyAccountXp(user, addXp) {
+  const xpGain = Math.max(0, Math.round(Number(addXp) || 0));
+  user.xp = (Number(user.xp) || 0) + xpGain;
+  user.level = Math.max(1, Number(user.level) || 1);
+  let levelsGained = 0;
+  let bonusCoins = 0;
+  while (user.xp >= xpNeededForLevel(user.level)) {
+    user.xp -= xpNeededForLevel(user.level);
+    user.level += 1;
+    levelsGained += 1;
+    bonusCoins += 100;
+  }
+  user.coins = (Number(user.coins) || 0) + bonusCoins;
+  return { xpGain, levelsGained, bonusCoins };
+}
+
+function ensureDailyState(user) {
+  const today = getSchoolDateStr(0);
+  const yesterday = getSchoolDateStr(-1);
+  if (user.lastLoginDate !== today) {
+    if (user.dailyClaimedDate === yesterday) {
+      user.loginStreak = (Number(user.loginStreak) || 0) >= 7 ? 1 : (Number(user.loginStreak) || 0) + 1;
+    } else if (user.dailyClaimedDate !== today) {
+      if (user.lastLoginDate !== yesterday) {
+        user.loginStreak = Math.max(1, user.dailyClaimedDate ? 1 : (Number(user.loginStreak) || 1));
+      }
+    }
+    user.lastLoginDate = today;
+  }
+  user.loginStreak = Math.max(1, Math.min(7, Number(user.loginStreak) || 1));
+  if (user.missionsDate !== today || !user.missions || typeof user.missions !== 'object') {
+    user.missionsDate = today;
+    user.missions = {};
+    DAILY_MISSIONS.forEach(m => {
+      user.missions[m.id] = { progress: 0, claimed: false };
+    });
+  } else {
+    DAILY_MISSIONS.forEach(m => {
+      if (!user.missions[m.id]) user.missions[m.id] = { progress: 0, claimed: false };
+    });
+  }
+  if (!Array.isArray(user.ownedItems)) user.ownedItems = ['aura_none', 'title_rookie'];
+  if (!user.ownedItems.includes('aura_none')) user.ownedItems.push('aura_none');
+  if (!user.ownedItems.includes('title_rookie')) user.ownedItems.push('title_rookie');
+  if (!Array.isArray(user.badges)) user.badges = [];
+  if (!user.equippedAura) user.equippedAura = 'aura_none';
+  if (!user.equippedTitle) user.equippedTitle = 'title_rookie';
+  return today;
+}
+
+function serializeAccount(user) {
+  if (!user) return null;
+  const today = ensureDailyState(user);
+  const titleObj = SHOP_ITEMS.find(x => x.id === user.equippedTitle);
+  return {
+    username: user.username,
+    classNo: user.classNo || '',
+    className: user.className || 'Junior 1A',
+    streamClass: user.streamClass || 'J1 Class 1',
+    level: user.level || 1,
+    xp: user.xp || 0,
+    xpNext: xpNeededForLevel(user.level || 1),
+    coins: user.coins || 0,
+    loginStreak: user.loginStreak || 1,
+    dailyClaimedDate: user.dailyClaimedDate || '',
+    canClaimDaily: user.dailyClaimedDate !== today,
+    today,
+    missions: user.missions,
+    ownedItems: user.ownedItems.slice(),
+    equippedAura: user.equippedAura || 'aura_none',
+    equippedTitle: user.equippedTitle || 'title_rookie',
+    titleName: titleObj ? titleObj.name : 'Grammar Rookie',
+    badges: user.badges.slice(),
+    stats: user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
+  };
+}
+
+function loadAccounts() {
+  try {
+    if (fs.existsSync(ACCOUNTS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8'));
+      if (parsed && parsed.users && typeof parsed.users === 'object') {
+        accountsState = {
+          users: parsed.users,
+          sessions: (parsed.sessions && typeof parsed.sessions === 'object') ? parsed.sessions : {},
+          updatedAt: Number(parsed.updatedAt) || Date.now()
+        };
+      }
+    }
+  } catch (_) {}
+
+  if (REDIS_URL && REDIS_TOKEN) {
+    upstashRequest('/get/' + encodeURIComponent(REDIS_ACCOUNTS_KEY), null, (err, raw) => {
+      if (err || !raw) return;
+      try {
+        const resObj = JSON.parse(raw);
+        if (resObj && typeof resObj.result === 'string' && resObj.result) {
+          const remote = JSON.parse(resObj.result);
+          if (remote && remote.users && Object.keys(remote.users).length >= Object.keys(accountsState.users).length) {
+            accountsState = {
+              users: remote.users,
+              sessions: (remote.sessions && typeof remote.sessions === 'object') ? remote.sessions : {},
+              updatedAt: Number(remote.updatedAt) || Date.now()
+            };
+            try {
+              fs.mkdirSync(DATA_DIR, { recursive: true });
+              fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+    });
+  }
+}
+
+function saveAccounts() {
+  accountsState.updatedAt = Date.now();
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
+  } catch (_) {}
+  if (REDIS_URL && REDIS_TOKEN) {
+    upstashRequest('/set/' + encodeURIComponent(REDIS_ACCOUNTS_KEY), JSON.stringify(accountsState));
+  }
+}
+
+function pruneAccountSessions() {
+  const now = Date.now();
+  for (const [tok, sess] of Object.entries(accountsState.sessions || {})) {
+    if (!sess || (sess.exp || 0) <= now) delete accountsState.sessions[tok];
+  }
+}
+
+function issueAccountSession(userKey) {
+  pruneAccountSessions();
+  const token = crypto.randomBytes(24).toString('hex');
+  accountsState.sessions[token] = { userKey, exp: Date.now() + ACCOUNT_TOKEN_TTL_MS };
+  return token;
+}
+
+function getAuthenticatedUser(msg, client) {
+  const tok = String((msg && msg.token) || (client && client.accountToken) || '').trim();
+  if (!tok) return null;
+  pruneAccountSessions();
+  const sess = accountsState.sessions[tok];
+  if (!sess || !sess.userKey) return null;
+  const user = accountsState.users[sess.userKey];
+  if (!user) return null;
+  if (client) {
+    client.accountToken = tok;
+    client.accountKey = sess.userKey;
+  }
+  return user;
+}
+
+loadAccounts();
 
 function wsFrame(opcode, payloadBuf) {
   const len = payloadBuf.length;
@@ -622,6 +847,282 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'get_open_rooms') {
     sendJson(client, { t: 'open_rooms', rooms: getOpenRoomsPayload() });
+    return;
+  }
+
+  if (msg.t === 'auth_register') {
+    const rawName = String(msg.username || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!rawName || rawName.length < 2 || rawName.length > 20 || !/[a-z0-9]/i.test(rawName) || isUnsafeName(rawName)) {
+      sendJson(client, { t: 'auth_err', message: 'Please enter a classroom-safe username (2–20 chars).' });
+      return;
+    }
+    const pin = String(msg.pin || '').trim();
+    if (pin.length < 4 || pin.length > 16) {
+      sendJson(client, { t: 'auth_err', message: 'PIN must be 4–16 characters.' });
+      return;
+    }
+    const userKey = rawName.toLowerCase();
+    if (accountsState.users[userKey]) {
+      sendJson(client, { t: 'auth_err', message: `Account "${rawName}" already exists — switch to Login!` });
+      return;
+    }
+    const classNo = sanitizeClassNo(msg.classNo);
+    if (!classNo) {
+      sendJson(client, { t: 'auth_err', message: 'Please enter your Class Number (1–38).' });
+      return;
+    }
+    const { orig: cls, stream: streamCls } = resolvePlayerClasses(msg);
+    const { salt, hash } = hashAccountPin(pin);
+    const today = getSchoolDateStr(0);
+    const user = {
+      username: rawName,
+      salt,
+      pinHash: hash,
+      classNo,
+      className: cls,
+      streamClass: streamCls,
+      level: 1,
+      xp: 0,
+      coins: 100,
+      loginStreak: 1,
+      lastLoginDate: today,
+      dailyClaimedDate: '',
+      missionsDate: '',
+      missions: {},
+      ownedItems: ['aura_none', 'title_rookie'],
+      equippedAura: 'aura_none',
+      equippedTitle: 'title_rookie',
+      badges: [],
+      stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
+      createdAt: Date.now()
+    };
+    ensureDailyState(user);
+    accountsState.users[userKey] = user;
+    const token = issueAccountSession(userKey);
+    client.accountToken = token;
+    client.accountKey = userKey;
+    saveAccounts();
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), isNew: true });
+    return;
+  }
+
+  if (msg.t === 'auth_login') {
+    const now = Date.now();
+    if ((client.accLockUntil || 0) > now) {
+      sendJson(client, { t: 'auth_err', message: 'Too many login tries — wait 20 seconds.' });
+      return;
+    }
+    const rawName = String(msg.username || '').replace(/\s+/g, ' ').trim();
+    const pin = String(msg.pin || '').trim();
+    const userKey = rawName.toLowerCase();
+    const user = accountsState.users[userKey];
+    if (!user || !verifyAccountPin(pin, user)) {
+      client.accFails = (client.accFails || 0) + 1;
+      if (client.accFails >= 5) {
+        client.accLockUntil = now + 20000;
+        client.accFails = 0;
+      }
+      sendJson(client, { t: 'auth_err', message: 'Wrong username or PIN.' });
+      return;
+    }
+    client.accFails = 0;
+    ensureDailyState(user);
+    const token = issueAccountSession(userKey);
+    client.accountToken = token;
+    client.accountKey = userKey;
+    saveAccounts();
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), isNew: false });
+    return;
+  }
+
+  if (msg.t === 'auth_resume') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'auth_invalid' });
+      return;
+    }
+    ensureDailyState(user);
+    saveAccounts();
+    sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), resumed: true });
+    return;
+  }
+
+  if (msg.t === 'auth_logout') {
+    const tok = String(msg.token || client.accountToken || '').trim();
+    if (tok && accountsState.sessions[tok]) delete accountsState.sessions[tok];
+    client.accountToken = null;
+    client.accountKey = null;
+    saveAccounts();
+    sendJson(client, { t: 'auth_logged_out' });
+    return;
+  }
+
+  if (msg.t === 'account_update_profile') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Please log in first.' });
+      return;
+    }
+    const classNo = sanitizeClassNo(msg.classNo);
+    if (!classNo) {
+      sendJson(client, { t: 'err', message: 'Please enter Class Number (1–38).' });
+      return;
+    }
+    const { orig: cls, stream: streamCls } = resolvePlayerClasses(msg);
+    user.classNo = classNo;
+    user.className = cls;
+    user.streamClass = streamCls;
+    saveAccounts();
+    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    return;
+  }
+
+  if (msg.t === 'claim_daily') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Log in to claim daily rewards!' });
+      return;
+    }
+    const today = ensureDailyState(user);
+    if (user.dailyClaimedDate === today) {
+      sendJson(client, { t: 'account_state', account: serializeAccount(user), message: 'Today reward already claimed!' });
+      return;
+    }
+    const dayIdx = Math.max(0, Math.min(6, (user.loginStreak || 1) - 1));
+    const reward = DAILY_REWARDS[dayIdx] || DAILY_REWARDS[0];
+    user.coins = (user.coins || 0) + reward.coins;
+    const xpRes = applyAccountXp(user, reward.xp);
+    user.dailyClaimedDate = today;
+    if (reward.badge && !user.badges.includes(reward.badge)) user.badges.push(reward.badge);
+    if (reward.unlockItem && !user.ownedItems.includes(reward.unlockItem)) user.ownedItems.push(reward.unlockItem);
+    saveAccounts();
+    sendJson(client, {
+      t: 'reward_claimed',
+      kind: 'daily',
+      day: reward.day,
+      delta: { coins: reward.coins + xpRes.bonusCoins, xp: reward.xp, levelsGained: xpRes.levelsGained, unlockItem: reward.unlockItem || '' },
+      account: serializeAccount(user)
+    });
+    return;
+  }
+
+  if (msg.t === 'claim_mission') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) return;
+    ensureDailyState(user);
+    const mId = String(msg.missionId || '').trim();
+    const def = DAILY_MISSIONS.find(m => m.id === mId);
+    const st = def && user.missions && user.missions[mId];
+    if (!def || !st || st.claimed || (st.progress || 0) < def.target) {
+      sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+      return;
+    }
+    st.claimed = true;
+    user.coins = (user.coins || 0) + def.coins;
+    const xpRes = applyAccountXp(user, def.xp);
+    saveAccounts();
+    sendJson(client, {
+      t: 'reward_claimed',
+      kind: 'mission',
+      missionId: mId,
+      delta: { coins: def.coins + xpRes.bonusCoins, xp: def.xp, levelsGained: xpRes.levelsGained },
+      account: serializeAccount(user)
+    });
+    return;
+  }
+
+  if (msg.t === 'buy_item' || msg.t === 'equip_item') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Log in to unlock & equip items!' });
+      return;
+    }
+    ensureDailyState(user);
+    const itemId = String(msg.itemId || '').trim();
+    const item = SHOP_ITEMS.find(x => x.id === itemId);
+    if (!item) return;
+    if (msg.t === 'buy_item' && !user.ownedItems.includes(itemId)) {
+      if ((user.coins || 0) < item.price) {
+        sendJson(client, { t: 'err', message: `Need ${item.price - (user.coins || 0)} more Coins!` });
+        return;
+      }
+      user.coins -= item.price;
+      user.ownedItems.push(itemId);
+    }
+    if (user.ownedItems.includes(itemId)) {
+      if (item.kind === 'aura') user.equippedAura = itemId;
+      else if (item.kind === 'title') user.equippedTitle = itemId;
+    }
+    saveAccounts();
+    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    return;
+  }
+
+  if (msg.t === 'record_match_reward') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user || !msg.summary || typeof msg.summary !== 'object') return;
+    ensureDailyState(user);
+    const sm = msg.summary;
+    const total = clampInt(sm.total, 0, 100);
+    if (total <= 0) return;
+    const correct = clampInt(sm.correct, 0, total);
+    const maxCombo = clampInt(sm.maxCombo, 0, 100);
+    const won = Boolean(sm.won);
+    const bossCleared = Boolean(sm.bossCleared);
+    const isBossRaid = Boolean(sm.isBossRaid);
+    const isExamSprint = Boolean(sm.isExamSprint);
+    const acc = Math.round((correct / Math.max(1, total)) * 100);
+
+    const earnCoins = clampInt(15 + correct * 6 + (won ? 35 : 10) + (bossCleared ? 60 : 0) + (isExamSprint ? 25 : 0), 10, 350);
+    const earnXp = clampInt(20 + correct * 5 + (won ? 40 : 15) + (bossCleared ? 70 : 0) + (isExamSprint ? 30 : 0), 15, 450);
+
+    user.coins = (user.coins || 0) + earnCoins;
+    const xpRes = applyAccountXp(user, earnXp);
+
+    user.stats = user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 };
+    user.stats.matches += 1;
+    if (won) user.stats.wins += 1;
+    if (bossCleared) user.stats.bossClears += 1;
+    user.stats.correct += correct;
+    user.stats.bestCombo = Math.max(user.stats.bestCombo || 0, maxCombo);
+
+    const bumpMission = (id, add, setMax = false) => {
+      const def = DAILY_MISSIONS.find(m => m.id === id);
+      const st = def && user.missions && user.missions[id];
+      if (!def || !st) return;
+      st.progress = setMax
+        ? Math.min(def.target, Math.max(st.progress || 0, add))
+        : Math.min(def.target, (st.progress || 0) + add);
+    };
+    bumpMission('play_match', 1);
+    bumpMission('correct_10', correct);
+    if (isExamSprint) bumpMission('exam_sprint', 1);
+    bumpMission('combo_5', maxCombo, true);
+    if (isBossRaid) bumpMission('boss_raid', 1);
+
+    const newBadges = [];
+    const grantBadge = bId => {
+      if (!user.badges.includes(bId)) {
+        user.badges.push(bId);
+        newBadges.push(bId);
+      }
+    };
+    if (won) grantBadge('first_win');
+    if (isExamSprint && acc >= 90 && total >= 10) grantBadge('perfect_sprint');
+    if (bossCleared) grantBadge('boss_slayer');
+    if (maxCombo >= 8) grantBadge('combo_king');
+
+    saveAccounts();
+    sendJson(client, {
+      t: 'match_reward',
+      delta: {
+        coins: earnCoins + xpRes.bonusCoins,
+        xp: earnXp,
+        levelsGained: xpRes.levelsGained,
+        newBadges
+      },
+      account: serializeAccount(user)
+    });
     return;
   }
 
