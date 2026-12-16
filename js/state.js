@@ -1033,7 +1033,8 @@ QF.PROGRESSION = {
     { id: 'title_tense',  kind: 'title', price: 150, icon: '⏱️', name: 'Tense Hunter',   desc: 'Past & Present master tag',         color: '#38bdf8' },
     { id: 'title_slayer', kind: 'title', price: 260, icon: '👹', name: 'Boss Slayer',    desc: 'Conqueror of 3D Raid Bosses',       color: '#fb7185' },
     { id: 'title_scholar',kind: 'title', price: 400, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
-    { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' }
+    { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
+    { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true }
   ],
   BADGES: [
     { id: 'first_win',      icon: '🏆', name: 'First Victory',  desc: 'Win a Versus duel or Exam Sprint' },

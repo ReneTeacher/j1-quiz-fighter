@@ -442,6 +442,10 @@ QF.UI = (() => {
   }
 
   let lbDataCache = null;
+  let teacherAccountsCache = [];
+  let pinResetTarget = null;
+  let lbAccNoticeMsg = '';
+  let lbAccDelArmedKey = '';
   let activeLbTab = 'classes';
   let lbResetConfirmTimer = null;
   let lbResetArmed = false;
@@ -479,6 +483,30 @@ QF.UI = (() => {
     U5: 'Unit 5: Talking About the Future & Tenses'
   };
 
+  function switchLbTab(tabName) {
+    const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+    let next = tabName === 'players' ? 'players'
+      : (tabName === 'analytics' && isT) ? 'analytics'
+      : (tabName === 'accounts' && isT) ? 'accounts'
+      : 'classes';
+    activeLbTab = next;
+    const tabsEl = $('lbTabs');
+    if (tabsEl) {
+      tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.tab === next));
+    }
+    if ($('lbClassView')) $('lbClassView').style.display = next === 'classes' ? '' : 'none';
+    if ($('lbPlayerView')) $('lbPlayerView').style.display = next === 'players' ? '' : 'none';
+    if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = next === 'analytics' ? '' : 'none';
+    if ($('lbAccountsView')) $('lbAccountsView').style.display = next === 'accounts' ? '' : 'none';
+    if ($('lbFilterClass')) $('lbFilterClass').style.display = (next === 'players' || next === 'analytics' || next === 'accounts') ? '' : 'none';
+    if (next === 'accounts') {
+      if (QF.Net && QF.Net.teacherListAccounts) QF.Net.teacherListAccounts();
+      renderTeacherAccounts(teacherAccountsCache);
+    } else if (lbDataCache) {
+      renderLeaderboard(lbDataCache);
+    }
+  }
+
   function syncTeacherModalUI() {
     const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
     const adminBar = $('lbAdminBar');
@@ -487,18 +515,15 @@ QF.UI = (() => {
     const csvBtn = $('csvExportBtn');
     const editForm = $('lbEditForm');
     const analyticsTab = $('lbAnalyticsTab');
+    const accountsTab = $('lbAccountsTab');
     if (adminBar) adminBar.style.display = isT ? 'flex' : 'none';
     if (tBtn) tBtn.style.display = isT ? 'none' : '';
     if (analyticsTab) analyticsTab.style.display = isT ? '' : 'none';
+    if (accountsTab) accountsTab.style.display = isT ? '' : 'none';
     if (isT && authBar) authBar.style.display = 'none';
     if (!isT && editForm) editForm.style.display = 'none';
-    if (!isT && activeLbTab === 'analytics') {
-      activeLbTab = 'classes';
-      document.querySelectorAll('#lbTabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === 'classes'));
-      if ($('lbClassView')) $('lbClassView').style.display = '';
-      if ($('lbPlayerView')) $('lbPlayerView').style.display = 'none';
-      if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = 'none';
-      if ($('lbFilterClass')) $('lbFilterClass').style.display = 'none';
+    if (!isT && (activeLbTab === 'analytics' || activeLbTab === 'accounts')) {
+      switchLbTab('classes');
     }
     if (csvBtn) {
       const hasSrv = Boolean(QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable());
@@ -511,7 +536,11 @@ QF.UI = (() => {
         csvBtn.style.display = 'none';
       }
     }
-    if (lbDataCache) renderLeaderboard(lbDataCache);
+    if (isT && activeLbTab === 'accounts') {
+      renderTeacherAccounts(teacherAccountsCache);
+    } else if (lbDataCache) {
+      renderLeaderboard(lbDataCache);
+    }
   }
 
   function openLbEditForm(player) {
@@ -529,15 +558,8 @@ QF.UI = (() => {
     $('lbEdAcc').value = String((player && player.accuracy) ?? 100);
     form.style.display = 'flex';
     // Switch to Top Players tab so edited row is immediately visible below
-    const pTab = document.querySelector('#lbTabs button[data-tab="players"]');
-    if (pTab && activeLbTab !== 'players') {
-      activeLbTab = 'players';
-      document.querySelectorAll('#lbTabs button').forEach(x => x.classList.toggle('on', x === pTab));
-      if ($('lbClassView')) $('lbClassView').style.display = 'none';
-      if ($('lbPlayerView')) $('lbPlayerView').style.display = '';
-      if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = 'none';
-      if ($('lbFilterClass')) $('lbFilterClass').style.display = '';
-      if (lbDataCache) renderLeaderboard(lbDataCache);
+    if (activeLbTab !== 'players') {
+      switchLbTab('players');
     }
     $('lbEdName').focus();
   }
@@ -568,22 +590,30 @@ QF.UI = (() => {
   function syncProfileHeader() {
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+    const isTeacherAcc = Boolean(loggedIn && acc.isTeacher);
     const nm = loggedIn ? acc.username : ((QF.STATE.settings.studentName || '').trim() || 'GUEST');
     const cls = loggedIn ? acc.className : (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     const sCls = loggedIn ? acc.streamClass : (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     const cNo = loggedIn ? (acc.classNo || '') : (QF.STATE.settings.studentClassNo || '').trim();
+    if ($('profileChipBtn')) $('profileChipBtn').classList.toggle('is-teacher', isTeacherAcc);
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
     if ($('profileChipClass')) {
-      $('profileChipClass').textContent = (loggedIn || (QF.STATE.settings.studentName || '').trim())
-        ? `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`
-        : 'Tap to Login / Sign Up';
+      $('profileChipClass').textContent = isTeacherAcc
+        ? 'Master Teacher · Admin Mode'
+        : (loggedIn || (QF.STATE.settings.studentName || '').trim())
+          ? `${cls}${cNo ? ` #${cNo}` : ''} · ${sCls}`
+          : 'Tap to Login / Sign Up';
     }
     if ($('profileChipBadge')) {
-      $('profileChipBadge').textContent = loggedIn ? `LV.${acc.level || 1}` : ((QF.STATE.settings.studentName || '').trim() ? 'EDIT' : 'LOGIN');
+      $('profileChipBadge').textContent = isTeacherAcc
+        ? '👨‍🏫 ADMIN'
+        : loggedIn
+          ? `LV.${acc.level || 1}`
+          : ((QF.STATE.settings.studentName || '').trim() ? 'EDIT' : 'LOGIN');
     }
     if ($('rewardsCoinsNum')) $('rewardsCoinsNum').textContent = loggedIn ? String(acc.coins || 0) : '0';
     if ($('rewardsDot')) {
-      const hasDot = Boolean(loggedIn && QF.Net && QF.Net.hasUnclaimedRewards && QF.Net.hasUnclaimedRewards());
+      const hasDot = Boolean(loggedIn && !isTeacherAcc && QF.Net && QF.Net.hasUnclaimedRewards && QF.Net.hasUnclaimedRewards());
       $('rewardsDot').style.display = hasDot ? 'block' : 'none';
     }
     syncAccountModalState();
@@ -594,22 +624,40 @@ QF.UI = (() => {
   function syncAccountModalState() {
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
-    if ($('profileModalTitle')) $('profileModalTitle').textContent = loggedIn ? '👤 MY STUDENT ACCOUNT' : '👤 STUDENT ACCOUNT & LOGIN';
-    if ($('accLoggedBar')) $('accLoggedBar').style.display = loggedIn ? 'flex' : 'none';
+    const isTeacherAcc = Boolean(loggedIn && acc.isTeacher);
+    if ($('profileModalTitle')) {
+      $('profileModalTitle').textContent = isTeacherAcc
+        ? '👨‍🏫 TEACHER ACCOUNT'
+        : loggedIn
+          ? '👤 MY STUDENT ACCOUNT'
+          : '👤 STUDENT ACCOUNT & LOGIN';
+    }
+    if ($('accLoggedBar')) {
+      $('accLoggedBar').style.display = loggedIn ? 'flex' : 'none';
+      $('accLoggedBar').classList.toggle('is-teacher', isTeacherAcc);
+    }
+    if ($('accTeacherQuickPanel')) $('accTeacherQuickPanel').style.display = isTeacherAcc ? 'flex' : 'none';
     if ($('accModeTabs')) $('accModeTabs').style.display = loggedIn ? 'none' : '';
     if ($('registerPinRow')) $('registerPinRow').style.display = loggedIn ? 'none' : '';
     if ($('profileSkipBtn')) $('profileSkipBtn').style.display = loggedIn ? 'none' : '';
 
     if (loggedIn && acc) {
-      if ($('albLevelBadge')) $('albLevelBadge').textContent = `LV.${acc.level || 1}`;
+      if ($('albLevelBadge')) $('albLevelBadge').textContent = isTeacherAcc ? '👨‍🏫 ADMIN' : `LV.${acc.level || 1}`;
       if ($('albName')) $('albName').textContent = acc.username.toUpperCase();
-      if ($('albTitle')) $('albTitle').textContent = acc.titleName || 'Grammar Rookie';
+      if ($('albTitle')) $('albTitle').textContent = acc.titleName || (isTeacherAcc ? 'Master Teacher' : 'Grammar Rookie');
       if ($('albCoinsBadge')) $('albCoinsBadge').textContent = `🪙 ${acc.coins || 0}`;
-      const xpPct = Math.max(0, Math.min(100, Math.round(((acc.xp || 0) / Math.max(1, acc.xpNext || 100)) * 100)));
+      const xpPct = isTeacherAcc
+        ? 100
+        : Math.max(0, Math.min(100, Math.round(((acc.xp || 0) / Math.max(1, acc.xpNext || 100)) * 100)));
       if ($('albXpFill')) $('albXpFill').style.width = `${xpPct}%`;
-      if ($('albXpText')) $('albXpText').textContent = `${acc.xp || 0} / ${acc.xpNext || 100} XP`;
+      if ($('albXpText')) {
+        $('albXpText').textContent = isTeacherAcc
+          ? 'ALL ADMIN TOOLS & AURAS UNLOCKED'
+          : `${acc.xp || 0} / ${acc.xpNext || 100} XP`;
+      }
       if ($('accLoginFields')) $('accLoginFields').style.display = 'none';
-      if ($('accRegisterFields')) $('accRegisterFields').style.display = '';
+      if ($('accTeacherFields')) $('accTeacherFields').style.display = 'none';
+      if ($('accRegisterFields')) $('accRegisterFields').style.display = isTeacherAcc ? 'none' : 'flex';
       if ($('studentNameInput')) {
         $('studentNameInput').value = acc.username;
         $('studentNameInput').readOnly = true;
@@ -618,7 +666,8 @@ QF.UI = (() => {
     } else {
       if ($('studentNameInput')) $('studentNameInput').readOnly = false;
       if ($('accLoginFields')) $('accLoginFields').style.display = accModalMode === 'login' ? 'flex' : 'none';
-      if ($('accRegisterFields')) $('accRegisterFields').style.display = accModalMode === 'login' ? 'none' : 'flex';
+      if ($('accTeacherFields')) $('accTeacherFields').style.display = accModalMode === 'teacher' ? 'flex' : 'none';
+      if ($('accRegisterFields')) $('accRegisterFields').style.display = (accModalMode === 'login' || accModalMode === 'teacher') ? 'none' : 'flex';
       if ($('profileSaveBtn')) $('profileSaveBtn').textContent = '✨ CREATE ACCOUNT (+100 🪙)';
     }
     if ($('accModeTabs')) {
@@ -770,8 +819,8 @@ QF.UI = (() => {
     }
 
     if (shopView) {
-      const items = prog.SHOP_ITEMS || [];
       const owned = new Set(acc.ownedItems || []);
+      const items = (prog.SHOP_ITEMS || []).filter(it => !it.teacherOnly || acc.isTeacher || owned.has(it.id));
       const badges = prog.BADGES || [];
       const unlockedBadges = new Set(acc.badges || []);
       shopView.innerHTML = `
@@ -975,7 +1024,8 @@ QF.UI = (() => {
       $('accModeTabs').querySelectorAll('button').forEach(b => {
         onTap(b, () => {
           QF.Audio.blip();
-          accModalMode = b.dataset.accmode === 'login' ? 'login' : 'register';
+          const m = b.dataset.accmode;
+          accModalMode = m === 'login' ? 'login' : m === 'teacher' ? 'teacher' : 'register';
           if ($('profileErr')) $('profileErr').style.display = 'none';
           syncAccountModalState();
         });
@@ -1003,6 +1053,43 @@ QF.UI = (() => {
       $('loginPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitLogin(); } });
     }
 
+    const submitTeacherLogin = () => {
+      const u = ($('teacherUserInput')?.value || 'Teacher').trim() || 'Teacher';
+      const p = ($('teacherPinInput')?.value || '').trim();
+      if (p.length < 4) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Enter your Teacher PIN (at least 4 characters).';
+          $('profileErr').style.display = 'block';
+        }
+        return;
+      }
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if (QF.Net && QF.Net.loginTeacherAccount) QF.Net.loginTeacherAccount(u, p);
+    };
+    if ($('teacherLoginSubmitBtn')) onTap($('teacherLoginSubmitBtn'), submitTeacherLogin);
+    if ($('teacherPinInput')) {
+      $('teacherPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitTeacherLogin(); } });
+    }
+
+    if ($('tQuickLbBtn')) onTap($('tQuickLbBtn'), () => {
+      QF.Audio.blip();
+      $('profileModal')?.classList.remove('show');
+      openLeaderboardModal('classes');
+    });
+    if ($('tQuickRadarBtn')) onTap($('tQuickRadarBtn'), () => {
+      QF.Audio.blip();
+      $('profileModal')?.classList.remove('show');
+      openLeaderboardModal('analytics');
+    });
+    if ($('tQuickAccBtn')) onTap($('tQuickAccBtn'), () => {
+      QF.Audio.blip();
+      $('profileModal')?.classList.remove('show');
+      openLeaderboardModal('accounts');
+    });
+
     // Profile Modal wiring
     if ($('profileChipBtn')) onTap($('profileChipBtn'), () => {
       QF.Audio.unlock(); QF.Audio.blip();
@@ -1015,6 +1102,8 @@ QF.UI = (() => {
       if (clsEl) clsEl.value = (loggedIn ? acc.className : QF.STATE.settings.studentClass) || 'Junior 1A';
       if (streamEl) streamEl.value = (loggedIn ? acc.streamClass : QF.STATE.settings.studentStreamClass) || 'J1 Class 1';
       if ($('studentPinInput')) $('studentPinInput').value = '';
+      if ($('loginPinInput')) $('loginPinInput').value = '';
+      if ($('teacherPinInput')) $('teacherPinInput').value = '';
       syncAccountModalState();
       $('profileModal')?.classList.add('show');
     });
@@ -1186,27 +1275,25 @@ QF.UI = (() => {
     if ($('lbCloseBtn')) onTap($('lbCloseBtn'), () => $('leaderboardModal')?.classList.remove('show'));
     if ($('lbRefreshBtn')) onTap($('lbRefreshBtn'), () => {
       QF.Audio.blip();
-      if (QF.Net && QF.Net.requestLeaderboard) QF.Net.requestLeaderboard();
+      if (activeLbTab === 'accounts') {
+        if (QF.Net && QF.Net.teacherListAccounts) QF.Net.teacherListAccounts();
+      } else if (QF.Net && QF.Net.requestLeaderboard) {
+        QF.Net.requestLeaderboard();
+      }
     });
     const tabsEl = $('lbTabs');
     if (tabsEl) {
       tabsEl.querySelectorAll('button').forEach(b => {
         onTap(b, () => {
           QF.Audio.blip();
-          const t = b.dataset.tab;
-          activeLbTab = t === 'players' ? 'players' : (t === 'analytics' ? 'analytics' : 'classes');
-          tabsEl.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-          if ($('lbClassView')) $('lbClassView').style.display = activeLbTab === 'classes' ? '' : 'none';
-          if ($('lbPlayerView')) $('lbPlayerView').style.display = activeLbTab === 'players' ? '' : 'none';
-          if ($('lbAnalyticsView')) $('lbAnalyticsView').style.display = activeLbTab === 'analytics' ? '' : 'none';
-          if ($('lbFilterClass')) $('lbFilterClass').style.display = (activeLbTab === 'players' || activeLbTab === 'analytics') ? '' : 'none';
-          if (lbDataCache) renderLeaderboard(lbDataCache);
+          switchLbTab(b.dataset.tab || 'classes');
         });
       });
     }
     if ($('lbFilterClass')) {
       $('lbFilterClass').addEventListener('change', () => {
-        if (lbDataCache) renderLeaderboard(lbDataCache);
+        if (activeLbTab === 'accounts') renderTeacherAccounts(teacherAccountsCache);
+        else if (lbDataCache) renderLeaderboard(lbDataCache);
       });
     }
 
@@ -1237,7 +1324,11 @@ QF.UI = (() => {
     }
     if ($('lbLockBtn')) onTap($('lbLockBtn'), () => {
       QF.Audio.blip();
-      if (QF.Net && QF.Net.teacherLogout) QF.Net.teacherLogout();
+      if (QF.Net && QF.Net.isTeacherAccount && QF.Net.isTeacherAccount()) {
+        QF.Net.logoutAccount();
+      } else if (QF.Net && QF.Net.teacherLogout) {
+        QF.Net.teacherLogout();
+      }
     });
     if ($('lbAddBtn')) onTap($('lbAddBtn'), () => {
       QF.Audio.blip();
@@ -1293,7 +1384,7 @@ QF.UI = (() => {
     syncTeacherModalUI();
   }
 
-  function openLeaderboardModal() {
+  function openLeaderboardModal(initialTab) {
     const ov = $('leaderboardModal');
     if (!ov) return;
     if (QF.Net && QF.Net.requestLeaderboard) {
@@ -1302,6 +1393,8 @@ QF.UI = (() => {
     } else if (lbDataCache) {
       renderLeaderboard(lbDataCache);
     }
+    syncTeacherModalUI();
+    if (initialTab) switchLbTab(initialTab);
     ov.classList.add('show');
   }
 
@@ -1424,6 +1517,123 @@ QF.UI = (() => {
         `;
       }
     }
+  }
+
+  function renderTeacherAccounts(list, noticeMsg) {
+    const view = $('lbAccountsView');
+    if (!view) return;
+    if (Array.isArray(list)) teacherAccountsCache = list;
+    if (typeof noticeMsg === 'string') lbAccNoticeMsg = noticeMsg;
+    const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+    if (!isT) {
+      view.innerHTML = '<div class="lb-empty">Teacher login required to manage student accounts.</div>';
+      return;
+    }
+    const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
+    const rows = (teacherAccountsCache || []).filter(a => filterCls === 'all' || a.className === filterCls || a.streamClass === filterCls);
+    view.innerHTML = `
+      <div class="lb-acc-head">
+        <span>👥 ${rows.length} STUDENT ACCOUNT${rows.length === 1 ? '' : 'S'}${filterCls === 'all' ? '' : ` IN ${escapeHtml(filterCls)}`}</span>
+        <small>Reset forgotten PINs, award Storm Coins, or remove duplicate accounts.</small>
+      </div>
+      ${lbAccNoticeMsg ? `<div id="lbAccNotice" class="lb-acc-notice">✓ ${escapeHtml(lbAccNoticeMsg)}</div>` : ''}
+      ${pinResetTarget ? `
+        <div class="lb-pin-reset-bar">
+          <span>🔑 New PIN for <b>${escapeHtml(pinResetTarget.username)}</b>:</span>
+          <input id="lbResetPinInput" type="text" maxlength="16" value="1234" placeholder="4–16 chars">
+          <button id="lbResetPinSaveBtn" type="button" class="btn small">✓ SET PIN</button>
+          <button id="lbResetPinCancelBtn" type="button" class="btn small alt">CANCEL</button>
+        </div>
+      ` : ''}
+      ${!rows.length ? '<div class="lb-empty">No registered student accounts match this filter yet.</div>' : `
+        <div class="lb-acc-list">
+          ${rows.map(a => {
+            const clsTag = `${a.className || 'Junior 1A'}${a.classNo ? ` #${a.classNo}` : ''} · ${a.streamClass || 'J1 Class 1'}`;
+            const delArmed = lbAccDelArmedKey === a.userKey;
+            return `
+              <div class="lb-acc-row">
+                <div class="lba-main">
+                  <div class="lba-top">
+                    <span class="lb-lv">LV.${a.level || 1}</span>
+                    <b>${escapeHtml(a.username)}</b>
+                    <span class="lba-cls">${escapeHtml(clsTag)}</span>
+                  </div>
+                  <div class="lba-meta">
+                    <span>🪙 ${a.coins || 0} Coins</span>
+                    <span>🔥 ${a.loginStreak || 1}d streak</span>
+                    <span>⚔️ ${a.matches || 0} matches (${a.wins || 0} W)</span>
+                  </div>
+                </div>
+                <div class="lb-acc-actions">
+                  <button type="button" class="btn small lba-gift" data-ukey="${escapeAttr(a.userKey)}" title="Award +100 Coins">🪙 +100</button>
+                  <button type="button" class="btn small alt lba-pin" data-ukey="${escapeAttr(a.userKey)}" data-uname="${escapeAttr(a.username)}" title="Reset Forgotten PIN">🔑 PIN</button>
+                  <button type="button" class="btn small alt lb-danger lba-del" data-ukey="${escapeAttr(a.userKey)}" title="Delete Account">${delArmed ? 'CONFIRM?' : '✕'}</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    const pinSaveBtn = view.querySelector('#lbResetPinSaveBtn');
+    if (pinSaveBtn && pinResetTarget) {
+      const saveNewPin = () => {
+        const val = (view.querySelector('#lbResetPinInput')?.value || '').trim();
+        if (val.length < 4 || val.length > 16) {
+          QF.Audio.wrong();
+          lbAccNoticeMsg = '';
+          renderTeacherAccounts(teacherAccountsCache, 'PIN must be 4–16 characters.');
+          return;
+        }
+        QF.Audio.select();
+        const targetKey = pinResetTarget.userKey;
+        pinResetTarget = null;
+        if (QF.Net && QF.Net.teacherResetStudentPin) QF.Net.teacherResetStudentPin(targetKey, val);
+      };
+      onTap(pinSaveBtn, saveNewPin);
+      const pinInp = view.querySelector('#lbResetPinInput');
+      if (pinInp) {
+        pinInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveNewPin(); } });
+        setTimeout(() => { pinInp.focus(); pinInp.select(); }, 20);
+      }
+    }
+    const pinCancelBtn = view.querySelector('#lbResetPinCancelBtn');
+    if (pinCancelBtn) {
+      onTap(pinCancelBtn, () => {
+        QF.Audio.blip();
+        pinResetTarget = null;
+        renderTeacherAccounts(teacherAccountsCache);
+      });
+    }
+    view.querySelectorAll('.lba-gift').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.teacherGrantCoins) QF.Net.teacherGrantCoins(btn.dataset.ukey, 100);
+      });
+    });
+    view.querySelectorAll('.lba-pin').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.blip();
+        pinResetTarget = { userKey: btn.dataset.ukey, username: btn.dataset.uname || btn.dataset.ukey };
+        lbAccDelArmedKey = '';
+        renderTeacherAccounts(teacherAccountsCache);
+      });
+    });
+    view.querySelectorAll('.lba-del').forEach(btn => {
+      onTap(btn, () => {
+        const key = btn.dataset.ukey;
+        if (lbAccDelArmedKey !== key) {
+          QF.Audio.blip();
+          lbAccDelArmedKey = key;
+          renderTeacherAccounts(teacherAccountsCache);
+          return;
+        }
+        lbAccDelArmedKey = '';
+        QF.Audio.select();
+        if (QF.Net && QF.Net.teacherDeleteAccount) QF.Net.teacherDeleteAccount(key);
+      });
+    });
   }
 
   function initTitleScreen() {
@@ -1704,10 +1914,22 @@ QF.UI = (() => {
           $('profileErr').style.display = 'block';
         }
       } else if (evt.t === 'auth_logged_out' || evt.t === 'auth_invalid') {
+        teacherAccountsCache = [];
+        pinResetTarget = null;
+        lbAccNoticeMsg = '';
         syncProfileHeader();
+        syncTeacherModalUI();
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
       } else if (evt.t === 'account_state') {
         if (evt.account) applyAccountToSettings(evt.account);
+        if (evt.message && $('rmNotice')) {
+          $('rmNotice').textContent = '🎁 ' + evt.message;
+          $('rmNotice').style.display = 'block';
+        }
+        if (evt.message && $('rewardsBtn')) {
+          $('rewardsBtn').classList.add('pulse-gift');
+          setTimeout(() => $('rewardsBtn')?.classList.remove('pulse-gift'), 3000);
+        }
         if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
       } else if (evt.t === 'reward_claimed') {
         if (evt.account) applyAccountToSettings(evt.account);
@@ -1729,8 +1951,20 @@ QF.UI = (() => {
         if ($('lbPinErr')) $('lbPinErr').textContent = evt.message || 'Incorrect Teacher PIN.';
         QF.Audio.wrong();
       } else if (evt.t === 'teacher_logged_out') {
+        teacherAccountsCache = [];
+        pinResetTarget = null;
+        lbAccNoticeMsg = '';
         syncTeacherModalUI();
+      } else if (evt.t === 'teacher_accounts') {
+        renderTeacherAccounts(evt.accounts || []);
+      } else if (evt.t === 'teacher_action_ok') {
+        QF.Audio.select();
+        renderTeacherAccounts(teacherAccountsCache, evt.message || '');
       } else if (evt.t === 'unavailable' || evt.t === 'err') {
+        if ($('leaderboardModal')?.classList.contains('show') && activeLbTab === 'accounts') {
+          lbAccNoticeMsg = evt.message || 'Action failed.';
+          renderTeacherAccounts(teacherAccountsCache, lbAccNoticeMsg);
+        }
         clearQuickFallbackTimer();
         const warn = $('onlineWarn');
         if (warn) {

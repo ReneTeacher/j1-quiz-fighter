@@ -324,7 +324,11 @@ QF.Net = (() => {
       if (msg.t === 'auth_ok') {
         if (msg.token) persistAuthToken(msg.token);
         if (msg.account) saveLocalAccount(msg.account);
+        if (msg.teacherToken) teacherToken = String(msg.teacherToken);
         emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed) });
+        if (msg.teacherToken) {
+          emit({ t: 'teacher_auth_ok', token: teacherToken });
+        }
         return;
       }
       if (msg.t === 'auth_err') {
@@ -332,8 +336,13 @@ QF.Net = (() => {
         return;
       }
       if (msg.t === 'auth_invalid' || msg.t === 'auth_logged_out') {
+        const hadTeacherAcc = Boolean((account && account.isTeacher) || msg.teacherCleared);
         persistAuthToken('');
         saveLocalAccount(null);
+        if (hadTeacherAcc) {
+          teacherToken = '';
+          emit({ t: 'teacher_logged_out' });
+        }
         emit({ t: msg.t });
         return;
       }
@@ -366,6 +375,14 @@ QF.Net = (() => {
       if (msg.t === 'teacher_logged_out') {
         teacherToken = '';
         emit({ t: 'teacher_logged_out' });
+        return;
+      }
+      if (msg.t === 'teacher_accounts') {
+        emit({ t: 'teacher_accounts', accounts: Array.isArray(msg.accounts) ? msg.accounts : [] });
+        return;
+      }
+      if (msg.t === 'teacher_action_ok') {
+        emit({ t: 'teacher_action_ok', message: msg.message || '' });
         return;
       }
 
@@ -661,13 +678,62 @@ QF.Net = (() => {
     emit({ t: 'auth_ok', account: offlineAcc, isNew: true });
   }
 
+  function loginTeacherAccount(username, pin) {
+    const cleanUser = String(username || 'Teacher').trim() || 'Teacher';
+    const cleanPin = String(pin || '').trim();
+    if (isServerAvailable()) {
+      rawSend({ t: 'auth_login', username: cleanUser, pin: cleanPin, asTeacher: true });
+      return;
+    }
+    if (cleanPin === 'J1TEACHER') {
+      const prog = (window.QF && window.QF.PROGRESSION) || {};
+      const allIds = (prog.SHOP_ITEMS || []).map(x => x.id);
+      const today = getSchoolDateLocal();
+      const tAcc = {
+        username: cleanUser,
+        role: 'teacher',
+        isTeacher: true,
+        classNo: '',
+        className: 'Junior 1A',
+        streamClass: 'J1 Class 1',
+        level: 99,
+        xp: 0,
+        xpNext: 100,
+        coins: 9999,
+        loginStreak: 7,
+        dailyClaimedDate: today,
+        canClaimDaily: false,
+        today,
+        missions: {},
+        ownedItems: allIds,
+        equippedAura: 'aura_dragon',
+        equippedTitle: 'title_teacher',
+        titleName: 'Master Teacher',
+        badges: (prog.BADGES || []).map(b => b.id),
+        stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
+      };
+      teacherToken = 'offline_teacher';
+      persistAuthToken('offline_teacher_tok');
+      saveLocalAccount(tAcc);
+      emit({ t: 'auth_ok', account: tAcc, isNew: false });
+      emit({ t: 'teacher_auth_ok', token: teacherToken });
+    } else {
+      emit({ t: 'auth_err', message: 'Incorrect Teacher PIN.' });
+    }
+  }
+
   function loginAccount(username, pin) {
     if (isServerAvailable()) {
       rawSend({ t: 'auth_login', username, pin });
       return;
     }
+    const unameLower = String(username || '').trim().toLowerCase();
+    if (unameLower === 'teacher' || unameLower === 'reneteacher') {
+      loginTeacherAccount(username, pin);
+      return;
+    }
     const saved = loadLocalAccountFallback();
-    if (saved && saved.username && saved.username.toLowerCase() === String(username || '').trim().toLowerCase()) {
+    if (saved && saved.username && saved.username.toLowerCase() === unameLower) {
       persistAuthToken('offline_tok');
       saveLocalAccount(saved);
       emit({ t: 'auth_ok', account: saved, isNew: false });
@@ -677,12 +743,46 @@ QF.Net = (() => {
   }
 
   function logoutAccount() {
+    const wasTeacherAcc = Boolean(account && account.isTeacher);
     if (isServerAvailable() && ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ t: 'auth_logout', token: authToken }));
     }
     persistAuthToken('');
     saveLocalAccount(null);
+    if (wasTeacherAcc) {
+      teacherToken = '';
+      emit({ t: 'teacher_logged_out' });
+    }
     emit({ t: 'auth_logged_out' });
+  }
+
+  function teacherListAccounts() {
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_list_accounts' });
+    } else {
+      emit({ t: 'teacher_accounts', accounts: [] });
+    }
+  }
+
+  function teacherResetStudentPin(userKey, newPin) {
+    if (!userKey) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_reset_student_pin', userKey, newPin });
+    }
+  }
+
+  function teacherGrantCoins(userKey, amount) {
+    if (!userKey) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_grant_coins', userKey, amount });
+    }
+  }
+
+  function teacherDeleteAccount(userKey) {
+    if (!userKey) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_delete_account', userKey });
+    }
   }
 
   function updateAccountProfile(payload) {
@@ -779,6 +879,7 @@ QF.Net = (() => {
     clearLastMatchReward: () => { lastMatchReward = null; },
     registerAccount,
     loginAccount,
+    loginTeacherAccount,
     logoutAccount,
     updateAccountProfile,
     claimDailyReward,
@@ -787,12 +888,17 @@ QF.Net = (() => {
     equipShopItem,
     recordMatchReward,
     isTeacher: () => Boolean(teacherToken),
+    isTeacherAccount: () => Boolean(account && account.isTeacher),
     getTeacherToken: () => teacherToken,
     teacherLogin,
     teacherLogout,
     teacherUpsertPlayer,
     teacherDeletePlayer,
     teacherResetLeaderboard,
+    teacherListAccounts,
+    teacherResetStudentPin,
+    teacherGrantCoins,
+    teacherDeleteAccount,
     getInviteUrl,
     parseRoomFromQuery,
     onEvent

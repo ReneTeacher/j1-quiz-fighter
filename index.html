@@ -661,9 +661,19 @@
             </div>
           </div>
 
+          <div id="accTeacherQuickPanel" class="acc-teacher-quick" style="display:none">
+            <div class="atq-btns">
+              <button id="tQuickLbBtn" class="btn small" type="button">🏆 HALL OF FAME &amp; CSV</button>
+              <button id="tQuickRadarBtn" class="btn small alt" type="button">📊 WEAKNESS RADAR</button>
+              <button id="tQuickAccBtn" class="btn small alt" type="button">👥 MANAGE STUDENT ACCOUNTS</button>
+            </div>
+            <div class="atq-note">🛡️ Demo Protection ON: Teacher matches do not count toward student class rankings.</div>
+          </div>
+
           <div id="accModeTabs" class="seg compact acc-tabs">
-            <button type="button" class="on" data-accmode="register">✨ CREATE ACCOUNT</button>
+            <button type="button" class="on" data-accmode="register">✨ SIGN UP</button>
             <button type="button" data-accmode="login">🔐 LOG IN</button>
+            <button type="button" data-accmode="teacher">👨‍🏫 TEACHER</button>
           </div>
 
           <div id="accLoginFields" class="acc-login-fields" style="display:none">
@@ -676,6 +686,19 @@
               <input id="loginPinInput" type="password" maxlength="16" placeholder="Enter your PIN (4+ chars)..." autocomplete="current-password">
             </div>
             <button id="loginSubmitBtn" class="btn big" type="button">🔓 LOG IN &amp; SYNC REWARDS</button>
+          </div>
+
+          <div id="accTeacherFields" class="acc-teacher-fields" style="display:none">
+            <div class="acc-teacher-hint">Sign in with your Teacher PIN to auto-unlock Hall of Fame editing, CSV export, Weakness Radar, and Student Account Manager (reset forgotten PINs &amp; award bonus Coins).</div>
+            <div class="pf-row">
+              <label for="teacherUserInput">TEACHER USERNAME</label>
+              <input id="teacherUserInput" type="text" maxlength="20" value="Teacher" autocomplete="username">
+            </div>
+            <div class="pf-row">
+              <label for="teacherPinInput">TEACHER PIN</label>
+              <input id="teacherPinInput" type="password" maxlength="24" placeholder="Enter Teacher PIN..." autocomplete="current-password">
+            </div>
+            <button id="teacherLoginSubmitBtn" class="btn big teacher-submit-btn" type="button">👨‍🏫 LOG IN AS TEACHER</button>
           </div>
 
           <div id="accRegisterFields" class="acc-reg-fields">
@@ -756,6 +779,7 @@
             <button type="button" class="on" data-tab="classes">🏫 CLASS RANKINGS</button>
             <button type="button" data-tab="players">⭐ TOP PLAYERS</button>
             <button type="button" data-tab="analytics" id="lbAnalyticsTab" style="display:none">📊 WEAKNESS RADAR</button>
+            <button type="button" data-tab="accounts" id="lbAccountsTab" style="display:none">👥 ACCOUNTS</button>
           </div>
           <select id="lbFilterClass" class="lb-filter" aria-label="Filter by class" style="display:none">
             <option value="all">ALL CLASSES</option>
@@ -827,6 +851,7 @@
         <div id="lbClassView" class="lb-class-view"></div>
         <div id="lbPlayerView" class="lb-player-view" style="display:none"></div>
         <div id="lbAnalyticsView" class="lb-analytics-view" style="display:none"></div>
+        <div id="lbAccountsView" class="lb-accounts-view" style="display:none"></div>
         <div class="lb-footer">
           <span class="lb-hint">Earn points in Solo, 2P Board, Online VS & Boss Raids!</span>
           <div class="lb-foot-btns">

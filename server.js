@@ -16,7 +16,10 @@ const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '')
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
 const REDIS_ACCOUNTS_KEY = 'qf_accounts_v1';
+const TEACHER_USER = (process.env.TEACHER_USER || 'Teacher').trim() || 'Teacher';
 const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
+const TEACHER_KEY = '__teacher__';
+const RESERVED_TEACHER_NAMES = new Set(['teacher', 'admin', 'reneteacher', 'mrleong', 'msleong', 'moderator', TEACHER_USER.toLowerCase()]);
 const TEACHER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const ACCOUNT_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const teacherTokens = new Map();
@@ -50,7 +53,8 @@ const SHOP_ITEMS = [
   { id: 'title_tense',  kind: 'title', price: 150, name: 'Tense Hunter' },
   { id: 'title_slayer', kind: 'title', price: 260, name: 'Boss Slayer' },
   { id: 'title_scholar',kind: 'title', price: 400, name: 'Honor Scholar' },
-  { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' }
+  { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' },
+  { id: 'title_teacher',kind: 'title', price: 0,   name: 'Master Teacher', teacherOnly: true }
 ];
 
 const SCHOOL_CLASSES = {
@@ -619,13 +623,105 @@ function ensureDailyState(user) {
   return today;
 }
 
+function isTeacherUsername(rawName) {
+  const key = String(rawName || '').trim().toLowerCase();
+  return Boolean(key && (key === TEACHER_USER.toLowerCase() || key === 'teacher' || key === 'reneteacher'));
+}
+
+function ensureTeacherAccount() {
+  const today = getSchoolDateStr(0);
+  const prev = accountsState.users[TEACHER_KEY];
+  const allItemIds = SHOP_ITEMS.map(x => x.id);
+  const allBadges = ['first_win', 'perfect_sprint', 'boss_slayer', 'combo_king', 'streak_3', 'streak_7'];
+  const user = prev || {
+    username: TEACHER_USER,
+    role: 'teacher',
+    isTeacher: true,
+    classNo: '',
+    className: 'Junior 1A',
+    streamClass: 'J1 Class 1',
+    level: 99,
+    xp: 0,
+    coins: 9999,
+    loginStreak: 7,
+    lastLoginDate: today,
+    dailyClaimedDate: today,
+    missionsDate: today,
+    missions: {},
+    ownedItems: allItemIds.slice(),
+    equippedAura: 'aura_dragon',
+    equippedTitle: 'title_teacher',
+    badges: allBadges.slice(),
+    stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
+    createdAt: Date.now()
+  };
+  user.username = TEACHER_USER;
+  user.role = 'teacher';
+  user.isTeacher = true;
+  user.level = 99;
+  user.coins = Math.max(9999, Number(user.coins) || 9999);
+  user.loginStreak = 7;
+  user.lastLoginDate = today;
+  user.dailyClaimedDate = today;
+  user.ownedItems = allItemIds.slice();
+  user.badges = allBadges.slice();
+  if (!user.equippedAura || !allItemIds.includes(user.equippedAura)) user.equippedAura = 'aura_dragon';
+  if (!user.equippedTitle || !allItemIds.includes(user.equippedTitle)) user.equippedTitle = 'title_teacher';
+  ensureDailyState(user);
+  accountsState.users[TEACHER_KEY] = user;
+  return user;
+}
+
+function grantTeacherSessionToClient(client) {
+  if (!client) return '';
+  client.isTeacher = true;
+  client.teacherToken = issueTeacherToken();
+  return client.teacherToken;
+}
+
+function buildTeacherAccountsPayload() {
+  return Object.entries(accountsState.users || {})
+    .filter(([k, u]) => k !== TEACHER_KEY && u && u.role !== 'teacher')
+    .map(([userKey, u]) => {
+      const resolved = resolvePlayerClasses(u);
+      return {
+        userKey,
+        username: u.username,
+        classNo: sanitizeClassNo(u.classNo),
+        className: resolved.orig,
+        streamClass: resolved.stream,
+        level: Math.max(1, Number(u.level) || 1),
+        coins: Math.max(0, Number(u.coins) || 0),
+        loginStreak: Math.max(1, Math.min(7, Number(u.loginStreak) || 1)),
+        matches: (u.stats && u.stats.matches) || 0,
+        wins: (u.stats && u.stats.wins) || 0,
+        bossClears: (u.stats && u.stats.bossClears) || 0,
+        createdAt: Number(u.createdAt) || 0
+      };
+    })
+    .sort((a, b) =>
+      a.className.localeCompare(b.className) ||
+      ((Number(a.classNo) || 999) - (Number(b.classNo) || 999)) ||
+      String(a.username || '').localeCompare(String(b.username || ''))
+    );
+}
+
 function serializeAccount(user) {
   if (!user) return null;
   const today = ensureDailyState(user);
+  const isTeacher = user.role === 'teacher';
+  if (isTeacher) {
+    const allIds = SHOP_ITEMS.map(x => x.id);
+    allIds.forEach(id => {
+      if (!user.ownedItems.includes(id)) user.ownedItems.push(id);
+    });
+  }
   const titleObj = SHOP_ITEMS.find(x => x.id === user.equippedTitle);
   return {
     username: user.username,
-    classNo: user.classNo || '',
+    role: isTeacher ? 'teacher' : 'student',
+    isTeacher,
+    classNo: isTeacher ? '' : (user.classNo || ''),
     className: user.className || 'Junior 1A',
     streamClass: user.streamClass || 'J1 Class 1',
     level: user.level || 1,
@@ -633,14 +729,14 @@ function serializeAccount(user) {
     xpNext: xpNeededForLevel(user.level || 1),
     coins: user.coins || 0,
     loginStreak: user.loginStreak || 1,
-    dailyClaimedDate: user.dailyClaimedDate || '',
-    canClaimDaily: user.dailyClaimedDate !== today,
+    dailyClaimedDate: isTeacher ? today : (user.dailyClaimedDate || ''),
+    canClaimDaily: isTeacher ? false : (user.dailyClaimedDate !== today),
     today,
     missions: user.missions,
     ownedItems: user.ownedItems.slice(),
     equippedAura: user.equippedAura || 'aura_none',
-    equippedTitle: user.equippedTitle || 'title_rookie',
-    titleName: titleObj ? titleObj.name : 'Grammar Rookie',
+    equippedTitle: user.equippedTitle || (isTeacher ? 'title_teacher' : 'title_rookie'),
+    titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
     badges: user.badges.slice(),
     stats: user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
   };
@@ -862,6 +958,10 @@ function handleWsMessage(client, rawText) {
       return;
     }
     const userKey = rawName.toLowerCase();
+    if (RESERVED_TEACHER_NAMES.has(userKey)) {
+      sendJson(client, { t: 'auth_err', message: 'That username is reserved for the Teacher Account.' });
+      return;
+    }
     if (accountsState.users[userKey]) {
       sendJson(client, { t: 'auth_err', message: `Account "${rawName}" already exists — switch to Login!` });
       return;
@@ -914,6 +1014,26 @@ function handleWsMessage(client, rawText) {
     }
     const rawName = String(msg.username || '').replace(/\s+/g, ' ').trim();
     const pin = String(msg.pin || '').trim();
+    if (Boolean(msg.asTeacher) || isTeacherUsername(rawName)) {
+      if (!verifyPin(pin)) {
+        client.accFails = (client.accFails || 0) + 1;
+        if (client.accFails >= 5) {
+          client.accLockUntil = now + 20000;
+          client.accFails = 0;
+        }
+        sendJson(client, { t: 'auth_err', message: 'Incorrect Teacher PIN.' });
+        return;
+      }
+      client.accFails = 0;
+      const tUser = ensureTeacherAccount();
+      const token = issueAccountSession(TEACHER_KEY);
+      client.accountToken = token;
+      client.accountKey = TEACHER_KEY;
+      const teacherToken = grantTeacherSessionToClient(client);
+      saveAccounts();
+      sendJson(client, { t: 'auth_ok', token, teacherToken, account: serializeAccount(tUser), isNew: false });
+      return;
+    }
     const userKey = rawName.toLowerCase();
     const user = accountsState.users[userKey];
     if (!user || !verifyAccountPin(pin, user)) {
@@ -941,6 +1061,13 @@ function handleWsMessage(client, rawText) {
       sendJson(client, { t: 'auth_invalid' });
       return;
     }
+    if (user.role === 'teacher' || client.accountKey === TEACHER_KEY) {
+      const tUser = ensureTeacherAccount();
+      const teacherToken = grantTeacherSessionToClient(client);
+      saveAccounts();
+      sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, account: serializeAccount(tUser), resumed: true });
+      return;
+    }
     ensureDailyState(user);
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), resumed: true });
@@ -950,10 +1077,17 @@ function handleWsMessage(client, rawText) {
   if (msg.t === 'auth_logout') {
     const tok = String(msg.token || client.accountToken || '').trim();
     if (tok && accountsState.sessions[tok]) delete accountsState.sessions[tok];
+    let teacherCleared = false;
+    if (client.teacherToken || client.isTeacher) {
+      if (client.teacherToken) teacherTokens.delete(client.teacherToken);
+      client.isTeacher = false;
+      client.teacherToken = null;
+      teacherCleared = true;
+    }
     client.accountToken = null;
     client.accountKey = null;
     saveAccounts();
-    sendJson(client, { t: 'auth_logged_out' });
+    sendJson(client, { t: 'auth_logged_out', teacherCleared });
     return;
   }
 
@@ -1041,6 +1175,7 @@ function handleWsMessage(client, rawText) {
     const itemId = String(msg.itemId || '').trim();
     const item = SHOP_ITEMS.find(x => x.id === itemId);
     if (!item) return;
+    if (item.teacherOnly && user.role !== 'teacher') return;
     if (msg.t === 'buy_item' && !user.ownedItems.includes(itemId)) {
       if ((user.coins || 0) < item.price) {
         sendJson(client, { t: 'err', message: `Need ${item.price - (user.coins || 0)} more Coins!` });
@@ -1127,9 +1262,76 @@ function handleWsMessage(client, rawText) {
   }
 
   if (msg.t === 'submit_score') {
+    if (client.accountKey === TEACHER_KEY) return;
     recordScore(msg.entry);
     broadcastLeaderboard();
     return;
+  }
+
+  if (msg.t === 'teacher_list_accounts' || msg.t === 'teacher_reset_student_pin' || msg.t === 'teacher_grant_coins' || msg.t === 'teacher_delete_account') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required.' });
+      return;
+    }
+    if (msg.t === 'teacher_list_accounts') {
+      sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
+      return;
+    }
+    const targetKey = String(msg.userKey || '').trim().toLowerCase();
+    const targetUser = targetKey && targetKey !== TEACHER_KEY ? accountsState.users[targetKey] : null;
+    if (!targetUser || targetUser.role === 'teacher') {
+      sendJson(client, { t: 'err', message: 'Student account not found.' });
+      return;
+    }
+    if (msg.t === 'teacher_reset_student_pin') {
+      const newPin = String(msg.newPin || '').trim();
+      if (newPin.length < 4 || newPin.length > 16) {
+        sendJson(client, { t: 'err', message: 'New PIN must be 4–16 characters.' });
+        return;
+      }
+      const { salt, hash } = hashAccountPin(newPin);
+      targetUser.salt = salt;
+      targetUser.pinHash = hash;
+      for (const [tok, sess] of Object.entries(accountsState.sessions || {})) {
+        if (sess && sess.userKey === targetKey) delete accountsState.sessions[tok];
+      }
+      saveAccounts();
+      sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
+      sendJson(client, { t: 'teacher_action_ok', message: `Reset PIN for ${targetUser.username} successfully.` });
+      return;
+    }
+    if (msg.t === 'teacher_grant_coins') {
+      const amount = clampInt(msg.amount !== undefined ? msg.amount : 100, 1, 5000);
+      targetUser.coins = (Number(targetUser.coins) || 0) + amount;
+      saveAccounts();
+      sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
+      sendJson(client, { t: 'teacher_action_ok', message: `Awarded +${amount} Coins to ${targetUser.username}!` });
+      const liveAcc = serializeAccount(targetUser);
+      for (const c of clients) {
+        if (c.accountKey === targetKey) {
+          sendJson(c, { t: 'account_state', account: liveAcc, message: `Teacher awarded you +${amount} Coins!` });
+        }
+      }
+      return;
+    }
+    if (msg.t === 'teacher_delete_account') {
+      const delName = targetUser.username || targetKey;
+      delete accountsState.users[targetKey];
+      for (const [tok, sess] of Object.entries(accountsState.sessions || {})) {
+        if (sess && sess.userKey === targetKey) delete accountsState.sessions[tok];
+      }
+      saveAccounts();
+      for (const c of clients) {
+        if (c.accountKey === targetKey) {
+          c.accountToken = null;
+          c.accountKey = null;
+          sendJson(c, { t: 'auth_logged_out' });
+        }
+      }
+      sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
+      sendJson(client, { t: 'teacher_action_ok', message: `Deleted student account "${delName}".` });
+      return;
+    }
   }
 
   if (msg.t === 'teacher_auth') {
