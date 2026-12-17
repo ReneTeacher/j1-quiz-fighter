@@ -1785,7 +1785,9 @@ function handleWsMessage(client, rawText) {
       ? Math.max(4, correct * 2)
       : clampInt(10 + correct * 3 + (won ? 20 : 6) + (bossCleared ? 35 : 0) + (isExamSprint ? 15 : 0), 8, 110);
     if (total >= 5 && acc < 40) rawCoins = Math.max(5, Math.round(rawCoins * 0.5));
-    const earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
+    let earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
+    const luckyCatBonus = user.equippedPet === 'pet_cat' ? Math.max(2, Math.round(earnCoins * 0.15)) : 0;
+    earnCoins += luckyCatBonus;
     const earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0), 12, 320);
 
     user.coins = (user.coins || 0) + earnCoins;
@@ -1829,6 +1831,7 @@ function handleWsMessage(client, rawText) {
       t: 'match_reward',
       delta: {
         coins: earnCoins + xpRes.bonusCoins,
+        luckyCatBonus,
         levelBonusCoins: xpRes.bonusCoins,
         xp: earnXp,
         levelsGained: xpRes.levelsGained,

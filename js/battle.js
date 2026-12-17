@@ -538,6 +538,8 @@ QF.Battle = (() => {
         cosmeticAura: s.cosmeticAura || 'aura_none',
         cosmeticSkin: s.cosmeticSkin || 'skin_classic',
         cosmeticPet: s.cosmeticPet || 'pet_none',
+        petCharge: s.petCharge || 0,
+        petRewindReady: Boolean(s.petRewindReady),
         cosmeticFinisher: s.cosmeticFinisher || 'fin_classic',
         missedQuestions: (includeMissed && i === 1) ? (s.missedQuestions || []).slice(0, 20) : [],
         question: i === 1 ? s.question : null,
@@ -802,6 +804,11 @@ QF.Battle = (() => {
         cosmeticFinisher: (side === localIdx && acc && acc.equippedFinisher) ? acc.equippedFinisher : 'fin_classic',
         petCheerTimer: 0,
         petSwoopTimer: 0,
+        petActionTimer: 0,
+        petActionKind: '',
+        petGimmickText: '',
+        petCharge: 0,
+        petRewindReady: true,
         roster,
         activeIdx: 0,
         fighter: lead.fighter,
@@ -1134,6 +1141,13 @@ QF.Battle = (() => {
       s.counterActive = false;
       if (hasCard(s, 'aegis')) s.shield = Math.max(s.shield, 0.35);
       s.hintReady = false;
+      s.petCharge = 0;
+      s.petRewindReady = true;
+      s.petActionTimer = 0;
+      s.petActionKind = '';
+      s.petGimmickText = '';
+      s.petCheerTimer = 0;
+      s.petSwoopTimer = 0;
       s.awakenMeter = 0;
       s.awakenTimer = 0;
       s.awakenMax = s.fighter.awaken ? s.fighter.awaken.duration : 14;
@@ -1227,6 +1241,13 @@ QF.Battle = (() => {
     s.eliminatedChoices = [];
     if (s.hintReady && s.question && Array.isArray(s.question.choices)) {
       s.hintReady = false;
+      s.petCharge = 0;
+      s.petRewindReady = true;
+      s.petActionTimer = 0;
+      s.petActionKind = '';
+      s.petGimmickText = '';
+      s.petCheerTimer = 0;
+      s.petSwoopTimer = 0;
       const n = s.question.choices.length;
       const wrongIdxs = [];
       for (let i = 0; i < n; i++) {
@@ -1242,7 +1263,27 @@ QF.Battle = (() => {
   }
 
   function getQMax(s) {
-    return match.qTimeMax + (s.speedBuffTimer > 0 ? 4 : 0) + (s.awakenTimer > 0 && s.fighter.id === 'elon' ? 5 : 0);
+    return match.qTimeMax
+      + (s.speedBuffTimer > 0 ? 4 : 0)
+      + (s.awakenTimer > 0 && s.fighter.id === 'elon' ? 5 : 0)
+      + (s.cosmeticPet === 'pet_owl' ? 2.5 : 0);
+  }
+
+  function triggerPetGimmickFx(sideIdx, kind, text, swoopDur = 0.72) {
+    if (!match || !match.sides[sideIdx]) return;
+    const s = match.sides[sideIdx];
+    const actor = match.actors[sideIdx];
+    const m = QF.Renderer.getArenaMetrics();
+    const def = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(s.cosmeticPet) : null;
+    const col = (def && def.color) || '#fde047';
+    s.petActionKind = kind || '';
+    s.petActionTimer = 1.6;
+    s.petCheerTimer = Math.max(s.petCheerTimer || 0, 1.75);
+    s.petGimmickText = text || (def && def.cheerQuote) || '';
+    if (swoopDur > 0) s.petSwoopTimer = Math.max(s.petSwoopTimer || 0, swoopDur);
+    if (actor) QF.Effects.spawnPopup(actor.x, m.popupY - 34, text, col, 0.96);
+    if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, text, col);
+    emitFX({ k: 'pet_gimmick', sideIdx, petId: s.cosmeticPet, kind, text, swoopDur });
   }
 
   function applyDomainHint(s) {
@@ -1301,7 +1342,25 @@ QF.Battle = (() => {
         applyDomainHint(s);
       }
     }
+    let droneScanned = false;
+    if (s.cosmeticPet === 'pet_drone' && !match.isDrill && s.question && Array.isArray(s.question.choices)) {
+      s.petCharge = ((s.petCharge || 0) + 1) % 3;
+      if (s.petCharge === 0) {
+        const availWrong = [];
+        for (let i = 0; i < s.question.choices.length; i++) {
+          if (i !== s.question.answer && !s.eliminatedChoices.includes(i)) availWrong.push(i);
+        }
+        if (availWrong.length > 1) {
+          s.eliminatedChoices.push(availWrong[Math.floor(Math.random() * availWrong.length)]);
+          droneScanned = true;
+        }
+      }
+    }
     QF.UI.renderQuestionPanel(s);
+    if (droneScanned) {
+      QF.Audio.blip();
+      triggerPetGimmickFx(sideIdx, 'scan', '🎯 DRONE SCAN: -1 WRONG!', 0.45);
+    }
     if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(sideIdx, s);
     if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
     if (sideIdx === 1) broadcastSnapshot(true);
@@ -2262,6 +2321,62 @@ QF.Battle = (() => {
         s.fastStreak = 0;
       }
 
+      // Companion Pet Signature Gimmick Hooks
+      if (s.cosmeticPet === 'pet_cat' && s.streak > 0 && s.streak % 3 === 0) {
+        const roll = Math.floor(Math.random() * 3);
+        let jTxt = '🪙 KOBAN +15% ⚡!';
+        if (roll === 0) {
+          const jHeal = Math.min(5, s.maxHp - s.hp);
+          s.hp = Math.min(s.maxHp, s.hp + jHeal);
+          syncActiveToRoster(s);
+          jTxt = `🪙 KOBAN +${Math.max(1, Math.round(jHeal))} HP!`;
+        } else if (roll === 1) {
+          const pm = s.meter;
+          s.meter = Math.min(100, s.meter + 15);
+          if (pm < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+          else QF.Audio.readyChime(false);
+          jTxt = '🪙 KOBAN +15% ⚡!';
+        } else {
+          totalDmg += 8;
+          isCrit = true;
+          jTxt = '🪙 JACKPOT +8 DMG!';
+        }
+        if (roll !== 1) QF.Audio.readyChime(false);
+        triggerPetGimmickFx(sideIdx, 'jackpot', jTxt, 0.72);
+      } else if (s.cosmeticPet === 'pet_note' && elapsed < 5.0) {
+        s.petCharge = (s.petCharge || 0) + 1;
+        if (s.petCharge >= 3) {
+          s.petCharge = 0;
+          const nHeal = Math.min(6, s.maxHp - s.hp);
+          s.hp = Math.min(s.maxHp, s.hp + nHeal);
+          syncActiveToRoster(s);
+          const pm = s.meter;
+          s.meter = Math.min(100, s.meter + 12);
+          if (pm < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+          QF.Audio.skill();
+          triggerPetGimmickFx(sideIdx, 'chord', `♫ HARMONIC +${Math.max(1, Math.round(nHeal))} HP!`, 0.65);
+        }
+      } else if (s.cosmeticPet === 'pet_fox' && elapsed < 4.0) {
+        totalDmg += 5;
+        const pm = s.meter;
+        s.meter = Math.min(100, s.meter + 5);
+        if (pm < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        if (!match.isBossRaid && match.sides[1 - sideIdx]) {
+          match.sides[1 - sideIdx].meter = Math.max(0, (match.sides[1 - sideIdx].meter || 0) - 5);
+        }
+        triggerPetGimmickFx(sideIdx, 'blink', '⚡ BLINK +5 DMG!', 0.92);
+      } else if (s.cosmeticPet === 'pet_dragon') {
+        s.petCharge = (s.petCharge || 0) + 1;
+        if (s.petCharge >= 3) {
+          s.petCharge = 0;
+          totalDmg += 10;
+          pierceShield = true;
+          isCrit = true;
+          QF.Effects.spawnBurst(actor.x + (sideIdx === 0 ? 35 : -35), m.hitY, '#f97316', '#fef08a', 14, 380, 'spark');
+          triggerPetGimmickFx(sideIdx, 'breath', '🔥 EMBER BREATH +10!', 0.95);
+        }
+      }
+
       // Boss Raid Momentum Recovery (+10 HP every 3-streak) & Co-op Revive
       if (match.isBossRaid && s.streak > 0 && s.streak % 3 === 0) {
         const mh = Math.min(10, s.maxHp - s.hp);
@@ -2598,6 +2713,18 @@ QF.Battle = (() => {
       QF.Audio.shieldBlock();
       QF.Effects.spawnPopup(actor.x, m.popupY, 'MECHA AUTO-RECOVER!', '#38d6ff', 0.95);
       QF.UI.showActionPop(sideIdx, s.fighter, 'skill', 'MECHA GUARD', 'ZERO LOCKOUT!');
+      s.feedbackTimer = 0.45;
+      if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
+      QF.UI.updateBattleHUD(match);
+      return;
+    }
+
+    if (s.cosmeticPet === 'pet_owl' && s.petRewindReady && !isTimeout) {
+      s.petRewindReady = false;
+      s.betActive = false;
+      s.wrongCount++;
+      QF.Audio.shieldBlock();
+      triggerPetGimmickFx(sideIdx, 'rewind', '🦉 TIME REWIND! STREAK SAVED!', 0.6);
       s.feedbackTimer = 0.45;
       if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
       QF.UI.updateBattleHUD(match);
@@ -3832,6 +3959,10 @@ QF.Battle = (() => {
         if (!sd) continue;
         if (sd.petCheerTimer > 0) sd.petCheerTimer = Math.max(0, sd.petCheerTimer - dt);
         if (sd.petSwoopTimer > 0) sd.petSwoopTimer = Math.max(0, sd.petSwoopTimer - dt);
+        if (sd.petActionTimer > 0) {
+          sd.petActionTimer = Math.max(0, sd.petActionTimer - dt);
+          if (sd.petActionTimer === 0) { sd.petActionKind = ''; sd.petGimmickText = ''; }
+        }
       }
     }
 
@@ -4294,6 +4425,11 @@ QF.Battle = (() => {
       cosmeticFinisher: ss.cosmeticFinisher || 'fin_classic',
       petCheerTimer: 0,
       petSwoopTimer: 0,
+      petActionTimer: 0,
+      petActionKind: '',
+      petGimmickText: '',
+      petCharge: ss.petCharge || 0,
+      petRewindReady: ss.petRewindReady !== false,
       correctCount: ss.correctCount || 0,
       wrongCount: ss.wrongCount || 0,
       totalAnswered: ss.totalAnswered || 0,
@@ -4506,6 +4642,8 @@ QF.Battle = (() => {
       if (rs.cosmeticAura) ms.cosmeticAura = rs.cosmeticAura;
       if (rs.cosmeticSkin !== undefined) ms.cosmeticSkin = rs.cosmeticSkin;
       if (rs.cosmeticPet) ms.cosmeticPet = rs.cosmeticPet;
+      if (typeof rs.petCharge === 'number') ms.petCharge = rs.petCharge;
+      if (typeof rs.petRewindReady === 'boolean') ms.petRewindReady = rs.petRewindReady;
       if (rs.cosmeticFinisher) ms.cosmeticFinisher = rs.cosmeticFinisher;
       if (Array.isArray(rs.missedQuestions) && (idx === 1 || rs.missedQuestions.length)) {
         ms.missedQuestions = rs.missedQuestions.slice();
@@ -4746,9 +4884,23 @@ QF.Battle = (() => {
       } else {
         QF.Audio.win();
       }
-      if (wa) { wa.state = 'victory'; wa.pose = 'skill'; }
+      if (wa) { wa.state = 'victory'; wa.pose = 'victory'; }
       QF.UI.clearPanels();
       QF.UI.showBanner(fx.banner || (fx.k === 'time_up' ? 'TIME UP!' : 'K.O.!'), 1500, fx.k === 'ko');
+    } else if (fx.k === 'pet_gimmick') {
+      const s = match.sides[fx.sideIdx];
+      const a = match.actors[fx.sideIdx];
+      if (s) {
+        s.petActionKind = fx.kind || '';
+        s.petActionTimer = 1.6;
+        s.petCheerTimer = Math.max(s.petCheerTimer || 0, 1.75);
+        s.petGimmickText = fx.text || '';
+        if (fx.swoopDur > 0) s.petSwoopTimer = Math.max(s.petSwoopTimer || 0, fx.swoopDur);
+      }
+      if (a && fx.text) {
+        const def = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(fx.petId) : null;
+        QF.Effects.spawnPopup(a.x, m.popupY - 34, fx.text, (def && def.color) || '#fde047', 0.96);
+      }
     } else if (fx.k === 'boss_heal') {
       const a = match.actors[fx.sideIdx];
       if (a) {

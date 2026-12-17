@@ -1447,21 +1447,10 @@ QF.Renderer = (() => {
     }
     ctx.restore();
 
-    // Floating Battle Companion Pet (hovering behind fighter shoulder & swooping on bursts)
+    // Floating Battle Companion Pet (handcrafted per-pet physics, charge props & gimmick VFX)
     const petId = actor.state !== 'ko' && sideState && sideState.cosmeticPet;
     if (petId && petId !== 'pet_none') {
-      drawCompanionPet(
-        ctx,
-        petId,
-        sx,
-        floorY,
-        drawH,
-        facing,
-        time,
-        (sideState && sideState.petCheerTimer) || 0,
-        (sideState && sideState.petSwoopTimer) || 0,
-        actor.state
-      );
+      drawCompanionPet(ctx, petId, sx, floorY, drawH, facing, time, sideState, actor.state);
     }
 
     // Wrong answer guard flash
@@ -1481,60 +1470,256 @@ QF.Renderer = (() => {
     }
   }
 
-  function drawCompanionPet(c, petId, sx, floorY, drawH, facing, time, cheerTimer, swoopTimer, actorState) {
-    const cheer = Math.max(0, Math.min(1, cheerTimer || 0));
-    const swoop = Math.max(0, Math.min(1, swoopTimer || 0));
-    const activeBurst = cheer > 0.05 || swoop > 0.05 || actorState === 'victory';
+  function drawPetGimmickProps(c, petId, px, py, drawH, facing, time, charge, rewindReady, actionKind, actionK, petCol, img, petW, petH) {
+    const rad = Math.max(28, drawH * 0.22);
+    if (petId === 'pet_drone') {
+      // Sweeping cyan radar cone + thruster glow + 3 scan charge pips
+      c.save();
+      c.translate(px, py);
+      const scanAngle = Math.sin(time * 2.6) * 0.42;
+      const coneLen = drawH * 0.46;
+      const g = c.createLinearGradient(0, 6, 0, coneLen);
+      g.addColorStop(0, 'rgba(0, 229, 255, 0.36)');
+      g.addColorStop(1, 'rgba(0, 229, 255, 0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(0, 6);
+      c.lineTo(Math.sin(scanAngle - 0.34) * coneLen, coneLen);
+      c.lineTo(Math.sin(scanAngle + 0.34) * coneLen, coneLen);
+      c.closePath();
+      c.fill();
+      if (actionKind === 'scan' && actionK > 0) {
+        c.rotate(time * 6.5);
+        c.strokeStyle = 'rgba(103, 232, 249, ' + Math.min(1, actionK * 1.4) + ')';
+        c.lineWidth = 2.2;
+        c.setLineDash([7, 5]);
+        c.beginPath();
+        c.arc(0, 0, rad * 1.18, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+      }
+      c.restore();
+      // 3 Scan Pips beneath Drone
+      for (let i = 0; i < 3; i++) {
+        const active = i < charge;
+        c.save();
+        c.fillStyle = active ? '#00e5ff' : 'rgba(148, 163, 184, 0.35)';
+        c.strokeStyle = '#071226';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.arc(px + (i - 1) * 10, py + petH * 0.56 + 6, 3.2, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        c.restore();
+      }
+    } else if (petId === 'pet_cat') {
+      // Hovering crimson-gold cushion glow + orbiting Koban gold discs + coin fountain on jackpot
+      c.save();
+      c.fillStyle = 'rgba(220, 38, 38, 0.35)';
+      c.strokeStyle = '#facc15';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.ellipse(px, py + petH * 0.48, petW * 0.42, 6, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      const coins = actionKind === 'jackpot' && actionK > 0 ? 6 : 2;
+      for (let i = 0; i < coins; i++) {
+        const ang = time * (actionKind === 'jackpot' ? 7.5 : 2.6) + (i * Math.PI * 2) / coins;
+        const spread = actionKind === 'jackpot' && actionK > 0 ? rad * (0.9 + (1 - actionK) * 0.85) : rad * 0.82;
+        const cx = px + Math.cos(ang) * spread;
+        const cy = py + Math.sin(ang) * spread * 0.45 - (actionKind === 'jackpot' ? (1 - actionK) * 26 : 0);
+        c.fillStyle = '#fde047';
+        c.strokeStyle = '#b45309';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.ellipse(cx, cy, 4.2, 6.2, ang * 0.4, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+      c.restore();
+    } else if (petId === 'pet_note') {
+      // Pulsing treble rings + orbiting musical notes matching charge (1..3)
+      c.save();
+      const pulseR = rad * (0.85 + (time * 0.7 % 0.6));
+      c.strokeStyle = actionKind === 'chord' && actionK > 0 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(244, 114, 182, 0.32)';
+      c.lineWidth = actionKind === 'chord' ? 2.6 : 1.5;
+      c.beginPath();
+      c.arc(px, py, pulseR, 0, Math.PI * 2);
+      c.stroke();
+      const glyphs = ['♪', '♫', '♬'];
+      const noteCount = actionKind === 'chord' && actionK > 0 ? 4 : Math.max(1, charge);
+      c.font = '900 13px sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < noteCount; i++) {
+        const a = time * 3.1 + (i * Math.PI * 2) / noteCount;
+        const nx = px + Math.cos(a) * rad * 0.92;
+        const ny = py + Math.sin(a) * rad * 0.56;
+        c.fillStyle = i % 2 === 0 ? '#f9a8d4' : '#fde047';
+        c.fillText(glyphs[i % glyphs.length], nx, ny);
+      }
+      c.restore();
+    } else if (petId === 'pet_owl') {
+      // Rotating purple-gold astrolabe clock ring + Time-Shield halo while rewindReady
+      c.save();
+      c.translate(px, py);
+      const revSign = actionKind === 'rewind' && actionK > 0 ? -7.5 : 0.9;
+      c.rotate(time * revSign);
+      c.strokeStyle = rewindReady ? 'rgba(192, 132, 252, 0.82)' : 'rgba(148, 163, 184, 0.32)';
+      c.lineWidth = rewindReady ? 2.2 : 1.2;
+      c.setLineDash([10, 6]);
+      c.beginPath();
+      c.arc(0, 0, rad * 1.05, 0, Math.PI * 2);
+      c.stroke();
+      c.setLineDash([]);
+      if (rewindReady) {
+        c.fillStyle = '#fde047';
+        c.font = '900 10px monospace';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('E=mc²', rad * 1.08, 0);
+        c.fillText('π', -rad * 1.08, 0);
+      }
+      c.restore();
+    } else if (petId === 'pet_fox') {
+      // Electric afterimage trails behind Kitsune + crackling sparks
+      if (img && isImageReady(img)) {
+        for (let tIdx = 1; tIdx <= 2; tIdx++) {
+          c.save();
+          const lagX = px - facing * (tIdx * 14 + (actionKind === 'blink' && actionK > 0 ? 22 * actionK : 0));
+          const lagY = py + Math.sin(time * 9 - tIdx * 0.9) * 4;
+          c.translate(lagX, lagY);
+          c.scale(facing, 1);
+          c.globalAlpha = 0.28 / tIdx;
+          c.filter = 'brightness(1.5) hue-rotate(15deg)';
+          c.drawImage(img, -petW * 0.5, -petH * 0.5, petW, petH);
+          c.restore();
+        }
+      }
+      c.save();
+      c.strokeStyle = 'rgba(125, 211, 252, 0.78)';
+      c.lineWidth = 1.8;
+      for (let z = 0; z < 2; z++) {
+        const bx = px + Math.cos(time * 11 + z * 3) * rad * 0.65;
+        const by = py + Math.sin(time * 13 + z * 2) * rad * 0.5;
+        c.beginPath();
+        c.moveTo(bx - 5, by - 4);
+        c.lineTo(bx + 2, by);
+        c.lineTo(bx - 2, by + 4);
+        c.lineTo(bx + 5, by + 7);
+        c.stroke();
+      }
+      c.restore();
+    } else if (petId === 'pet_dragon') {
+      // Visible orbiting fireballs (charge 1..3) + rising ember sparks + Inferno beam on breath
+      c.save();
+      const orbs = actionKind === 'breath' && actionK > 0 ? 4 : Math.max(0, charge);
+      for (let i = 0; i < orbs; i++) {
+        const ang = time * 4.4 + (i * Math.PI * 2) / Math.max(1, orbs);
+        const ox = px + Math.cos(ang) * rad * 0.92;
+        const oy = py + Math.sin(ang) * rad * 0.44;
+        const fg = c.createRadialGradient(ox, oy, 1, ox, oy, 9);
+        fg.addColorStop(0, '#fef08a');
+        fg.addColorStop(0.55, '#f97316');
+        fg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        c.fillStyle = fg;
+        c.beginPath();
+        c.arc(ox, oy, 9, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (actionKind === 'breath' && actionK > 0) {
+        c.globalCompositeOperation = 'lighter';
+        const beamLen = drawH * 0.85 * Math.sin(actionK * Math.PI);
+        const bg = c.createLinearGradient(px, py, px + facing * beamLen, py);
+        bg.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+        bg.addColorStop(0.5, 'rgba(249, 115, 22, 0.72)');
+        bg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+        c.fillStyle = bg;
+        c.beginPath();
+        c.moveTo(px + facing * 12, py - 8);
+        c.lineTo(px + facing * beamLen, py - 24);
+        c.lineTo(px + facing * beamLen, py + 16);
+        c.lineTo(px + facing * 12, py + 6);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  function drawCompanionPet(c, petId, sx, floorY, drawH, facing, time, sideState, actorState) {
+    const cheer = Math.max(0, Math.min(1, (sideState && sideState.petCheerTimer) || 0));
+    const swoop = Math.max(0, Math.min(1, (sideState && sideState.petSwoopTimer) || 0));
+    const actionK = Math.max(0, Math.min(1, (sideState && sideState.petActionTimer) || 0));
+    const actionKind = (sideState && sideState.petActionKind) || '';
+    const gimmickText = (sideState && sideState.petGimmickText) || '';
+    const charge = (sideState && sideState.petCharge) || 0;
+    const rewindReady = sideState ? sideState.petRewindReady !== false : true;
+    const activeBurst = cheer > 0.05 || swoop > 0.05 || actionK > 0.05 || actorState === 'victory';
     const petDef = QF.Characters && QF.Characters.getPetDef ? QF.Characters.getPetDef(petId) : null;
     const petCol = (petDef && petDef.color) || '#38bdf8';
 
-    // Figure-8 hover orbit behind shoulder + forward swoop dash on skills/heavy/super
-    const figX = Math.cos(time * 2.4) * drawH * 0.035;
-    const figY = Math.sin(time * (activeBurst ? 11 : 4.2)) * (activeBurst ? 8 : 5);
+    // Distinct Per-Pet Idle & Burst Motion Profiles
+    let figX = Math.cos(time * 2.4) * drawH * 0.032;
+    let figY = Math.sin(time * (activeBurst ? 10 : 4.2)) * (activeBurst ? 8 : 5);
+    let tilt = Math.sin(time * 3.1) * 0.05;
+    let stretchX = 1;
+    let stretchY = 1;
+    if (petId === 'pet_cat') {
+      const hop = Math.abs(Math.sin(time * 5.2));
+      figY = -hop * 12;
+      stretchY = 0.94 + hop * 0.10;
+      stretchX = 1.05 - hop * 0.08;
+    } else if (petId === 'pet_fox') {
+      figX = Math.sin(time * 4.8) * drawH * 0.07;
+      figY = Math.cos(time * 6.4) * 7;
+      tilt = Math.cos(time * 4.8) * 0.09;
+    } else if (petId === 'pet_note') {
+      figX = Math.sin(time * 3.0) * drawH * 0.06;
+      figY = Math.sin(time * 6.0) * 6;
+      tilt = Math.sin(time * 3.0) * 0.12;
+    } else if (petId === 'pet_drone') {
+      figX = Math.cos(time * 1.8) * drawH * 0.04;
+      figY = Math.sin(time * 3.6) * 4;
+      tilt = Math.sin(time * 1.8) * 0.11;
+    }
+
     const swoopProgress = swoop > 0 ? Math.sin(swoop * Math.PI) : 0;
-    const px = sx - facing * drawH * 0.44 + figX + facing * swoopProgress * drawH * 0.72;
-    const py = floorY - drawH * 0.74 + figY - cheer * 10 - swoopProgress * drawH * 0.12;
-    const scaleBoost = 1 + cheer * 0.10 + swoopProgress * 0.18;
-    const tilt = Math.sin(time * 3.1) * 0.05 + facing * swoopProgress * 0.18;
+    const blinkShift = (petId === 'pet_fox' && actionKind === 'blink' && actionK > 0) ? Math.sin(actionK * Math.PI) * drawH * 0.45 : 0;
+    const px = sx - facing * drawH * 0.45 + figX + facing * (swoopProgress * drawH * 0.70 + blinkShift);
+    const py = floorY - drawH * 0.74 + figY - cheer * 9 - swoopProgress * drawH * 0.11;
+    const scaleBoost = 1 + cheer * 0.09 + swoopProgress * 0.16;
+    tilt += facing * swoopProgress * 0.16;
 
     const petPose = activeBurst ? 'cheer' : 'idle';
     const spriteUrl = QF.Characters && QF.Characters.getPetSpriteUrl ? QF.Characters.getPetSpriteUrl(petId, petPose) : '';
     const img = spriteUrl ? loadImage(spriteUrl) : null;
 
+    const petH = Math.max(48, Math.min(114, drawH * 0.36 * scaleBoost));
+    const aspect = (img && img.naturalWidth && img.naturalHeight) ? (img.naturalWidth / img.naturalHeight) : 1;
+    const petW = petH * aspect;
+
     c.save();
-    // Elemental radial aura & sparkles
+    // Elemental radial aura behind pet
     const haloR = drawH * 0.22 * scaleBoost;
     const rad = c.createRadialGradient(px, py, 2, px, py, haloR);
-    rad.addColorStop(0, petCol + (activeBurst ? 'aa' : '66'));
-    rad.addColorStop(0.55, petCol + '28');
+    rad.addColorStop(0, petCol + (activeBurst ? 'aa' : '55'));
+    rad.addColorStop(0.55, petCol + '22');
     rad.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = rad;
     c.beginPath();
     c.arc(px, py, haloR, 0, Math.PI * 2);
     c.fill();
 
-    if (activeBurst) {
-      for (let i = 0; i < 4; i++) {
-        const ang = time * 5.2 + (i * Math.PI) / 2;
-        const dist = haloR * (0.55 + 0.35 * Math.sin(time * 7 + i));
-        const mx = px + Math.cos(ang) * dist;
-        const my = py + Math.sin(ang) * dist * 0.75;
-        c.fillStyle = i % 2 === 0 ? '#fef08a' : petCol;
-        c.beginPath();
-        c.arc(mx, my, 2.8, 0, Math.PI * 2);
-        c.fill();
-      }
-    }
+    // Handcrafted per-pet props, radar cones, coins, notes, astrolabes, trails & fireballs
+    drawPetGimmickProps(c, petId, px, py, drawH, facing, time, charge, rewindReady, actionKind, actionK, petCol, img, petW, petH);
 
     c.translate(px, py);
     if (tilt) c.rotate(tilt);
 
     if (img && isImageReady(img)) {
-      const petH = Math.max(46, Math.min(110, drawH * 0.35 * scaleBoost));
-      const aspect = (img.naturalWidth || 1) / (img.naturalHeight || 1);
-      const petW = petH * aspect;
       c.save();
-      c.scale(facing, 1);
+      c.scale(facing * stretchX, stretchY);
       c.shadowColor = petCol;
       c.shadowBlur = activeBurst ? 18 : 10;
       c.drawImage(img, -petW * 0.5, -petH * 0.5, petW, petH);
@@ -1550,19 +1735,19 @@ QF.Renderer = (() => {
       c.stroke();
     }
 
-    // Floating cheer callout pill during active bursts
-    if (cheer > 0.38 && petDef && petDef.cheerQuote) {
-      const alpha = Math.min(1, (cheer - 0.38) * 3.2);
+    // Floating gimmick / cheer callout pill during active bursts
+    const pillTxt = (actionK > 0.12 && gimmickText) ? gimmickText : (cheer > 0.42 && petDef && petDef.cheerQuote ? petDef.cheerQuote : '');
+    if (pillTxt) {
+      const alpha = Math.min(1, Math.max(actionK * 2, (cheer - 0.42) * 3.0));
       c.save();
       c.rotate(-tilt);
       c.globalAlpha = alpha;
-      const qTxt = petDef.cheerQuote;
       c.font = '900 10px "Trebuchet MS", sans-serif';
-      const tw = c.measureText(qTxt).width + 14;
-      const pillY = -drawH * 0.22;
-      c.fillStyle = 'rgba(5, 11, 24, 0.90)';
+      const tw = c.measureText(pillTxt).width + 14;
+      const pillY = -drawH * 0.23;
+      c.fillStyle = 'rgba(5, 11, 24, 0.92)';
       c.strokeStyle = petCol;
-      c.lineWidth = 1.5;
+      c.lineWidth = 1.6;
       c.beginPath();
       c.roundRect(-tw * 0.5, pillY - 10, tw, 18, 9);
       c.fill();
@@ -1570,7 +1755,7 @@ QF.Renderer = (() => {
       c.fillStyle = '#fde047';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillText(qTxt, 0, pillY - 1);
+      c.fillText(pillTxt, 0, pillY - 1);
       c.restore();
     }
     c.restore();

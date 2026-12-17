@@ -636,6 +636,60 @@ QF.UI = (() => {
     $('lbEdName').focus();
   }
 
+  let hubPetRevertTimer = null;
+
+  function playPetTapToy(petId, hostEl, imgEl, revertToIdle = true) {
+    const def = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(petId) : null;
+    if (!def || !hostEl) return;
+    if (QF.Audio) {
+      QF.Audio.unlock();
+      if (petId === 'pet_note' || petId === 'pet_dragon') QF.Audio.skill();
+      else if (petId === 'pet_cat' || petId === 'pet_fox') QF.Audio.readyChime(false);
+      else QF.Audio.blip();
+    }
+    const cls = `pet-toy-${petId.replace('pet_', '')}`;
+    hostEl.classList.remove('pet-toy-drone', 'pet-toy-cat', 'pet-toy-note', 'pet-toy-owl', 'pet-toy-fox', 'pet-toy-dragon');
+    void hostEl.offsetWidth;
+    hostEl.classList.add(cls);
+    setTimeout(() => hostEl.classList.remove(cls), 950);
+
+    if (imgEl && QF.Characters.getPetSpriteUrl) {
+      imgEl.src = QF.Characters.getPetSpriteUrl(petId, 'cheer');
+      if (revertToIdle) {
+        clearTimeout(hubPetRevertTimer);
+        hubPetRevertTimer = setTimeout(() => {
+          const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+          if (acc && acc.equippedPet === petId && imgEl) {
+            imgEl.src = QF.Characters.getPetSpriteUrl(petId, 'idle');
+          }
+        }, 1250);
+      }
+    }
+
+    hostEl.querySelectorAll('.pet-particle, .pet-speech').forEach(n => n.remove());
+    const glyphs = Array.isArray(def.tapParticles) && def.tapParticles.length ? def.tapParticles : ['✦'];
+    for (let i = 0; i < 7; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'pet-particle';
+      sp.textContent = glyphs[i % glyphs.length];
+      const ang = (i / 7) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+      const dist = 36 + Math.random() * 28;
+      sp.style.setProperty('--tx', `${Math.round(Math.cos(ang) * dist)}px`);
+      sp.style.setProperty('--ty', `${Math.round(Math.sin(ang) * dist - 14)}px`);
+      sp.style.color = i % 2 === 0 ? '#fde047' : (def.color || '#0ac8b9');
+      hostEl.appendChild(sp);
+      setTimeout(() => sp.remove(), 880);
+    }
+    if (def.cheerQuote) {
+      const sb = document.createElement('div');
+      sb.className = 'pet-speech';
+      sb.style.setProperty('--sc', def.color || '#0ac8b9');
+      sb.textContent = `${def.gimmickIcon || '✨'} ${def.cheerQuote}`;
+      hostEl.appendChild(sb);
+      setTimeout(() => sb.remove(), 1350);
+    }
+  }
+
   function renderHubHero() {
     if (!Array.isArray(QF.FIGHTERS) || !QF.FIGHTERS.length) return;
     hubHeroIdx = ((hubHeroIdx % QF.FIGHTERS.length) + QF.FIGHTERS.length) % QF.FIGHTERS.length;
@@ -654,7 +708,8 @@ QF.UI = (() => {
         petFloat.style.display = 'flex';
         petFloat.style.setProperty('--pet-col', petDef.color || '#38bdf8');
         if ($('hubPetImg')) $('hubPetImg').src = QF.Characters.getPetSpriteUrl(eqPetId, 'idle');
-        if ($('hubPetTag')) $('hubPetTag').textContent = petDef.name.toUpperCase();
+        if ($('hubPetTag')) $('hubPetTag').textContent = `${petDef.gimmickIcon || '🐾'} ${petDef.gimmickName || petDef.name.toUpperCase()}`;
+        petFloat.title = `${petDef.name}: ${petDef.gimmickShort || ''} (Tap to interact!)`;
       } else {
         petFloat.style.display = 'none';
       }
@@ -1117,23 +1172,25 @@ QF.UI = (() => {
               const isEquipped = isItemEquipped(it);
               const canAfford = (acc.coins || 0) >= it.price;
               const pose = shopPetPreviewPose[it.id] || 'idle';
-              const poseLabel = pose === 'cheer' ? '✨ CHEER' : '🐾 IDLE';
+              const poseLabel = pose === 'cheer' ? '✨ CHEER' : '⚡ DEMO';
               const artUrl = (it.sprites && (it.sprites[pose] || it.sprites.idle)) || '';
               const rarity = (it.rarity || 'RARE').toUpperCase();
               return `
                 <div class="skin-card pet-card rarity-${rarity.toLowerCase()} ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
                   <div class="sk-head">
                     <span class="sk-rarity">${rarity}</span>
-                    <span class="sk-fighter">COMPANION</span>
+                    <span class="sk-fighter">${escapeHtml(it.role || 'COMPANION')}</span>
                   </div>
-                  <div class="sk-stage pet-stage">
+                  <div class="sk-stage pet-stage" data-petstage="${escapeAttr(it.id)}">
                     <img class="sk-art pet-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(it.name)}">
-                    <button type="button" class="sk-pose-btn pet-pose-btn" data-petid="${escapeAttr(it.id)}" title="Preview Cheer Animation">${poseLabel} ↻</button>
+                    <button type="button" class="sk-pose-btn pet-pose-btn" data-petid="${escapeAttr(it.id)}" title="Play Gimmick Demo">${poseLabel} ↻</button>
                   </div>
                   <div class="sk-title">
                     <b>${it.icon} ${escapeHtml(it.name)}</b>
-                    <small>${escapeHtml(it.desc)}</small>
-                    ${it.cheerQuote ? `<em class="pet-quote">“${escapeHtml(it.cheerQuote)}”</em>` : ''}
+                    <div class="pet-gimmick-box">
+                      <div class="pgb-head">${escapeHtml(it.gimmickIcon || '✨')} <b>${escapeHtml(it.gimmickName || 'SIGNATURE SKILL')}</b></div>
+                      <small>${escapeHtml(it.gimmickShort || it.desc)}</small>
+                    </div>
                   </div>
                   <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
                     ${isEquipped ? '✓ EQUIPPED' : isOwned ? 'EQUIP PET' : `🪙 ${it.price} BUY`}
@@ -1209,11 +1266,23 @@ QF.UI = (() => {
       });
       shopView.querySelectorAll('.pet-pose-btn[data-petid]').forEach(btn => {
         onTap(btn, () => {
-          QF.Audio.blip();
           const pid = btn.dataset.petid;
           const cur = shopPetPreviewPose[pid] || 'idle';
           shopPetPreviewPose[pid] = cur === 'idle' ? 'cheer' : 'idle';
           renderRewardsModal();
+          if (shopPetPreviewPose[pid] === 'cheer') {
+            const st = shopView.querySelector(`.pet-stage[data-petstage="${pid}"]`);
+            if (st) playPetTapToy(pid, st, st.querySelector('.pet-art'), false);
+          } else {
+            QF.Audio.blip();
+          }
+        });
+      });
+      shopView.querySelectorAll('.pet-stage[data-petstage]').forEach(st => {
+        onTap(st, e => {
+          if (e && e.target && e.target.closest('.pet-pose-btn')) return;
+          const pid = st.dataset.petstage;
+          if (pid) playPetTapToy(pid, st, st.querySelector('.pet-art'), false);
         });
       });
       shopView.querySelectorAll('.shop-cats button').forEach(btn => {
@@ -1350,6 +1419,7 @@ QF.UI = (() => {
         </div>
       </div>
       <div class="rr-right">
+        ${d && d.luckyCatBonus > 0 ? `<span class="rr-rate">🐱 +${d.luckyCatBonus} Lucky Cat</span>` : ''}
         ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 40} 🪙)</span>` : ''}
         ${d && typeof d.ratePct === 'number' ? `<span class="rr-rate">${d.ratePct === 100 ? `⚡ 100% COINS (${d.dailyMatches || 1}/5)` : d.ratePct === 50 ? `⏳ 50% COINS (${d.dailyMatches || 6}/10 · XP 100%)` : '🌙 20% COINS (XP 100%)'}</span>` : ''}
         ${readyCount > 0 ? `<button type="button" class="btn small rr-claim-btn">🎁 CLAIM ${readyCount} MISSION${readyCount > 1 ? 'S' : ''}!</button>` : `<button type="button" class="btn small alt rr-open-btn">🎁 REWARDS &amp; SHOP (🪙 ${acc.coins || 0})</button>`}
@@ -1696,6 +1766,11 @@ QF.UI = (() => {
 
     // Home Hub Hero Showcase switcher
     renderHubHero();
+    if ($('hubPetFloat')) onTap($('hubPetFloat'), () => {
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const petId = (acc && acc.equippedPet) || 'pet_none';
+      if (petId !== 'pet_none') playPetTapToy(petId, $('hubPetFloat'), $('hubPetImg'), true);
+    });
     if ($('hubPrevHero')) onTap($('hubPrevHero'), () => {
       QF.Audio.unlock(); QF.Audio.blip();
       hubHeroIdx--;

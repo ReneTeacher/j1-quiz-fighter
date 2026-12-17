@@ -339,7 +339,8 @@ body.is-teacher-bar .hub-world-tag {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   animation: wrPetFloat 2.8s ease-in-out infinite;
 }
 .hub-pet-float::before {
@@ -728,6 +729,88 @@ body.is-teacher-bar .hub-world-tag {
   background: linear-gradient(135deg, #0ac8b9, #0284c7);
   color: #fff;
 }
+.pet-stage {
+  cursor: pointer;
+  overflow: visible !important;
+}
+.pet-gimmick-box {
+  margin-top: 4px;
+  padding: 5px 7px;
+  border-radius: 7px;
+  background: rgba(6, 14, 32, 0.92);
+  border: 1px solid color-mix(in srgb, var(--sc, #0ac8b9) 55%, rgba(255, 255, 255, 0.14));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pet-gimmick-box .pgb-head {
+  font-family: var(--font);
+  font-size: 10.5px;
+  color: var(--wr-gold-hi);
+  letter-spacing: 0.04em;
+}
+.pet-gimmick-box small {
+  font-size: 10px;
+  line-height: 1.24;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+/* Interactive Pet Toy Reactions & Floating Particles */
+.pet-particle {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  font-size: 15px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 20;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+  animation: wrPetParticle 0.86s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes wrPetParticle {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+  70% { opacity: 1; transform: translate(calc(-50% + var(--tx, 0px)), calc(-50% + var(--ty, -30px))) scale(1.15); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--tx, 0px) * 1.25), calc(-50% + var(--ty, -30px) * 1.25 - 10px)) scale(0.7); }
+}
+.pet-speech {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(5, 11, 24, 0.95);
+  border: 1.5px solid var(--sc, #0ac8b9);
+  color: #fde047;
+  font-family: var(--font);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  z-index: 22;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.78);
+  animation: wrSpeechPop 1.3s ease-out forwards;
+}
+@keyframes wrSpeechPop {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  15% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  80% { opacity: 1; transform: translate(-50%, -2px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
+}
+
+.pet-toy-drone img { animation: wrToyDrone 0.75s ease-in-out !important; }
+@keyframes wrToyDrone { 0% { transform: rotate(0); } 35% { transform: rotate(-18deg) scale(1.1); } 70% { transform: rotate(18deg) scale(1.08); } 100% { transform: rotate(0); } }
+.pet-toy-cat img { animation: wrToyCat 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+@keyframes wrToyCat { 0%, 100% { transform: scale(1); } 35% { transform: scale(0.9, 1.16) translateY(-16px); } 70% { transform: scale(1.12, 0.9) translateY(2px); } }
+.pet-toy-note img { animation: wrToyNote 0.85s ease-in-out !important; }
+@keyframes wrToyNote { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(360deg) scale(1.12); } 100% { transform: rotate(360deg) scale(1); } }
+.pet-toy-owl img { animation: wrToyOwl 0.85s ease-in-out !important; }
+@keyframes wrToyOwl { 0%, 100% { transform: scale(1); } 45% { transform: translateY(-12px) scale(1.14) rotate(-8deg); } }
+.pet-toy-fox img { animation: wrToyFox 0.7s ease-out !important; }
+@keyframes wrToyFox { 0% { transform: translateX(0); } 25% { transform: translateX(-18px) skewX(12deg); opacity: 0.7; } 55% { transform: translateX(22px) scale(1.12); opacity: 1; } 100% { transform: translateX(0); } }
+.pet-toy-dragon img { animation: wrToyDragon 0.8s ease-out !important; }
+@keyframes wrToyDragon { 0%, 100% { transform: scale(1); } 40% { transform: translateY(-14px) scale(1.18) rotate(-6deg); } }
 
 /* =====================================================
    RESULT MVP PODIUM (#result)
