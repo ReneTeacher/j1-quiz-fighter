@@ -6,8 +6,8 @@ window.QF = window.QF || {};
   QF.Renderer.preloadAll();
   QF.UI.init();
 
-  // Classroom & Presenter Keyboard Mode:
-  // Fight P1: Q/W/E/R (1-4) -> A/B/C/D, T/5 -> Skill, Y/6 -> Super, G -> Awaken, H -> Raid Heal, B -> Bet, V -> Stance, F -> Tag
+  // Classroom & Presenter Keyboard Mode (IME-safe via physical e.code with e.key fallback):
+  // Fight P1/Local: Q/W/E/R (1-4) -> A/B/C/D (or Forge Tiles 1-6, Backspace -> Undo), T/5 -> Skill, Y/6 -> Super, G -> Awaken, H -> Raid Heal, B -> Bet, V -> Stance, F -> Tag
   // Fight P2: U/I/O/P (7-0) -> A/B/C/D, [ -> Skill, ] -> Super, \ -> Awaken, ' -> Raid Heal, ; -> Bet, . -> Stance, / -> Tag
   // Draft: P1 Q/W/E (1/2/3), P2 U/I/O (7/8/9) | Clash: P1 Q/W/E/R (1-4), P2 U/I/O/P (7-0)
   window.addEventListener('keydown', e => {
@@ -15,82 +15,115 @@ window.QF = window.QF || {};
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     const m = QF.Battle && QF.Battle.getMatch ? QF.Battle.getMatch() : null;
     if (!m || m.paused) return;
-    const k = e.key.toUpperCase();
-    const p1Map = { Q: 0, W: 1, E: 2, R: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
-    const p2Map = { U: 0, I: 1, O: 2, P: 3, '7': 0, '8': 1, '9': 2, '0': 3 };
+    const code = e.code || '';
+    const k = (e.key || '').toUpperCase();
+    const isSingle = Boolean(QF.isSingleView && QF.isSingleView());
+    const p1Side = isSingle && QF.getLocalSide ? QF.getLocalSide() : 0;
+
+    const p1CodeMap = { KeyQ: 0, KeyW: 1, KeyE: 2, KeyR: 3, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
+    const p2CodeMap = { KeyU: 0, KeyI: 1, KeyO: 2, KeyP: 3, Digit7: 0, Digit8: 1, Digit9: 2, Digit0: 3 };
+    const p1KeyMap = { Q: 0, W: 1, E: 2, R: 3, '1': 0, '2': 1, '3': 2, '4': 3 };
+    const p2KeyMap = { U: 0, I: 1, O: 2, P: 3, '7': 0, '8': 1, '9': 2, '0': 3 };
+    const p1Ans = (code in p1CodeMap) ? p1CodeMap[code] : (k in p1KeyMap ? p1KeyMap[k] : -1);
+    const p2Ans = (code in p2CodeMap) ? p2CodeMap[code] : (k in p2KeyMap ? p2KeyMap[k] : -1);
 
     if (m.phase === 'draft' && m.draftState && m.draftState.active) {
       const ds = m.draftState;
-      const p1D = { Q: 0, W: 1, E: 2, '1': 0, '2': 1, '3': 2 };
-      const p2D = { U: 0, I: 1, O: 2, '7': 0, '8': 1, '9': 2 };
-      if (k in p1D && ds.offers && ds.offers[0] && ds.offers[0][p1D[k]]) {
+      const p1D = (p1Ans >= 0 && p1Ans <= 2) ? p1Ans : -1;
+      const p2D = (p2Ans >= 0 && p2Ans <= 2) ? p2Ans : -1;
+      if (p1D >= 0 && ds.offers && ds.offers[p1Side] && ds.offers[p1Side][p1D]) {
         QF.Audio.unlock();
-        QF.Battle.pickPowerCard(0, ds.offers[0][p1D[k]].id);
-      } else if (k in p2D && ds.offers && ds.offers[1] && ds.offers[1][p2D[k]]) {
+        QF.Battle.pickPowerCard(p1Side, ds.offers[p1Side][p1D].id);
+      } else if (!isSingle && p2D >= 0 && ds.offers && ds.offers[1] && ds.offers[1][p2D]) {
         QF.Audio.unlock();
-        QF.Battle.pickPowerCard(1, ds.offers[1][p2D[k]].id);
+        QF.Battle.pickPowerCard(1, ds.offers[1][p2D].id);
       }
       return;
     }
 
     if (m.phase === 'clash' && m.clashState && m.clashState.active) {
-      if (k in p1Map) {
+      if (p1Ans >= 0) {
         QF.Audio.unlock();
-        QF.Battle.submitClashAnswer(0, p1Map[k]);
-      } else if (k in p2Map) {
+        QF.Battle.submitClashAnswer(p1Side, p1Ans);
+      } else if (!isSingle && p2Ans >= 0) {
         QF.Audio.unlock();
-        QF.Battle.submitClashAnswer(1, p2Map[k]);
+        QF.Battle.submitClashAnswer(1, p2Ans);
       }
       return;
     }
 
     if (m.phase !== 'fight') return;
-    if (k in p1Map) {
+
+    // Boss Raid Spell Forge keyboard tile selection (1-6 / Backspace Undo)
+    const forgeSide = m.sides && m.sides[p1Side];
+    if (forgeSide && forgeSide.bossTask && forgeSide.bossTask.type === 'forge' && forgeSide.hp > 0 && forgeSide.lockout <= 0) {
+      const digitMatch = code.match(/^Digit([1-6])$/) || k.match(/^([1-6])$/);
+      if (digitMatch) {
+        const panel = document.getElementById(p1Side === 0 ? 'panel1' : 'panel2');
+        const tiles = panel ? Array.from(panel.querySelectorAll('.forge-tile:not(.used)')) : [];
+        const pick = tiles[Number(digitMatch[1]) - 1];
+        if (pick) {
+          QF.Audio.unlock();
+          pick.click();
+          return;
+        }
+      } else if (code === 'Backspace' || e.key === 'Backspace') {
+        const panel = document.getElementById(p1Side === 0 ? 'panel1' : 'panel2');
+        const undo = panel ? panel.querySelector('.forge-undo') : null;
+        if (undo) {
+          e.preventDefault();
+          undo.click();
+          return;
+        }
+      }
+    }
+
+    if (p1Ans >= 0) {
       QF.Audio.unlock();
-      QF.Battle.submitAnswer(0, p1Map[k]);
-    } else if (k === 'T' || k === '5') {
+      QF.Battle.submitAnswer(p1Side, p1Ans);
+    } else if (code === 'KeyT' || code === 'Digit5' || k === 'T' || k === '5') {
       QF.Audio.unlock();
-      QF.Battle.activateSkill(0);
-    } else if (k === 'Y' || k === '6') {
+      QF.Battle.activateSkill(p1Side);
+    } else if (code === 'KeyY' || code === 'Digit6' || k === 'Y' || k === '6') {
       QF.Audio.unlock();
-      QF.Battle.activateSuper(0);
-    } else if (k === 'G') {
+      QF.Battle.activateSuper(p1Side);
+    } else if (code === 'KeyG' || k === 'G') {
       QF.Audio.unlock();
-      QF.Battle.activateAwaken(0);
-    } else if (k === 'H') {
+      QF.Battle.activateAwaken(p1Side);
+    } else if (code === 'KeyH' || k === 'H') {
       QF.Audio.unlock();
-      if (QF.Battle.activateBossHeal) QF.Battle.activateBossHeal(0);
-    } else if (k === 'B') {
+      if (QF.Battle.activateBossHeal) QF.Battle.activateBossHeal(p1Side);
+    } else if (code === 'KeyB' || k === 'B') {
       QF.Audio.unlock();
-      QF.Battle.toggleBet(0);
-    } else if (k === 'V') {
+      QF.Battle.toggleBet(p1Side);
+    } else if (code === 'KeyV' || k === 'V') {
       QF.Audio.unlock();
-      QF.Battle.cycleStance(0);
-    } else if (k === 'F') {
+      QF.Battle.cycleStance(p1Side);
+    } else if (code === 'KeyF' || k === 'F') {
       QF.Audio.unlock();
-      QF.Battle.tagSwitch(0);
-    } else if (k in p2Map) {
+      QF.Battle.tagSwitch(p1Side);
+    } else if (!isSingle && p2Ans >= 0) {
       QF.Audio.unlock();
-      QF.Battle.submitAnswer(1, p2Map[k]);
-    } else if (k === '[') {
+      QF.Battle.submitAnswer(1, p2Ans);
+    } else if (!isSingle && (code === 'BracketLeft' || k === '[')) {
       QF.Audio.unlock();
       QF.Battle.activateSkill(1);
-    } else if (k === ']') {
+    } else if (!isSingle && (code === 'BracketRight' || k === ']')) {
       QF.Audio.unlock();
       QF.Battle.activateSuper(1);
-    } else if (e.key === '\\') {
+    } else if (!isSingle && (code === 'Backslash' || e.key === '\\')) {
       QF.Audio.unlock();
       QF.Battle.activateAwaken(1);
-    } else if (e.key === "'") {
+    } else if (!isSingle && (code === 'Quote' || e.key === "'")) {
       QF.Audio.unlock();
       if (QF.Battle.activateBossHeal) QF.Battle.activateBossHeal(1);
-    } else if (e.key === ';') {
+    } else if (!isSingle && (code === 'Semicolon' || e.key === ';')) {
       QF.Audio.unlock();
       QF.Battle.toggleBet(1);
-    } else if (e.key === '.') {
+    } else if (!isSingle && (code === 'Period' || e.key === '.')) {
       QF.Audio.unlock();
       QF.Battle.cycleStance(1);
-    } else if (e.key === '/') {
+    } else if (!isSingle && (code === 'Slash' || e.key === '/')) {
       e.preventDefault();
       QF.Audio.unlock();
       QF.Battle.tagSwitch(1);

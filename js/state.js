@@ -1208,7 +1208,13 @@ QF.STATE = {
       try { return typeof localStorage !== 'undefined' && localStorage.getItem('qf_smartboard') === '1'; } catch (_) { return false; }
     })(),
     keyboardMode: (() => {
-      try { return typeof localStorage !== 'undefined' && localStorage.getItem('qf_keyboard') === '1'; } catch (_) { return false; }
+      try {
+        const saved = typeof localStorage !== 'undefined' && localStorage.getItem('qf_keyboard');
+        if (saved === '1') return true;
+        if (saved === '0') return false;
+      } catch (_) {}
+      const isCoarse = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      return typeof window !== 'undefined' && window.innerWidth > 820 && !isCoarse;
     })(),
     studentClass: (() => {
       try {

@@ -717,6 +717,11 @@ QF.UI = (() => {
       btn.textContent = `⌨️ KEYBOARD: ${kbOn ? 'ON' : 'OFF'}`;
       btn.classList.toggle('on', kbOn);
     });
+    const kbHud = $('kbHudBtn');
+    if (kbHud) {
+      kbHud.classList.toggle('on', kbOn);
+      kbHud.classList.toggle('off', !kbOn);
+    }
     const bSeg = $('settingsBoardSeg');
     if (bSeg) bSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(sbOn)));
     const kSeg = $('settingsKbSeg');
@@ -1718,6 +1723,7 @@ QF.UI = (() => {
     if ($('tSmartboardVsBtn')) onTap($('tSmartboardVsBtn'), () => launchSmartboard(false));
     if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => launchSmartboard(true));
     if ($('tKeyboardToggleBtn')) onTap($('tKeyboardToggleBtn'), toggleKeyboardMode);
+    if ($('kbHudBtn')) onTap($('kbHudBtn'), toggleKeyboardMode);
     document.querySelectorAll('.t-quick-smartboard').forEach(b => onTap(b, () => launchSmartboard(false)));
     document.querySelectorAll('.t-quick-kb').forEach(b => onTap(b, toggleKeyboardMode));
 

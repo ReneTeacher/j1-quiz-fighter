@@ -5476,6 +5476,9 @@ body.kb-mode .kb-cap {
 body.kb-mode .kb-legend-bar {
   display: flex;
 }
+body.kb-mode #battle {
+  padding-bottom: 28px;
+}
 
 .skin-drop-banner {
   display: flex;
