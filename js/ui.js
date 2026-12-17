@@ -47,7 +47,9 @@ QF.UI = (() => {
 
     const minArenaH = Math.max(145, Math.round(viewH * 0.33));
     const hudBottom = topBarBottom || viewH * 0.115;
-    const maxPanelsH = Math.max(140, Math.floor(viewH - hudBottom - minArenaH - 10));
+    const kbEl = $('kbLegendBar');
+    const kbH = (kbEl && kbEl.offsetHeight) ? (kbEl.offsetHeight + 6) : 0;
+    const maxPanelsH = Math.max(140, Math.floor(viewH - hudBottom - minArenaH - kbH - 10));
 
     battleEl.style.setProperty('--panels-max-h', `${maxPanelsH}px`);
     battleEl.style.setProperty('--arena-min-h', `${minArenaH}px`);
@@ -123,7 +125,7 @@ QF.UI = (() => {
     arenaObserver = new ResizeObserver(() => syncArenaLayout(false));
     const battleEl = $('battle');
     if (!battleEl) return;
-    [battleEl.querySelector('.hud'), $('bossHud'), battleEl.querySelector('.battle-panels'), $('panel1'), $('panel2')].forEach(el => {
+    [battleEl.querySelector('.hud'), $('bossHud'), battleEl.querySelector('.battle-panels'), $('panel1'), $('panel2'), $('kbLegendBar')].forEach(el => {
       if (el) arenaObserver.observe(el);
     });
   }
@@ -425,6 +427,9 @@ QF.UI = (() => {
                 if (key === 'keyboardMode') window.localStorage.setItem('qf_keyboard', QF.STATE.settings.keyboardMode ? '1' : '0');
               }
             } catch (_) {}
+            if (key === 'keyboardMode' && QF.STATE.settings.keyboardMode) {
+              document.body.classList.remove('kb-legend-hidden');
+            }
             syncClassroomControls();
             syncViewportMode();
           }
@@ -810,6 +815,7 @@ QF.UI = (() => {
     if (bSeg) bSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(sbOn)));
     const kSeg = $('settingsKbSeg');
     if (kSeg) kSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(kbOn)));
+    if (QF.STATE.screen === 'battle') requestAnimationFrame(() => syncArenaLayout(true));
   }
 
   function isAccountUnlocked() {
@@ -1982,6 +1988,9 @@ QF.UI = (() => {
     const toggleKeyboardMode = () => {
       QF.Audio.unlock(); QF.Audio.blip();
       QF.STATE.settings.keyboardMode = !QF.STATE.settings.keyboardMode;
+      if (QF.STATE.settings.keyboardMode) {
+        document.body.classList.remove('kb-legend-hidden');
+      }
       try { if (window.localStorage) window.localStorage.setItem('qf_keyboard', QF.STATE.settings.keyboardMode ? '1' : '0'); } catch (_) {}
       syncClassroomControls();
     };
@@ -1989,6 +1998,20 @@ QF.UI = (() => {
     if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => launchSmartboard(true));
     if ($('tKeyboardToggleBtn')) onTap($('tKeyboardToggleBtn'), toggleKeyboardMode);
     if ($('kbHudBtn')) onTap($('kbHudBtn'), toggleKeyboardMode);
+    if ($('kbLegendHideBtn')) onTap($('kbLegendHideBtn'), () => {
+      QF.Audio.blip();
+      document.body.classList.add('kb-legend-hidden');
+      const stEl = $('stageToast');
+      if (stEl) {
+        stEl.textContent = '⌨️ Hint bar hidden (keys stay active — toggle ⌨️ to restore)';
+        stEl.classList.remove('show');
+        void stEl.offsetWidth;
+        stEl.classList.add('show');
+        clearTimeout(stageToastTimer);
+        stageToastTimer = setTimeout(() => stEl.classList.remove('show'), 2200);
+      }
+      requestAnimationFrame(() => syncArenaLayout(true));
+    });
     document.querySelectorAll('.t-quick-smartboard').forEach(b => onTap(b, () => launchSmartboard(false)));
     document.querySelectorAll('.t-quick-kb').forEach(b => onTap(b, toggleKeyboardMode));
 
