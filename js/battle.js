@@ -109,7 +109,7 @@ QF.Battle = (() => {
       QF.Effects.spawnSlash(centerX, hm.hitY, (Math.random() - 0.5) * 0.6, 85, atk.fighter.color, '#ffffff');
       if (def) {
         def.state = 'skirmish';
-        def.pose = 'skill';
+        def.pose = 'guard';
         def.animPhase = 'skirmishDeflect';
         def.animTimer = 0;
         def.animOpts = { sparked: false, col: def.fighter.glow || '#38bdf8' };
@@ -801,6 +801,7 @@ QF.Battle = (() => {
         cosmeticPet: (side === localIdx && acc && acc.equippedPet) ? acc.equippedPet : 'pet_none',
         cosmeticFinisher: (side === localIdx && acc && acc.equippedFinisher) ? acc.equippedFinisher : 'fin_classic',
         petCheerTimer: 0,
+        petSwoopTimer: 0,
         roster,
         activeIdx: 0,
         fighter: lead.fighter,
@@ -2847,7 +2848,8 @@ QF.Battle = (() => {
     );
 
     defActor.state = 'hit';
-    defActor.pose = 'hit';
+    defActor.pose = (shielded || fortressGuarded || stanceGuarded) ? 'guard' : 'hit';
+    if (shielded || fortressGuarded || stanceGuarded) defActor.blockTimer = Math.max(defActor.blockTimer || 0, 0.55);
     defActor.flash = 0.95;
     defActor.animPhase = 'recoil';
     defActor.animTimer = 0;
@@ -3325,7 +3327,8 @@ QF.Battle = (() => {
       [0, 1].forEach(i => {
         if ((!match.isBossSolo || i === 0) && match.sides[i].hp > 0) {
           match.actors[i].state = 'victory';
-          match.actors[i].pose = 'skill';
+          match.actors[i].pose = 'victory';
+          match.sides[i].petCheerTimer = 2.5;
         }
       });
     } else {
@@ -3374,12 +3377,14 @@ QF.Battle = (() => {
 
     if (power === 'super') {
       QF.Audio.superMove();
-      const cutImg = QF.Renderer.getPoseImage(atkActor.fighter, 'attack', Boolean(atkActor.awakened));
+      const cutImg = QF.Renderer.getPoseImage(atkActor.fighter, 'super', Boolean(atkActor.awakened));
       QF.Effects.triggerSuperCutin(attackerIdx, atkActor.fighter, cutImg);
       QF.UI.showActionPop(attackerIdx, atkActor.fighter, 'super', atkActor.fighter.superName, 'SECRET TECHNIQUE!');
+      match.sides[attackerIdx].petSwoopTimer = 0.85;
+      match.sides[attackerIdx].petCheerTimer = Math.max(match.sides[attackerIdx].petCheerTimer || 0, 1.6);
 
       atkActor.state = 'super';
-      atkActor.pose = 'attack';
+      atkActor.pose = 'super';
       atkActor.animPhase = 'superWindup';
       atkActor.animTimer = 0;
       atkActor.animOpts = {
@@ -3402,6 +3407,10 @@ QF.Battle = (() => {
         }
       };
     } else {
+      if (power === 'heavy') {
+        match.sides[attackerIdx].petSwoopTimer = 0.55;
+        match.sides[attackerIdx].petCheerTimer = Math.max(match.sides[attackerIdx].petCheerTimer || 0, 1.1);
+      }
       atkActor.state = 'attack';
       atkActor.pose = 'attack';
       atkActor.animPhase = 'dash';
@@ -3451,7 +3460,8 @@ QF.Battle = (() => {
     loserActor.animOpts = { dir: winnerIdx === 0 ? 1 : -1 };
 
     winActor.state = 'victory';
-    winActor.pose = 'skill';
+    winActor.pose = 'victory';
+    winner.petCheerTimer = 2.5;
     winActor.x = winActor.homeX;
     winActor.rot = 0;
     winActor.yOffset = 0;
@@ -3819,7 +3829,9 @@ QF.Battle = (() => {
     }
     if (match.sides) {
       for (const sd of match.sides) {
-        if (sd && sd.petCheerTimer > 0) sd.petCheerTimer = Math.max(0, sd.petCheerTimer - dt);
+        if (!sd) continue;
+        if (sd.petCheerTimer > 0) sd.petCheerTimer = Math.max(0, sd.petCheerTimer - dt);
+        if (sd.petSwoopTimer > 0) sd.petSwoopTimer = Math.max(0, sd.petSwoopTimer - dt);
       }
     }
 
@@ -4281,6 +4293,7 @@ QF.Battle = (() => {
       cosmeticPet: ss.cosmeticPet || 'pet_none',
       cosmeticFinisher: ss.cosmeticFinisher || 'fin_classic',
       petCheerTimer: 0,
+      petSwoopTimer: 0,
       correctCount: ss.correctCount || 0,
       wrongCount: ss.wrongCount || 0,
       totalAnswered: ss.totalAnswered || 0,
@@ -4606,9 +4619,17 @@ QF.Battle = (() => {
       if (fx.power === 'super') {
         QF.Audio.superMove();
         QF.UI.showActionPop(fx.attackerIdx, a.fighter, 'super', a.fighter.superName, 'SECRET TECHNIQUE!');
-        a.state = 'super'; a.pose = 'attack'; a.animPhase = 'superWindup'; a.animTimer = 0;
+        if (match.sides[fx.attackerIdx]) {
+          match.sides[fx.attackerIdx].petSwoopTimer = 0.85;
+          match.sides[fx.attackerIdx].petCheerTimer = 1.6;
+        }
+        a.state = 'super'; a.pose = 'super'; a.animPhase = 'superWindup'; a.animTimer = 0;
         a.animOpts = { dir, onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 55, fromY: m.hitY, toX: tx, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.75, hitAt: 0.30 }) };
       } else {
+        if (fx.power === 'heavy' && match.sides[fx.attackerIdx]) {
+          match.sides[fx.attackerIdx].petSwoopTimer = 0.55;
+          match.sides[fx.attackerIdx].petCheerTimer = Math.max(match.sides[fx.attackerIdx].petCheerTimer || 0, 1.1);
+        }
         a.state = 'attack'; a.pose = 'attack'; a.animPhase = 'dash'; a.animTimer = 0;
         a.animOpts = { targetX: dashX, dir, heavy: fx.power === 'heavy', onImpact: () => QF.Effects.spawnInventionEffect({ kind, fromX: a.x + dir * 50, fromY: m.hitY, toX: tx, toY: m.hitY, color: a.fighter.color, accent: a.fighter.accent, duration: 0.48, hitAt: 0.25 }) };
       }
@@ -4666,7 +4687,8 @@ QF.Battle = (() => {
       QF.Audio.hit(tier, { fighterId: a.fighter.id, isCrit: fx.isCrit, shielded: fx.shielded, pierced: fx.pierced });
       QF.Effects.triggerHitImpact(d.x, m.hitY, dir, a.fighter, tier, {});
       QF.Effects.spawnPopup(d.x, m.popupY, `-${fx.finalDmg}`, tier === 'super' ? '#ffe04d' : '#fff', tier === 'super' ? 1.25 : 1.0);
-      d.state = 'hit'; d.pose = 'hit'; d.flash = 0.9; d.animPhase = 'recoil'; d.animTimer = 0; d.animOpts = { dir, heavy: fx.power !== 'light', isKO: false };
+      d.state = 'hit'; d.pose = fx.shielded ? 'guard' : 'hit'; d.flash = 0.9; d.animPhase = 'recoil'; d.animTimer = 0; d.animOpts = { dir, heavy: fx.power !== 'light', isKO: false };
+      if (fx.shielded) d.blockTimer = Math.max(d.blockTimer || 0, 0.55);
     } else if (fx.k === 'skill') {
       const a = match.actors[fx.sideIdx];
       if (!a) return;

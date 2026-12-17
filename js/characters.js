@@ -14,6 +14,15 @@ QF.Characters = (() => {
     return acc.equippedSkins[fighterId] || '';
   }
 
+  function resolvePoseUrl(sprites, pose, fallbackSprites) {
+    const src = sprites || {};
+    const base = fallbackSprites || src;
+    if (pose === 'guard') return src.guard || base.guard || src.idle || base.idle;
+    if (pose === 'super') return src.super || base.super || src.skill || src.attack || base.skill || src.idle || base.idle;
+    if (pose === 'victory') return src.victory || base.victory || src.awakened || base.awakened || src.skill || src.idle || base.idle;
+    return src[pose] || base[pose] || src.idle || base.idle;
+  }
+
   function getSpriteUrl(fighterId, pose = 'idle', isAwakened = false, skinId = null) {
     const f = (QF.FIGHTERS || []).find(item => item.id === fighterId) || (QF.FIGHTERS || [])[0];
     if (!f || !f.sprites) return 'assets/characters/shakespeare_idle.png';
@@ -22,21 +31,35 @@ QF.Characters = (() => {
     if (sk && sk.fighterId === f.id && sk.sprites) {
       if (isAwakened) {
         if (pose === 'idle') return f.sprites.awakened || sk.sprites.idle;
-        return sk.sprites[pose] || sk.sprites.attack || sk.sprites.idle;
+        return resolvePoseUrl(sk.sprites, pose, f.sprites);
       }
-      return sk.sprites[pose] || sk.sprites.idle;
+      return resolvePoseUrl(sk.sprites, pose, f.sprites);
     }
     if (isAwakened) {
       if (pose === 'idle') return f.sprites.awakened || f.sprites.idle;
-      return f.sprites[pose] || f.sprites.awakened || f.sprites.idle;
+      return resolvePoseUrl(f.sprites, pose, f.sprites) || f.sprites.awakened || f.sprites.idle;
     }
-    return f.sprites[pose] || f.sprites.idle;
+    return resolvePoseUrl(f.sprites, pose, f.sprites);
+  }
+
+  function getPetDef(petId) {
+    if (!petId || petId === 'pet_none') return null;
+    const items = (QF.PROGRESSION && QF.PROGRESSION.SHOP_ITEMS) || [];
+    return items.find(it => it && it.kind === 'pet' && it.id === petId && it.sprites) || null;
+  }
+
+  function getPetSpriteUrl(petId, pose = 'idle') {
+    const p = getPetDef(petId);
+    if (!p || !p.sprites) return '';
+    return p.sprites[pose] || p.sprites.idle || '';
   }
 
   return {
     getSkinDef,
     getEquippedSkinId,
     getSpriteUrl,
+    getPetDef,
+    getPetSpriteUrl,
     getSvgDataUrl: getSpriteUrl
   };
 })();

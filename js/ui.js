@@ -645,6 +645,20 @@ QF.UI = (() => {
       $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
       $('hubHeroImg').style.filter = '';
     }
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const eqPetId = (acc && acc.equippedPet) || 'pet_none';
+    const petDef = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(eqPetId) : null;
+    const petFloat = $('hubPetFloat');
+    if (petFloat) {
+      if (petDef && petDef.sprites) {
+        petFloat.style.display = 'flex';
+        petFloat.style.setProperty('--pet-col', petDef.color || '#38bdf8');
+        if ($('hubPetImg')) $('hubPetImg').src = QF.Characters.getPetSpriteUrl(eqPetId, 'idle');
+        if ($('hubPetTag')) $('hubPetTag').textContent = petDef.name.toUpperCase();
+      } else {
+        petFloat.style.display = 'none';
+      }
+    }
     if ($('hubHeroName')) {
       $('hubHeroName').textContent = f.name;
       $('hubHeroName').style.color = f.accent || '#fff';
@@ -702,6 +716,7 @@ QF.UI = (() => {
 
   let accModalMode = 'register';
   let shopSkinPreviewPose = {};
+  let shopPetPreviewPose = {};
   let teacherGuestUnlocked = false;
   let pendingTeacherGuestMode = false;
   let pendingRoomInvite = '';
@@ -718,6 +733,7 @@ QF.UI = (() => {
     const kbOn = Boolean(cfg.keyboardMode);
     const sbOn = Boolean(cfg.smartboardMode);
     document.body.classList.toggle('kb-mode', kbOn);
+    document.body.classList.toggle('is-teacher-bar', isTeacherPrivileged());
 
     const tBar = $('teacherClassBar');
     if (tBar) tBar.style.display = isTeacherPrivileged() ? 'flex' : 'none';
@@ -1051,8 +1067,7 @@ QF.UI = (() => {
       const kindLabel = k => k === 'skin' ? 'BESPOKE SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : 'HERO TITLE';
       const skinsOwnedCount = allShop.filter(it => it.kind === 'skin' && it.fighterId && owned.has(it.id)).length;
       const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
-      const listHtml = activeShopCategory === 'skin'
-        ? `
+      const skinDropHtml = `
           <div class="skin-drop-banner">
             <span>🔥 <b>SEASON DROP 1: CYBER &amp; COSMIC LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
             <small>Full custom outfits &amp; action poses • Drop 2 coming soon!</small>
@@ -1088,8 +1103,51 @@ QF.UI = (() => {
               `;
             }).join('')}
           </div>
-        `
-        : `
+        `;
+      const petItems = items.filter(it => it.id !== 'pet_none' && it.sprites);
+      const eqPetId = acc.equippedPet || 'pet_none';
+      const petDropHtml = `
+          <div class="skin-drop-banner pet-drop-banner">
+            <span>🐾 <b>ANIME BATTLE COMPANIONS</b> (Hover, Swoop &amp; Cheer in Combat!)</span>
+            ${eqPetId !== 'pet_none' ? `<button type="button" class="btn small alt si-btn" data-iid="pet_none" data-owned="1">FIGHT SOLO (UNEQUIP)</button>` : '<small>Tap CHEER ↻ to preview burst pose</small>'}
+          </div>
+          <div class="shop-grid skins-showcase pets-showcase">
+            ${petItems.map(it => {
+              const isOwned = owned.has(it.id);
+              const isEquipped = isItemEquipped(it);
+              const canAfford = (acc.coins || 0) >= it.price;
+              const pose = shopPetPreviewPose[it.id] || 'idle';
+              const poseLabel = pose === 'cheer' ? '✨ CHEER' : '🐾 IDLE';
+              const artUrl = (it.sprites && (it.sprites[pose] || it.sprites.idle)) || '';
+              const rarity = (it.rarity || 'RARE').toUpperCase();
+              return `
+                <div class="skin-card pet-card rarity-${rarity.toLowerCase()} ${isEquipped ? 'equipped' : ''}" style="--sc:${it.color}">
+                  <div class="sk-head">
+                    <span class="sk-rarity">${rarity}</span>
+                    <span class="sk-fighter">COMPANION</span>
+                  </div>
+                  <div class="sk-stage pet-stage">
+                    <img class="sk-art pet-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(it.name)}">
+                    <button type="button" class="sk-pose-btn pet-pose-btn" data-petid="${escapeAttr(it.id)}" title="Preview Cheer Animation">${poseLabel} ↻</button>
+                  </div>
+                  <div class="sk-title">
+                    <b>${it.icon} ${escapeHtml(it.name)}</b>
+                    <small>${escapeHtml(it.desc)}</small>
+                    ${it.cheerQuote ? `<em class="pet-quote">“${escapeHtml(it.cheerQuote)}”</em>` : ''}
+                  </div>
+                  <button type="button" class="btn small ${isEquipped ? 'on' : isOwned ? 'alt' : (canAfford ? '' : 'disabled')} si-btn" data-iid="${escapeAttr(it.id)}" data-owned="${isOwned ? '1' : '0'}">
+                    ${isEquipped ? '✓ EQUIPPED' : isOwned ? 'EQUIP PET' : `🪙 ${it.price} BUY`}
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      const listHtml = activeShopCategory === 'skin'
+        ? skinDropHtml
+        : activeShopCategory === 'pet'
+          ? petDropHtml
+          : `
           <div class="shop-grid">
             ${items.map(it => {
               const isOwned = owned.has(it.id);
@@ -1139,13 +1197,22 @@ QF.UI = (() => {
           }).join('')}
         </div>
       `;
-      shopView.querySelectorAll('.sk-pose-btn').forEach(btn => {
+      shopView.querySelectorAll('.sk-pose-btn[data-skinid]').forEach(btn => {
         onTap(btn, () => {
           QF.Audio.blip();
           const sid = btn.dataset.skinid;
           const order = ['idle', 'attack', 'skill'];
           const cur = shopSkinPreviewPose[sid] || 'idle';
           shopSkinPreviewPose[sid] = order[(order.indexOf(cur) + 1) % order.length];
+          renderRewardsModal();
+        });
+      });
+      shopView.querySelectorAll('.pet-pose-btn[data-petid]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          const pid = btn.dataset.petid;
+          const cur = shopPetPreviewPose[pid] || 'idle';
+          shopPetPreviewPose[pid] = cur === 'idle' ? 'cheer' : 'idle';
           renderRewardsModal();
         });
       });
@@ -1639,6 +1706,23 @@ QF.UI = (() => {
       hubHeroIdx++;
       renderHubHero();
     });
+    const heroStageEl = $('hubHeroStage');
+    if (heroStageEl) {
+      let swipeX = 0;
+      heroStageEl.addEventListener('touchstart', e => {
+        if (e.touches && e.touches[0]) swipeX = e.touches[0].clientX;
+      }, { passive: true });
+      heroStageEl.addEventListener('touchend', e => {
+        if (!swipeX || !e.changedTouches || !e.changedTouches[0]) return;
+        const dx = e.changedTouches[0].clientX - swipeX;
+        swipeX = 0;
+        if (Math.abs(dx) > 36) {
+          QF.Audio.unlock(); QF.Audio.blip();
+          hubHeroIdx += dx < 0 ? 1 : -1;
+          renderHubHero();
+        }
+      }, { passive: true });
+    }
 
     // Segmented Hub Navigation
     const dismissModalEl = m => {
@@ -2619,6 +2703,7 @@ QF.UI = (() => {
         teacherGuestUnlocked = false;
         pendingTeacherGuestMode = false;
         applyAccountToSettings(evt.account);
+        renderHubHero();
         $('profileModal')?.classList.remove('show');
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
@@ -2671,6 +2756,7 @@ QF.UI = (() => {
         openAccountGate();
       } else if (evt.t === 'account_state') {
         if (evt.account) applyAccountToSettings(evt.account);
+        renderHubHero();
         if (evt.message && $('rmNotice')) {
           $('rmNotice').textContent = '🎁 ' + evt.message;
           $('rmNotice').style.display = 'block';
@@ -3120,6 +3206,14 @@ QF.UI = (() => {
       `;
     }
 
+    const accSel = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const eqPetSel = (sideIdx === localIdx && accSel && accSel.equippedPet) || 'pet_none';
+    const selPetDef = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(eqPetSel) : null;
+    const selPetUrl = selPetDef ? QF.Characters.getPetSpriteUrl(eqPetSel, 'idle') : '';
+    const selPetHtml = selPetUrl
+      ? `<img class="sel-pet-float" src="${escapeAttr(selPetUrl)}" alt="${escapeAttr(selPetDef.name)}" style="--pc:${escapeAttr(selPetDef.color || '#38bdf8')}">`
+      : '';
+
     el.innerHTML = `
       <div class="pn">
         <b>P${sideIdx + 1}</b>
@@ -3132,6 +3226,7 @@ QF.UI = (() => {
         <div class="preview" style="--glow:${fighter.glow}">
           <div class="sel-ring"></div>
           <img src="${imgUrl}" alt="${fighter.name}">
+          ${selPetHtml}
         </div>
         <div class="cinfo" data-arch="${fighter.archetype || 'balance'}">
           <div class="cinfo-badges">
@@ -4557,6 +4652,20 @@ QF.UI = (() => {
     `;
   }
 
+  function setResultPet(petId, show) {
+    const el = $('resPetImg');
+    if (!el) return;
+    const url = show && petId && petId !== 'pet_none' && QF.Characters && QF.Characters.getPetSpriteUrl
+      ? QF.Characters.getPetSpriteUrl(petId, 'cheer')
+      : '';
+    if (url) {
+      el.src = url;
+      el.style.display = 'block';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
   function showResultScreen(match, winnerIdx) {
     lastResultIsExamSprint = Boolean(match && match.isExamSprint);
     const loreEl = $('bossLoreCard');
@@ -4576,7 +4685,8 @@ QF.UI = (() => {
       rankEl.className = `res-rank ${rankCls}`;
       rankEl.querySelector('b').textContent = rank;
 
-      $('resFighterImg').src = QF.Characters.getSpriteUrl(s0.fighter.id, 'idle');
+      $('resFighterImg').src = QF.Characters.getSpriteUrl(s0.fighter.id, acc >= 70 ? 'victory' : 'idle');
+      setResultPet(s0.cosmeticPet, acc >= 55);
       $('resWin').innerHTML = match.isExamSprint
         ? `⏱️ EXAM SPRINT DONE!<small>${escapeHtml(s0.name)} • ${s0.correctCount}/${s0.totalAnswered} Correct (${acc}%)</small>`
         : `🔁 MISTAKE DRILL DONE!<small>${escapeHtml(s0.name)} • ${s0.correctCount}/${s0.totalAnswered} Fixed (${acc}%)</small>`;
@@ -4617,8 +4727,9 @@ QF.UI = (() => {
       rankEl.querySelector('b').textContent = rank;
 
       $('resFighterImg').src = victory
-        ? QF.Characters.getSpriteUrl(heroSide.fighter.id, 'idle')
+        ? QF.Characters.getSpriteUrl(heroSide.fighter.id, 'victory')
         : bDef.sprite;
+      setResultPet(heroSide.cosmeticPet, victory);
       $('resWin').innerHTML = victory
         ? `🏆 BOSS DEFEATED!<small>${bDef.icon} ${escapeHtml(bDef.name)} • ${escapeHtml(bDef.subject)}</small>`
         : `💀 BOSS SURVIVED!<small>${bDef.icon} ${escapeHtml(bDef.name)} (${Math.ceil(match.boss.hp)}/${match.boss.maxHp} HP LEFT)</small>`;
@@ -4678,7 +4789,10 @@ QF.UI = (() => {
     rankEl.className = `res-rank ${rankCls}`;
     rankEl.querySelector('b').textContent = rank;
 
-    $('resFighterImg').src = QF.Characters.getSpriteUrl(winner.fighter.id, 'idle');
+    const resLocalIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
+    const winSkinId = winnerIdx === resLocalIdx ? null : (winner.cosmeticSkin || '');
+    $('resFighterImg').src = QF.Characters.getSpriteUrl(winner.fighter.id, 'victory', false, winSkinId);
+    setResultPet(winner.cosmeticPet, true);
     const squadTxt = match.isRelay
       ? winner.roster.map(r => r.fighter.short).join(' • ')
       : winner.fighter.name;

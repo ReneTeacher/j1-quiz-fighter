@@ -126,7 +126,7 @@ QF.Renderer = (() => {
   }
 
   function preloadFighters(fighterIds, skinMap) {
-    const poses = ['idle', 'attack', 'skill', 'hit', 'awakened'];
+    const poses = ['idle', 'attack', 'skill', 'hit', 'awakened', 'guard', 'super', 'victory'];
     const ids = Array.isArray(fighterIds) ? fighterIds : [];
     for (const id of ids) {
       const sid = (skinMap && skinMap[id]) || (QF.Characters.getEquippedSkinId ? QF.Characters.getEquippedSkinId(id) : '');
@@ -163,6 +163,14 @@ QF.Renderer = (() => {
     }
     for (const [key, spec] of Object.entries(VFX_SPEC)) {
       vfxCache[key] = loadImage(spec.src);
+    }
+    if (QF.PROGRESSION && Array.isArray(QF.PROGRESSION.SHOP_ITEMS)) {
+      for (const item of QF.PROGRESSION.SHOP_ITEMS) {
+        if (item && item.kind === 'pet' && item.sprites) {
+          if (item.sprites.idle) loadImage(item.sprites.idle);
+          if (item.sprites.cheer) loadImage(item.sprites.cheer);
+        }
+      }
     }
   }
 
@@ -1102,7 +1110,15 @@ QF.Renderer = (() => {
   function drawFighter(actor, floorY, spriteHeight, maxWidth, time, sideState, availableH) {
     const fighter = actor.fighter;
     const facing = (actor.side === 0 || (activeBattleRef && activeBattleRef.isBossRaid)) ? 1 : -1;
-    const pose = actor.pose || 'idle';
+    const rawPose = actor.pose || 'idle';
+    const isGuarding = actor.state === 'idle' && ((actor.blockTimer && actor.blockTimer > 0) || (sideState && sideState.stance === 'guard'));
+    const pose = actor.state === 'victory'
+      ? 'victory'
+      : actor.state === 'super'
+        ? 'super'
+        : isGuarding
+          ? 'guard'
+          : rawPose;
     const skinId = (sideState && sideState.cosmeticSkin) || '';
     const img = getPoseImage(fighter, pose, Boolean(actor.awakened), skinId);
 
@@ -1215,7 +1231,7 @@ QF.Renderer = (() => {
     const skinItem = (QF.Characters && QF.Characters.getSkinDef) ? QF.Characters.getSkinDef(skinId) : null;
     const awakenScale = actor.awakened ? 1.06 : 1.0;
     const archScale = fighter.archetype === 'defense' ? 1.04 : 1.0;
-    let drawH = spriteHeight * (pose === 'attack' ? 1.07 : pose === 'skill' ? 1.05 : 1.0) * awakenScale * archScale;
+    let drawH = spriteHeight * ((pose === 'attack' || pose === 'super') ? 1.09 : (pose === 'skill' || pose === 'guard') ? 1.05 : 1.0) * awakenScale * archScale;
     if (availableH) drawH = Math.min(drawH, availableH * 0.96);
     let drawW = drawH * aspect;
     if (drawW > maxWidth) {
@@ -1431,10 +1447,21 @@ QF.Renderer = (() => {
     }
     ctx.restore();
 
-    // Floating Battle Companion Pet (hovering behind fighter shoulder)
+    // Floating Battle Companion Pet (hovering behind fighter shoulder & swooping on bursts)
     const petId = actor.state !== 'ko' && sideState && sideState.cosmeticPet;
     if (petId && petId !== 'pet_none') {
-      drawCompanionPet(ctx, petId, sx, floorY, drawH, facing, time, (sideState && sideState.petCheerTimer) || 0);
+      drawCompanionPet(
+        ctx,
+        petId,
+        sx,
+        floorY,
+        drawH,
+        facing,
+        time,
+        (sideState && sideState.petCheerTimer) || 0,
+        (sideState && sideState.petSwoopTimer) || 0,
+        actor.state
+      );
     }
 
     // Wrong answer guard flash
@@ -1454,70 +1481,97 @@ QF.Renderer = (() => {
     }
   }
 
-  function drawCompanionPet(c, petId, sx, floorY, drawH, facing, time, cheerTimer) {
+  function drawCompanionPet(c, petId, sx, floorY, drawH, facing, time, cheerTimer, swoopTimer, actorState) {
     const cheer = Math.max(0, Math.min(1, cheerTimer || 0));
-    const bob = Math.sin(time * (cheer > 0 ? 14 : 4.2)) * (cheer > 0 ? 9 : 6) - cheer * 14;
-    const px = sx - facing * drawH * 0.42;
-    const py = floorY - drawH * 0.72 + bob;
-    const r = Math.max(13, Math.min(24, drawH * 0.085)) * (1 + cheer * 0.16);
+    const swoop = Math.max(0, Math.min(1, swoopTimer || 0));
+    const activeBurst = cheer > 0.05 || swoop > 0.05 || actorState === 'victory';
+    const petDef = QF.Characters && QF.Characters.getPetDef ? QF.Characters.getPetDef(petId) : null;
+    const petCol = (petDef && petDef.color) || '#38bdf8';
+
+    // Figure-8 hover orbit behind shoulder + forward swoop dash on skills/heavy/super
+    const figX = Math.cos(time * 2.4) * drawH * 0.035;
+    const figY = Math.sin(time * (activeBurst ? 11 : 4.2)) * (activeBurst ? 8 : 5);
+    const swoopProgress = swoop > 0 ? Math.sin(swoop * Math.PI) : 0;
+    const px = sx - facing * drawH * 0.44 + figX + facing * swoopProgress * drawH * 0.72;
+    const py = floorY - drawH * 0.74 + figY - cheer * 10 - swoopProgress * drawH * 0.12;
+    const scaleBoost = 1 + cheer * 0.10 + swoopProgress * 0.18;
+    const tilt = Math.sin(time * 3.1) * 0.05 + facing * swoopProgress * 0.18;
+
+    const petPose = activeBurst ? 'cheer' : 'idle';
+    const spriteUrl = QF.Characters && QF.Characters.getPetSpriteUrl ? QF.Characters.getPetSpriteUrl(petId, petPose) : '';
+    const img = spriteUrl ? loadImage(spriteUrl) : null;
+
     c.save();
-    c.translate(px, py);
-    c.scale(facing, 1);
-    c.lineWidth = 2.2;
-    c.strokeStyle = '#070a18';
-    if (petId === 'pet_drone') {
-      c.shadowColor = '#00e5ff'; c.shadowBlur = 14;
-      c.fillStyle = '#0f172a';
-      c.beginPath(); c.roundRect(-r, -r * 0.65, r * 2, r * 1.3, r * 0.45); c.fill(); c.stroke();
-      c.fillStyle = '#00e5ff';
-      c.beginPath(); c.arc(r * 0.22, 0, r * 0.36, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#38bdf8'; c.beginPath(); c.moveTo(-r * 0.6, -r * 0.8); c.lineTo(r * 0.6, -r * 0.8); c.stroke();
-    } else if (petId === 'pet_cat') {
-      c.shadowColor = '#facc15'; c.shadowBlur = 12;
-      c.fillStyle = '#fffbeb';
-      c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.beginPath(); c.moveTo(-r * 0.7, -r * 0.5); c.lineTo(-r * 0.45, -r * 1.25); c.lineTo(-r * 0.05, -r * 0.85);
-      c.moveTo(r * 0.7, -r * 0.5); c.lineTo(r * 0.45, -r * 1.25); c.lineTo(r * 0.05, -r * 0.85);
-      c.fillStyle = '#fb7185'; c.fill(); c.stroke();
-      c.fillStyle = '#facc15'; c.beginPath(); c.arc(0, r * 0.55, r * 0.36, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#0f172a'; c.beginPath(); c.arc(-r * 0.3, -r * 0.1, 2.2, 0, Math.PI * 2); c.arc(r * 0.3, -r * 0.1, 2.2, 0, Math.PI * 2); c.fill();
-    } else if (petId === 'pet_note') {
-      c.shadowColor = '#f472b6'; c.shadowBlur = 14;
-      c.fillStyle = '#ec4899';
-      c.beginPath(); c.arc(-r * 0.35, r * 0.35, r * 0.48, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.beginPath(); c.arc(r * 0.45, r * 0.18, r * 0.44, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.strokeStyle = '#f9a8d4'; c.lineWidth = 4;
-      c.beginPath(); c.moveTo(0, r * 0.35); c.lineTo(0, -r * 0.85); c.lineTo(r * 0.8, -r); c.lineTo(r * 0.8, r * 0.18); c.stroke();
-    } else if (petId === 'pet_owl') {
-      c.shadowColor = '#a855f7'; c.shadowBlur = 14;
-      c.fillStyle = '#4c1d95';
-      c.beginPath(); c.ellipse(0, 0, r * 0.9, r, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#fde047';
-      c.beginPath(); c.arc(-r * 0.32, -r * 0.12, r * 0.28, 0, Math.PI * 2); c.arc(r * 0.32, -r * 0.12, r * 0.28, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#020617';
-      c.beginPath(); c.arc(-r * 0.32, -r * 0.12, 2.4, 0, Math.PI * 2); c.arc(r * 0.32, -r * 0.12, 2.4, 0, Math.PI * 2); c.fill();
-    } else if (petId === 'pet_fox') {
-      c.shadowColor = '#38bdf8'; c.shadowBlur = 16;
-      c.fillStyle = '#38bdf8';
-      c.beginPath(); c.moveTo(-r * 0.9, -r * 0.2); c.lineTo(0, r * 0.85); c.lineTo(r * 0.9, -r * 0.2); c.lineTo(r * 0.55, -r * 1.15); c.lineTo(0, -r * 0.55); c.lineTo(-r * 0.55, -r * 1.15); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#fef08a';
-      c.beginPath(); c.arc(-r * 0.25, -r * 0.1, 2.6, 0, Math.PI * 2); c.arc(r * 0.25, -r * 0.1, 2.6, 0, Math.PI * 2); c.fill();
-    } else if (petId === 'pet_dragon') {
-      c.shadowColor = '#f97316'; c.shadowBlur = 16;
-      c.fillStyle = '#dc2626';
-      c.beginPath(); c.moveTo(-r * 1.25, -r * 0.35); c.lineTo(-r * 0.35, -r * 0.1); c.lineTo(-r * 0.9, r * 0.55); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#f97316';
-      c.beginPath(); c.ellipse(0, 0, r * 0.85, r * 0.72, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.fillStyle = '#facc15';
-      c.beginPath(); c.moveTo(0, -r * 0.65); c.lineTo(-r * 0.2, -r * 1.2); c.lineTo(r * 0.25, -r * 0.65); c.closePath(); c.fill();
-      c.fillStyle = '#fde047';
-      c.beginPath(); c.arc(r * 0.32, -r * 0.14, 2.8, 0, Math.PI * 2); c.fill();
+    // Elemental radial aura & sparkles
+    const haloR = drawH * 0.22 * scaleBoost;
+    const rad = c.createRadialGradient(px, py, 2, px, py, haloR);
+    rad.addColorStop(0, petCol + (activeBurst ? 'aa' : '66'));
+    rad.addColorStop(0.55, petCol + '28');
+    rad.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = rad;
+    c.beginPath();
+    c.arc(px, py, haloR, 0, Math.PI * 2);
+    c.fill();
+
+    if (activeBurst) {
+      for (let i = 0; i < 4; i++) {
+        const ang = time * 5.2 + (i * Math.PI) / 2;
+        const dist = haloR * (0.55 + 0.35 * Math.sin(time * 7 + i));
+        const mx = px + Math.cos(ang) * dist;
+        const my = py + Math.sin(ang) * dist * 0.75;
+        c.fillStyle = i % 2 === 0 ? '#fef08a' : petCol;
+        c.beginPath();
+        c.arc(mx, my, 2.8, 0, Math.PI * 2);
+        c.fill();
+      }
     }
-    if (cheer > 0) {
+
+    c.translate(px, py);
+    if (tilt) c.rotate(tilt);
+
+    if (img && isImageReady(img)) {
+      const petH = Math.max(46, Math.min(110, drawH * 0.35 * scaleBoost));
+      const aspect = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+      const petW = petH * aspect;
+      c.save();
+      c.scale(facing, 1);
+      c.shadowColor = petCol;
+      c.shadowBlur = activeBurst ? 18 : 10;
+      c.drawImage(img, -petW * 0.5, -petH * 0.5, petW, petH);
+      c.restore();
+    } else {
+      const r = Math.max(13, Math.min(22, drawH * 0.08)) * scaleBoost;
+      c.fillStyle = petCol;
+      c.strokeStyle = '#070a18';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(0, 0, r, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    }
+
+    // Floating cheer callout pill during active bursts
+    if (cheer > 0.38 && petDef && petDef.cheerQuote) {
+      const alpha = Math.min(1, (cheer - 0.38) * 3.2);
+      c.save();
+      c.rotate(-tilt);
+      c.globalAlpha = alpha;
+      const qTxt = petDef.cheerQuote;
+      c.font = '900 10px "Trebuchet MS", sans-serif';
+      const tw = c.measureText(qTxt).width + 14;
+      const pillY = -drawH * 0.22;
+      c.fillStyle = 'rgba(5, 11, 24, 0.90)';
+      c.strokeStyle = petCol;
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.roundRect(-tw * 0.5, pillY - 10, tw, 18, 9);
+      c.fill();
+      c.stroke();
       c.fillStyle = '#fde047';
-      c.font = `900 ${Math.round(r * 0.75)}px sans-serif`;
       c.textAlign = 'center';
-      c.fillText('★', 0, -r * 1.45);
+      c.textBaseline = 'middle';
+      c.fillText(qTxt, 0, pillY - 1);
+      c.restore();
     }
     c.restore();
   }

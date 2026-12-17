@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Quiz Fighter — Storm Arena (J1 Grammar)</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/wildrift.css">
 </head>
 <body>
   <canvas id="stage3d"></canvas>
@@ -39,13 +40,14 @@
     <div id="stageToast" class="stage-toast"></div>
 
     <!-- =====================================================
-         HOME HUB (CLEAN MOBILE-GAME LANDING)
+         HOME LOBBY (WILD RIFT / HONOR OF KINGS MOBILE HUD)
          ===================================================== -->
     <section id="title" class="screen active">
-      <div class="hub-layout">
-        <div class="hub-hero-col">
-          <div class="title-head hub-head">
-            <div class="storm-eyebrow">3D CLASSROOM & ONLINE ARENA</div>
+      <div class="hub-layout wr-lobby">
+        <!-- Full-Bleed Centerpiece Champion + Companion Pet Stage -->
+        <div class="hub-hero-col wr-stage-center">
+          <div class="title-head hub-head wr-brand">
+            <div class="storm-eyebrow">HEXTECH ARENA • J1 GRAMMAR</div>
             <h1 class="logo hub-logo">
               <span class="brush-slash"></span>
               <span class="l-top">QUIZ FIGHTER</span>
@@ -53,86 +55,96 @@
             </h1>
           </div>
 
-          <div class="hub-showcase">
-            <button id="hubPrevHero" class="hub-arrow" type="button" aria-label="Previous Hero">‹</button>
-            <div class="hub-hero-stage">
+          <div class="hub-showcase wr-hero-showcase">
+            <button id="hubPrevHero" class="hub-arrow wr-arrow-l" type="button" aria-label="Previous Hero">‹</button>
+            <div class="hub-hero-stage" id="hubHeroStage">
               <div id="hubWorldTag" class="hub-world-tag">🌍 3D ARENA: MARS ORBITAL LAUNCHPAD</div>
+              <div class="wr-pedestal-ring" aria-hidden="true"></div>
               <img id="hubHeroImg" class="hub-hero-img" src="assets/characters/elon_idle.png" alt="Featured Fighter">
+              <div id="hubPetFloat" class="hub-pet-float" style="display:none">
+                <img id="hubPetImg" alt="Equipped Companion Pet">
+                <span id="hubPetTag">COMPANION</span>
+              </div>
               <div class="hub-hero-info">
                 <span id="hubHeroBadge" class="hub-hero-badge">⚖️ BALANCE</span>
                 <b id="hubHeroName">ELON MUSK</b>
-                <small id="hubHeroTitle">Technoking of Mars & AI</small>
+                <small id="hubHeroTitle">Technoking of Mars &amp; AI</small>
               </div>
             </div>
-            <button id="hubNextHero" class="hub-arrow" type="button" aria-label="Next Hero">›</button>
+            <button id="hubNextHero" class="hub-arrow wr-arrow-r" type="button" aria-label="Next Hero">›</button>
           </div>
         </div>
 
-        <div class="hub-modes-col">
-          <div id="teacherClassBar" class="teacher-class-bar" style="display:none">
-            <span class="tcb-lbl">👨‍🏫 CLASSROOM</span>
-            <button id="tSmartboardVsBtn" class="btn small" type="button">📺 2P SMARTBOARD</button>
-            <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
-            <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
-          </div>
+        <!-- Floating Teacher Classroom Bar (Hidden unless Teacher / Board Mode) -->
+        <div id="teacherClassBar" class="teacher-class-bar wr-teacher-bar" style="display:none">
+          <span class="tcb-lbl">👨‍🏫 CLASSROOM</span>
+          <button id="tSmartboardVsBtn" class="btn small" type="button">📺 2P SMARTBOARD</button>
+          <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
+          <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
+        </div>
 
-          <button id="startSprintBtn" class="mode-card mc-sprint" type="button">
+        <!-- Left Vertical MOBA Activity Rail -->
+        <div class="wr-left-rail">
+          <button id="startSprintBtn" class="mode-card mc-sprint wr-rail-btn" type="button">
             <span class="mc-icon">⏱️</span>
             <span class="mc-body">
-              <span class="mc-tag">DEC 28 TEST PREP • 15-Q SOLO BLITZ</span>
-              <b>TEST 2 EXAM SPRINT</b>
-              <small>All 10 Worksheet Parts (P1–P7) + Instant Mistake Notebook</small>
+              <span class="mc-tag">DEC 28 • 15Q BLITZ</span>
+              <b>EXAM SPRINT</b>
+              <small>Test 2 Prep + Mistakes</small>
             </span>
-            <span class="mc-go">SPRINT →</span>
+            <span class="mc-go">SPRINT</span>
           </button>
 
-          <button id="goVersusBtn" class="mode-card mc-versus" type="button">
-            <span class="mc-icon">⚔️</span>
+          <button id="openShopBtn" class="mode-card mc-shop wr-rail-btn" type="button">
+            <span class="mc-icon">🎨</span>
             <span class="mc-body">
-              <span class="mc-tag">1v1 • 2v2 • 3v3 RELAY</span>
-              <b>VERSUS ARENA</b>
-              <small>2P Classroom Board, Solo CPU & Live Online Duels</small>
+              <span class="mc-tag">BESPOKE GEAR</span>
+              <b>SKIN &amp; PETS</b>
+              <small>Outfits, Pets &amp; Perks</small>
             </span>
-            <span class="mc-go">PLAY →</span>
+            <span class="mc-go">SHOP</span>
           </button>
 
-          <button id="goBossBtn" class="mode-card mc-boss" type="button">
+          <div class="hub-sub-cards wr-rail-minis">
+            <button id="openLeaderboardBtn" class="mode-card mc-ranks wr-rail-mini" type="button">
+              <span class="mc-icon">🏆</span>
+              <span class="mc-body">
+                <b>RANKS</b>
+                <small>Hall of Fame</small>
+              </span>
+            </button>
+
+            <button id="goDecksBtn" class="mode-card mc-decks wr-rail-mini" type="button">
+              <span class="mc-icon">📚</span>
+              <span class="mc-body">
+                <b>DECKS</b>
+                <small id="hubDeckMini">Units 1–5 (358 Qs)</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom-Right Wild Rift Play Launch Cluster -->
+        <div class="hub-modes-col wr-play-cluster">
+          <button id="goBossBtn" class="mode-card mc-boss wr-play-secondary" type="button">
             <span class="mc-icon">👹</span>
             <span class="mc-body">
-              <span class="mc-tag">SOLO • 2P • ONLINE CO-OP</span>
+              <span class="mc-tag">PARRY • FIX • FORGE</span>
               <b>BOSS RAID</b>
-              <small>Verdict Parry, Weak-Point Fix & Spell Forge Missions</small>
+              <small>Solo, Co-op &amp; Online Bosses</small>
             </span>
             <span class="mc-go">RAID →</span>
           </button>
 
-          <button id="openShopBtn" class="mode-card mc-shop" type="button">
-            <span class="mc-icon">🎨</span>
+          <button id="goVersusBtn" class="mode-card mc-versus wr-play-primary" type="button">
+            <span class="mc-icon">⚔️</span>
             <span class="mc-body">
-              <span class="mc-tag">SKINS • PETS • KO FINISHERS • CLASS PERKS</span>
-              <b>SKIN SHOP &amp; REWARDS</b>
-              <small>Unlock Fighter Skins, Floating Pets, Anime Finishers &amp; Vouchers</small>
+              <span class="mc-tag">1v1 • 2v2 • 3v3 ARENA</span>
+              <b>VERSUS BATTLE</b>
+              <small>Online Duels, CPU &amp; 2P Board</small>
             </span>
-            <span class="mc-go">SHOP →</span>
+            <span class="mc-go">PLAY →</span>
           </button>
-
-          <div class="hub-sub-cards">
-            <button id="goDecksBtn" class="mode-card mc-decks" type="button">
-              <span class="mc-icon">📚</span>
-              <span class="mc-body">
-                <b>QUIZ DECKS</b>
-                <small id="hubDeckMini">Units 1–5 (358 Qs)</small>
-              </span>
-            </button>
-
-            <button id="openLeaderboardBtn" class="mode-card mc-ranks" type="button">
-              <span class="mc-icon">🏆</span>
-              <span class="mc-body">
-                <b>HALL OF FAME</b>
-                <small>Class & Hero Rankings</small>
-              </span>
-            </button>
-          </div>
         </div>
       </div>
     </section>
@@ -453,6 +465,7 @@
         <div class="res-portrait-wrap">
           <div class="res-halo" aria-hidden="true"></div>
           <img id="resFighterImg" class="res-fighter" alt="">
+          <img id="resPetImg" class="res-pet" alt="" style="display:none">
         </div>
         <div class="res-right">
           <div class="res-rank-row">

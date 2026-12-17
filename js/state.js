@@ -54,7 +54,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/brucelee_attack.png',
       skill: 'assets/characters/brucelee_skill.png',
       hit: 'assets/characters/brucelee_hit.png',
-      awakened: 'assets/characters/brucelee_awakened.png'
+      awakened: 'assets/characters/brucelee_awakened.png',
+      guard: 'assets/characters/brucelee_guard.png',
+      super: 'assets/characters/brucelee_super.png',
+      victory: 'assets/characters/brucelee_victory.png'
     },
     awaken: {
       name: 'ENTER THE DRAGON',
@@ -115,7 +118,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/libai_attack.png',
       skill: 'assets/characters/libai_skill.png',
       hit: 'assets/characters/libai_hit.png',
-      awakened: 'assets/characters/libai_awakened.png'
+      awakened: 'assets/characters/libai_awakened.png',
+      guard: 'assets/characters/libai_guard.png',
+      super: 'assets/characters/libai_super.png',
+      victory: 'assets/characters/libai_victory.png'
     },
     awaken: {
       name: 'DOMAIN: MOONLIT SWORD REALM',
@@ -237,7 +243,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/elon_attack.png',
       skill: 'assets/characters/elon_skill.png',
       hit: 'assets/characters/elon_hit.png',
-      awakened: 'assets/characters/elon_awakened.png'
+      awakened: 'assets/characters/elon_awakened.png',
+      guard: 'assets/characters/elon_guard.png',
+      super: 'assets/characters/elon_super.png',
+      victory: 'assets/characters/elon_victory.png'
     },
     awaken: {
       name: 'STARSHIP MECHA MK-X',
@@ -359,7 +368,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/luther_attack.png',
       skill: 'assets/characters/luther_skill.png',
       hit: 'assets/characters/luther_hit.png',
-      awakened: 'assets/characters/luther_awakened.png'
+      awakened: 'assets/characters/luther_awakened.png',
+      guard: 'assets/characters/luther_guard.png',
+      super: 'assets/characters/luther_super.png',
+      victory: 'assets/characters/luther_victory.png'
     },
     awaken: {
       name: 'CATHEDRAL OF TRUTH',
@@ -481,7 +493,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/mrbeast_attack.png',
       skill: 'assets/characters/mrbeast_skill.png',
       hit: 'assets/characters/mrbeast_hit.png',
-      awakened: 'assets/characters/mrbeast_awakened.png'
+      awakened: 'assets/characters/mrbeast_awakened.png',
+      guard: 'assets/characters/mrbeast_guard.png',
+      super: 'assets/characters/mrbeast_super.png',
+      victory: 'assets/characters/mrbeast_victory.png'
     },
     awaken: {
       name: 'DOMAIN: $1,000,000 DOME',
@@ -844,9 +859,9 @@ QF.FIGHTERS = [
     faceZoom: '415%',
     sprites: {
       idle: 'assets/characters/shakespeare_idle.png',
-      attack: 'assets/characters/shakespeare_idle.png',
-      skill: 'assets/characters/shakespeare_awakened.png',
-      hit: 'assets/characters/shakespeare_idle.png',
+      attack: 'assets/characters/shakespeare_attack.png',
+      skill: 'assets/characters/shakespeare_skill.png',
+      hit: 'assets/characters/shakespeare_hit.png',
       awakened: 'assets/characters/shakespeare_awakened.png'
     },
     awaken: {
@@ -905,10 +920,13 @@ QF.FIGHTERS = [
     faceZoom: '405%',
     sprites: {
       idle: 'assets/characters/ishowspeed_idle.png',
-      attack: 'assets/characters/ishowspeed_awakened.png',
-      skill: 'assets/characters/ishowspeed_idle.png',
-      hit: 'assets/characters/ishowspeed_idle.png',
-      awakened: 'assets/characters/ishowspeed_awakened.png'
+      attack: 'assets/characters/ishowspeed_attack.png',
+      skill: 'assets/characters/ishowspeed_skill.png',
+      hit: 'assets/characters/ishowspeed_hit.png',
+      awakened: 'assets/characters/ishowspeed_awakened.png',
+      guard: 'assets/characters/ishowspeed_guard.png',
+      super: 'assets/characters/ishowspeed_super.png',
+      victory: 'assets/characters/ishowspeed_victory.png'
     },
     awaken: {
       name: 'BACKFLIP OVERDRIVE',
@@ -1041,13 +1059,13 @@ QF.PROGRESSION = {
     { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
     { id: 'skin_speed_racer',     kind: 'skin', price: 1200, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
     { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
-    { id: 'pet_none',     kind: 'pet',   price: 0,    icon: '—',  name: 'No Companion',       desc: 'Fight solo without a sidekick',     color: '#64748b' },
-    { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff' },
-    { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   desc: 'Waves a gold coin on every streak', color: '#facc15' },
-    { id: 'pet_note',     kind: 'pet',   price: 600,  icon: '🎵', name: 'Symphony Sprite',    desc: 'Orbits with glowing treble chords', color: '#f472b6' },
-    { id: 'pet_owl',      kind: 'pet',   price: 680,  icon: '🦉', name: 'Einstein Spark Owl', desc: 'Wise starry scholar floating owl',  color: '#a855f7' },
-    { id: 'pet_fox',      kind: 'pet',   price: 850,  icon: '🦊', name: 'Lightning Kitsune',  desc: 'Nine-tail electric spirit fox',     color: '#38bdf8' },
-    { id: 'pet_dragon',   kind: 'pet',   price: 1100, icon: '🐉', name: 'Pocket Dragon',      desc: 'Fierce miniature storm dragon',     color: '#f97316' },
+    { id: 'pet_none',     kind: 'pet',   price: 0,    icon: '—',  name: 'No Companion',       rarity: 'COMMON',    cheerQuote: '',                 desc: 'Fight solo without a sidekick',     color: '#64748b' },
+    { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   rarity: 'RARE',      cheerQuote: 'SCAN COMPLETE!',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff', sprites: { idle: 'assets/pets/pet_drone_idle.png', cheer: 'assets/pets/pet_drone_cheer.png' } },
+    { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   rarity: 'RARE',      cheerQuote: 'LUCKY STREAK!',    desc: 'Waves a gold coin on every streak', color: '#facc15', sprites: { idle: 'assets/pets/pet_cat_idle.png', cheer: 'assets/pets/pet_cat_cheer.png' } },
+    { id: 'pet_note',     kind: 'pet',   price: 600,  icon: '🎵', name: 'Symphony Sprite',    rarity: 'EPIC',      cheerQuote: 'CRESCENDO!',       desc: 'Orbits with glowing treble chords', color: '#f472b6', sprites: { idle: 'assets/pets/pet_note_idle.png', cheer: 'assets/pets/pet_note_cheer.png' } },
+    { id: 'pet_owl',      kind: 'pet',   price: 680,  icon: '🦉', name: 'Einstein Spark Owl', rarity: 'EPIC',      cheerQuote: 'E = MC2 GENIUS!',  desc: 'Wise starry scholar floating owl',  color: '#a855f7', sprites: { idle: 'assets/pets/pet_owl_idle.png', cheer: 'assets/pets/pet_owl_cheer.png' } },
+    { id: 'pet_fox',      kind: 'pet',   price: 850,  icon: '🦊', name: 'Lightning Kitsune',  rarity: 'LEGENDARY', cheerQuote: 'LIGHTNING STRIKE!',desc: 'Nine-tail electric spirit fox',     color: '#38bdf8', sprites: { idle: 'assets/pets/pet_fox_idle.png', cheer: 'assets/pets/pet_fox_cheer.png' } },
+    { id: 'pet_dragon',   kind: 'pet',   price: 1100, icon: '🐉', name: 'Pocket Dragon',      rarity: 'MYTHIC',    cheerQuote: 'STORM ROAR!',      desc: 'Fierce miniature storm dragon',     color: '#f97316', sprites: { idle: 'assets/pets/pet_dragon_idle.png', cheer: 'assets/pets/pet_dragon_cheer.png' } },
     { id: 'fin_classic',  kind: 'finisher', price: 0,    icon: '💥', name: 'Classic K.O.',        desc: 'Standard arcade knockout splash',   color: '#ffd23f', banner: 'K.O.!' },
     { id: 'fin_emotional',kind: 'finisher', price: 450,  icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
     { id: 'fin_aplus',    kind: 'finisher', price: 580,  icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
