@@ -1007,58 +1007,58 @@ QF.SCHOOL_CLASSES = {
 
 QF.PROGRESSION = {
   DAILY_REWARDS: [
-    { day: 1, coins: 80,  xp: 40,  label: 'Day 1 Welcome' },
-    { day: 2, coins: 120, xp: 60,  label: 'Day 2 Streak' },
-    { day: 3, coins: 160, xp: 80,  badge: 'streak_3', label: '3-Day Scholar' },
-    { day: 4, coins: 200, xp: 100, label: 'Day 4 Bonus' },
-    { day: 5, coins: 260, xp: 120, label: 'Day 5 Surge' },
-    { day: 6, coins: 320, xp: 150, label: 'Day 6 Master' },
-    { day: 7, coins: 500, xp: 250, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
+    { day: 1, coins: 30,  xp: 35,  label: 'Day 1 Welcome' },
+    { day: 2, coins: 45,  xp: 50,  label: 'Day 2 Streak' },
+    { day: 3, coins: 60,  xp: 65,  badge: 'streak_3', label: '3-Day Scholar' },
+    { day: 4, coins: 80,  xp: 85,  label: 'Day 4 Bonus' },
+    { day: 5, coins: 100, xp: 105, label: 'Day 5 Surge' },
+    { day: 6, coins: 130, xp: 130, label: 'Day 6 Master' },
+    { day: 7, coins: 220, xp: 200, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
   ],
   DAILY_MISSIONS: [
-    { id: 'play_match',  icon: '⚔️', name: 'Warm Up Battle',    desc: 'Play 1 Battle or Exam Sprint',      target: 1,  coins: 80,  xp: 50 },
-    { id: 'correct_10',  icon: '✓',  name: 'Grammar Sharp',     desc: 'Answer 10 Grammar Qs Correctly',    target: 10, coins: 100, xp: 75 },
-    { id: 'exam_sprint', icon: '⏱️', name: 'Test 2 Sprinter',   desc: 'Finish a Test 2 Exam Sprint',       target: 1,  coins: 150, xp: 100 },
-    { id: 'combo_5',     icon: '🔥', name: 'Unstoppable Combo', desc: 'Reach a 5-Hit Answer Streak',       target: 5,  coins: 120, xp: 80 },
-    { id: 'boss_raid',   icon: '👹', name: 'Boss Challenger',   desc: 'Fight or Defeat a 3D Raid Boss',    target: 1,  coins: 140, xp: 90 }
+    { id: 'play_match',  icon: '⚔️', name: 'Warm Up Battle',    desc: 'Play 1 Battle or Exam Sprint',      target: 1,  coins: 30, xp: 40 },
+    { id: 'correct_10',  icon: '✓',  name: 'Grammar Sharp',     desc: 'Answer 15 Grammar Qs Correctly',    target: 15, coins: 45, xp: 65 },
+    { id: 'exam_sprint', icon: '⏱️', name: 'Test 2 Sprinter',   desc: 'Finish a Test 2 Exam Sprint',       target: 1,  coins: 55, xp: 85 },
+    { id: 'combo_5',     icon: '🔥', name: 'Unstoppable Combo', desc: 'Reach a 5-Hit Answer Streak',       target: 5,  coins: 40, xp: 70 },
+    { id: 'boss_raid',   icon: '👹', name: 'Boss Challenger',   desc: 'Fight or Defeat a 3D Raid Boss',    target: 1,  coins: 45, xp: 80 }
   ],
   SHOP_ITEMS: [
     { id: 'aura_none',    kind: 'aura',  price: 0,   icon: '✨', name: 'Standard Ring',  desc: 'Classic fighter chakra crest',      color: '#94a3b8' },
-    { id: 'aura_cyber',   kind: 'aura',  price: 180, icon: '⚡', name: 'Cyber Voltage',  desc: 'Crackling cyan lightning arcs',     color: '#00e5ff' },
-    { id: 'aura_flame',   kind: 'aura',  price: 280, icon: '🔥', name: 'Phoenix Blaze',  desc: 'Rising solar flare embers',         color: '#f97316' },
-    { id: 'aura_sakura',  kind: 'aura',  price: 320, icon: '🌸', name: 'Sakura Storm',   desc: 'Swirling pink anime petals',        color: '#f472b6' },
-    { id: 'aura_galaxy',  kind: 'aura',  price: 480, icon: '🌌', name: 'Cosmic Nebula',  desc: 'Orbiting starlight & void rings',   color: '#a855f7' },
-    { id: 'aura_dragon',  kind: 'aura',  price: 750, icon: '🐉', name: 'Golden Dragon',  desc: 'Imperial gold spirals (or Day 7!)', color: '#facc15' },
+    { id: 'aura_cyber',   kind: 'aura',  price: 220, icon: '⚡', name: 'Cyber Voltage',  desc: 'Crackling cyan lightning arcs',     color: '#00e5ff' },
+    { id: 'aura_flame',   kind: 'aura',  price: 360, icon: '🔥', name: 'Phoenix Blaze',  desc: 'Rising solar flare embers',         color: '#f97316' },
+    { id: 'aura_sakura',  kind: 'aura',  price: 420, icon: '🌸', name: 'Sakura Storm',   desc: 'Swirling pink anime petals',        color: '#f472b6' },
+    { id: 'aura_galaxy',  kind: 'aura',  price: 650, icon: '🌌', name: 'Cosmic Nebula',  desc: 'Orbiting starlight & void rings',   color: '#a855f7' },
+    { id: 'aura_dragon',  kind: 'aura',  price: 900, icon: '🐉', name: 'Golden Dragon',  desc: 'Imperial gold spirals (or Day 7!)', color: '#facc15' },
     { id: 'title_rookie', kind: 'title', price: 0,   icon: '⚔️', name: 'Grammar Rookie', desc: 'Starting Arena Fighter title',      color: '#cbd5e1' },
-    { id: 'title_tense',  kind: 'title', price: 150, icon: '⏱️', name: 'Tense Hunter',   desc: 'Past & Present master tag',         color: '#38bdf8' },
-    { id: 'title_slayer', kind: 'title', price: 260, icon: '👹', name: 'Boss Slayer',    desc: 'Conqueror of 3D Raid Bosses',       color: '#fb7185' },
-    { id: 'title_scholar',kind: 'title', price: 400, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
-    { id: 'title_goat',   kind: 'title', price: 650, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
+    { id: 'title_tense',  kind: 'title', price: 200, icon: '⏱️', name: 'Tense Hunter',   desc: 'Past & Present master tag',         color: '#38bdf8' },
+    { id: 'title_slayer', kind: 'title', price: 350, icon: '👹', name: 'Boss Slayer',    desc: 'Conqueror of 3D Raid Bosses',       color: '#fb7185' },
+    { id: 'title_scholar',kind: 'title', price: 550, icon: '🎓', name: 'Honor Scholar',  desc: 'Elite J1 Grammar specialist',       color: '#fde047' },
+    { id: 'title_goat',   kind: 'title', price: 850, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
     { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true },
-    { id: 'skin_classic',         kind: 'skin', price: 0,   icon: '🎨', name: 'Original Classic',        desc: 'All fighters • Signature classic arena outfits',                 color: '#94a3b8' },
-    { id: 'skin_bruce_cyber',     kind: 'skin', price: 600, icon: '🐉', name: 'Cyber-Samurai Dragon',    fighterId: 'brucelee',   rarity: 'MYTHIC',    desc: 'Bruce Lee • Cyber samurai armor & plasma nunchaku',   color: '#f59e0b', sprites: { idle: 'assets/skins/skin_bruce_cyber_idle.png', attack: 'assets/skins/skin_bruce_cyber_attack.png', skill: 'assets/skins/skin_bruce_cyber_skill.png' } },
-    { id: 'skin_elon_mech',       kind: 'skin', price: 750, icon: '🚀', name: 'Star-Titan Orbital Mech', fighterId: 'elon',       rarity: 'LEGENDARY', desc: 'Elon Musk • SpaceX exo-suit & Mars thruster wings',   color: '#38bdf8', sprites: { idle: 'assets/skins/skin_elon_mech_idle.png', attack: 'assets/skins/skin_elon_mech_attack.png', skill: 'assets/skins/skin_elon_mech_skill.png' } },
-    { id: 'skin_mrbeast_emperor', kind: 'skin', price: 650, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
-    { id: 'skin_speed_racer',     kind: 'skin', price: 500, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
-    { id: 'skin_einstein_mage',   kind: 'skin', price: 750, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
-    { id: 'pet_none',     kind: 'pet',   price: 0,   icon: '—',  name: 'No Companion',       desc: 'Fight solo without a sidekick',     color: '#64748b' },
-    { id: 'pet_drone',    kind: 'pet',   price: 240, icon: '🤖', name: 'Cyber Mini-Drone',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff' },
-    { id: 'pet_cat',      kind: 'pet',   price: 300, icon: '🐱', name: 'Lucky Maneki Cat',   desc: 'Waves a gold coin on every streak', color: '#facc15' },
-    { id: 'pet_note',     kind: 'pet',   price: 320, icon: '🎵', name: 'Symphony Sprite',    desc: 'Orbits with glowing treble chords', color: '#f472b6' },
-    { id: 'pet_owl',      kind: 'pet',   price: 340, icon: '🦉', name: 'Einstein Spark Owl', desc: 'Wise starry scholar floating owl',  color: '#a855f7' },
-    { id: 'pet_fox',      kind: 'pet',   price: 460, icon: '🦊', name: 'Lightning Kitsune',  desc: 'Nine-tail electric spirit fox',     color: '#38bdf8' },
-    { id: 'pet_dragon',   kind: 'pet',   price: 680, icon: '🐉', name: 'Pocket Dragon',      desc: 'Fierce miniature storm dragon',     color: '#f97316' },
-    { id: 'fin_classic',  kind: 'finisher', price: 0,   icon: '💥', name: 'Classic K.O.',        desc: 'Standard arcade knockout splash',   color: '#ffd23f', banner: 'K.O.!' },
-    { id: 'fin_emotional',kind: 'finisher', price: 250, icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
-    { id: 'fin_aplus',    kind: 'finisher', price: 320, icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
-    { id: 'fin_bigbrain', kind: 'finisher', price: 420, icon: '🧠', name: 'Big Brain Checkmate', desc: 'Galaxy brain anime finisher',       color: '#a855f7', banner: 'BIG BRAIN CHECKMATE!' },
-    { id: 'fin_legend',   kind: 'finisher', price: 600, icon: '🐉', name: 'Legendary Finish',    desc: 'Imperial gold dragon slam banner',  color: '#f97316', banner: 'LEGENDARY FINISH!' }
+    { id: 'skin_classic',         kind: 'skin', price: 0,    icon: '🎨', name: 'Original Classic',        desc: 'All fighters • Signature classic arena outfits',                 color: '#94a3b8' },
+    { id: 'skin_bruce_cyber',     kind: 'skin', price: 1400, icon: '🐉', name: 'Cyber-Samurai Dragon',    fighterId: 'brucelee',   rarity: 'MYTHIC',    desc: 'Bruce Lee • Cyber samurai armor & plasma nunchaku',   color: '#f59e0b', sprites: { idle: 'assets/skins/skin_bruce_cyber_idle.png', attack: 'assets/skins/skin_bruce_cyber_attack.png', skill: 'assets/skins/skin_bruce_cyber_skill.png' } },
+    { id: 'skin_elon_mech',       kind: 'skin', price: 1800, icon: '🚀', name: 'Star-Titan Orbital Mech', fighterId: 'elon',       rarity: 'LEGENDARY', desc: 'Elon Musk • SpaceX exo-suit & Mars thruster wings',   color: '#38bdf8', sprites: { idle: 'assets/skins/skin_elon_mech_idle.png', attack: 'assets/skins/skin_elon_mech_attack.png', skill: 'assets/skins/skin_elon_mech_skill.png' } },
+    { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
+    { id: 'skin_speed_racer',     kind: 'skin', price: 1200, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
+    { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
+    { id: 'pet_none',     kind: 'pet',   price: 0,    icon: '—',  name: 'No Companion',       desc: 'Fight solo without a sidekick',     color: '#64748b' },
+    { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   desc: 'Hovers & scans behind your fighter',color: '#00e5ff' },
+    { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   desc: 'Waves a gold coin on every streak', color: '#facc15' },
+    { id: 'pet_note',     kind: 'pet',   price: 600,  icon: '🎵', name: 'Symphony Sprite',    desc: 'Orbits with glowing treble chords', color: '#f472b6' },
+    { id: 'pet_owl',      kind: 'pet',   price: 680,  icon: '🦉', name: 'Einstein Spark Owl', desc: 'Wise starry scholar floating owl',  color: '#a855f7' },
+    { id: 'pet_fox',      kind: 'pet',   price: 850,  icon: '🦊', name: 'Lightning Kitsune',  desc: 'Nine-tail electric spirit fox',     color: '#38bdf8' },
+    { id: 'pet_dragon',   kind: 'pet',   price: 1100, icon: '🐉', name: 'Pocket Dragon',      desc: 'Fierce miniature storm dragon',     color: '#f97316' },
+    { id: 'fin_classic',  kind: 'finisher', price: 0,    icon: '💥', name: 'Classic K.O.',        desc: 'Standard arcade knockout splash',   color: '#ffd23f', banner: 'K.O.!' },
+    { id: 'fin_emotional',kind: 'finisher', price: 450,  icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
+    { id: 'fin_aplus',    kind: 'finisher', price: 580,  icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
+    { id: 'fin_bigbrain', kind: 'finisher', price: 760,  icon: '🧠', name: 'Big Brain Checkmate', desc: 'Galaxy brain anime finisher',       color: '#a855f7', banner: 'BIG BRAIN CHECKMATE!' },
+    { id: 'fin_legend',   kind: 'finisher', price: 1050, icon: '🐉', name: 'Legendary Finish',    desc: 'Imperial gold dragon slam banner',  color: '#f97316', banner: 'LEGENDARY FINISH!' }
   ],
   DEFAULT_VOUCHERS: [
-    { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',    cost: 400,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
-    { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out',  cost: 500,  desc: 'Special victory shout-out on the classroom board!' },
-    { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',   cost: 700,  desc: 'Choose 1 classroom-safe song during break time!' },
-    { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',   cost: 1200, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
+    { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',    cost: 600,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
+    { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out',  cost: 800,  desc: 'Special victory shout-out on the classroom board!' },
+    { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',   cost: 1200, desc: 'Choose 1 classroom-safe song during break time!' },
+    { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',   cost: 2000, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
   ],
   BADGES: [
     { id: 'first_win',      icon: '🏆', name: 'First Victory',  desc: 'Win a Versus duel or Exam Sprint' },
@@ -1069,7 +1069,7 @@ QF.PROGRESSION = {
     { id: 'streak_7',       icon: '👑', name: '7-Day Legend',   desc: 'Complete a 7-day login streak' }
   ],
   xpForNextLevel(level) {
-    return 100 + Math.max(0, (Number(level) || 1) - 1) * 60;
+    return 120 + Math.max(0, (Number(level) || 1) - 1) * 80;
   }
 };
 

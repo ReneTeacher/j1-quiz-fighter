@@ -28,9 +28,12 @@ QF.Net = (() => {
   let lastRttMs = 0;
   let lastRelayAt = 0;
   let intentionalLeave = false;
+  let vaultRestoreAttempted = false;
   const LB_CACHE_KEY = 'qf_leaderboard_v1';
+  const LB_BACKUP_KEY = 'qf_leaderboard_backup_v1';
   const AUTH_TOKEN_KEY = 'qf_auth_token';
   const LOCAL_ACC_KEY = 'qf_local_account_v1';
+  const VAULT_KEY = 'qf_account_vault_v1';
 
   try {
     if (typeof localStorage !== 'undefined') {
@@ -63,6 +66,58 @@ QF.Net = (() => {
       if (typeof localStorage !== 'undefined') {
         const raw = localStorage.getItem(LOCAL_ACC_KEY);
         if (raw) return JSON.parse(raw);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function saveAccountVault(vault) {
+    if (!vault || typeof vault !== 'object' || !vault.sig || !vault.u) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
+      }
+    } catch (_) {}
+  }
+
+  function loadAccountVault() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(VAULT_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.v === 1 && parsed.u && parsed.sig) return parsed;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function clearAccountVault() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(VAULT_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function saveLeaderboardBackup(data) {
+    if (!data || !Array.isArray(data.players) || !data.players.length) return;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(LB_BACKUP_KEY, JSON.stringify(data));
+      }
+    } catch (_) {}
+  }
+
+  function loadLeaderboardBackup() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem(LB_BACKUP_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.players) && parsed.players.length) return parsed;
+        }
       }
     } catch (_) {}
     return null;
@@ -323,10 +378,18 @@ QF.Net = (() => {
     ws.onopen = () => {
       const wasReconnecting = reconnecting && Boolean(lastRoomCode && reconnectToken);
       status = wasReconnecting ? 'reconnecting' : 'lobby';
+      vaultRestoreAttempted = false;
       startHeartbeat();
       emit({ t: 'status', status, online: onlineCount });
-      if (authToken && !pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume'))) {
+      const hasPendingAuth = pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume' || m.t === 'auth_restore_vault' || m.t === 'auth_restore_legacy'));
+      if (authToken && !hasPendingAuth) {
         ws.send(JSON.stringify({ t: 'auth_resume', token: authToken }));
+      } else if (!authToken && !hasPendingAuth) {
+        const v = loadAccountVault();
+        if (v) {
+          vaultRestoreAttempted = true;
+          ws.send(JSON.stringify({ t: 'auth_restore_vault', vault: v }));
+        }
       }
       if (wasReconnecting) {
         ws.send(JSON.stringify({ t: 'rejoin_room', code: lastRoomCode, reconnectToken }));
@@ -380,8 +443,24 @@ QF.Net = (() => {
       }
 
       if (msg.t === 'leaderboard') {
-        if (msg.data) saveLocalLeaderboard(msg.data);
-        emit({ t: 'leaderboard', data: msg.data || loadLocalLeaderboard() });
+        const cached = loadLocalLeaderboard();
+        const incoming = msg.data;
+        const incomingEmpty = !incoming || !Array.isArray(incoming.players) || (incoming.players.length === 0 && !(incoming.totalMatches > 0));
+        const cachedNonEmpty = cached && Array.isArray(cached.players) && cached.players.length > 0;
+        if (!incomingEmpty) {
+          saveLocalLeaderboard(incoming);
+          saveLeaderboardBackup(incoming);
+          emit({ t: 'leaderboard', data: incoming });
+        } else if (msg.explicitReset) {
+          saveLocalLeaderboard(incoming);
+          try { if (window.localStorage) window.localStorage.removeItem(LB_BACKUP_KEY); } catch (_) {}
+          emit({ t: 'leaderboard', data: incoming });
+        } else if (cachedNonEmpty) {
+          saveLeaderboardBackup(cached);
+          emit({ t: 'leaderboard', data: cached });
+        } else {
+          emit({ t: 'leaderboard', data: incoming || cached });
+        }
         return;
       }
 
@@ -392,11 +471,13 @@ QF.Net = (() => {
       }
 
       if (msg.t === 'auth_ok') {
+        vaultRestoreAttempted = false;
         if (msg.token) persistAuthToken(msg.token);
         if (msg.account) saveLocalAccount(msg.account);
+        if (msg.vault) saveAccountVault(msg.vault);
         if (msg.teacherToken) teacherToken = String(msg.teacherToken);
         if (msg.storage) serverStorageMode = String(msg.storage);
-        emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed) });
+        emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed), restored: Boolean(msg.restored) });
         if (msg.teacherToken) {
           emit({ t: 'teacher_auth_ok', token: teacherToken, storage: serverStorageMode });
         }
@@ -406,29 +487,58 @@ QF.Net = (() => {
         emit({ t: 'auth_err', message: msg.message || 'Authentication failed.' });
         return;
       }
-      if (msg.t === 'auth_invalid' || msg.t === 'auth_logged_out') {
+      if (msg.t === 'auth_logged_out') {
         const hadTeacherAcc = Boolean((account && account.isTeacher) || msg.teacherCleared);
         persistAuthToken('');
         saveLocalAccount(null);
+        clearAccountVault();
         if (hadTeacherAcc) {
           teacherToken = '';
           emit({ t: 'teacher_logged_out' });
         }
-        emit({ t: msg.t });
+        emit({ t: 'auth_logged_out' });
+        return;
+      }
+      if (msg.t === 'auth_invalid') {
+        if (!vaultRestoreAttempted) {
+          const v = loadAccountVault();
+          if (v && ws && ws.readyState === 1) {
+            vaultRestoreAttempted = true;
+            ws.send(JSON.stringify({ t: 'auth_restore_vault', vault: v }));
+            return;
+          }
+        }
+        const hadTeacherAcc = Boolean(account && account.isTeacher);
+        persistAuthToken('');
+        // Preserve local account backup in localStorage! Only clear live session memory.
+        account = null;
+        if (hadTeacherAcc) {
+          teacherToken = '';
+          emit({ t: 'teacher_logged_out' });
+        }
+        const saved = loadLocalAccountFallback();
+        if (saved && !saved.isTeacher && saved.role !== 'teacher' && saved.username) {
+          emit({ t: 'auth_needs_legacy_restore', savedAccount: saved });
+        } else {
+          emit({ t: 'auth_invalid' });
+        }
         return;
       }
       if (msg.t === 'account_state') {
         if (msg.account) saveLocalAccount(msg.account);
+        if (msg.vault) saveAccountVault(msg.vault);
         emit({ t: 'account_state', account, message: msg.message || '' });
         return;
       }
       if (msg.t === 'reward_claimed') {
         if (msg.account) saveLocalAccount(msg.account);
+        if (msg.vault) saveAccountVault(msg.vault);
         emit({ t: 'reward_claimed', kind: msg.kind, day: msg.day, missionId: msg.missionId, delta: msg.delta, account });
         return;
       }
       if (msg.t === 'match_reward') {
         if (msg.account) saveLocalAccount(msg.account);
+        if (msg.vault) saveAccountVault(msg.vault);
         lastMatchReward = { delta: msg.delta, account };
         emit({ t: 'match_reward', delta: msg.delta, account });
         return;
@@ -946,11 +1056,61 @@ QF.Net = (() => {
     }
     persistAuthToken('');
     saveLocalAccount(null);
+    clearAccountVault();
     if (wasTeacherAcc) {
       teacherToken = '';
       emit({ t: 'teacher_logged_out' });
     }
     emit({ t: 'auth_logged_out' });
+  }
+
+  function restoreLegacyAccount(pin, profile) {
+    const cleanPin = String(pin || '').trim();
+    const prof = profile || loadLocalAccountFallback();
+    if (!prof || !prof.username) {
+      emit({ t: 'auth_err', message: 'No saved account found on this device.' });
+      return;
+    }
+    if (cleanPin.length < 4 || cleanPin.length > 16) {
+      emit({ t: 'auth_err', message: 'Please enter a 4–16 character PIN to restore.' });
+      return;
+    }
+    if (isServerAvailable()) {
+      rawSend({ t: 'auth_restore_legacy', pin: cleanPin, profile: prof });
+    } else {
+      persistAuthToken('offline_tok');
+      saveLocalAccount(prof);
+      emit({ t: 'auth_ok', account: prof, isNew: false, restored: true });
+    }
+  }
+
+  function getSavedLegacyAccount() {
+    const saved = loadLocalAccountFallback();
+    if (!saved || saved.isTeacher || saved.role === 'teacher' || !saved.username) return null;
+    return saved;
+  }
+
+  function clearSavedLegacyAccount() {
+    saveLocalAccount(null);
+    clearAccountVault();
+  }
+
+  function getCachedLeaderboardBackup() {
+    const bk = loadLeaderboardBackup();
+    if (bk && Array.isArray(bk.players) && bk.players.length) return bk;
+    const cached = loadLocalLeaderboard();
+    if (cached && Array.isArray(cached.players) && cached.players.length) return cached;
+    return null;
+  }
+
+  function teacherMergeLocalLeaderboard() {
+    const data = getCachedLeaderboardBackup();
+    if (!data || !Array.isArray(data.players) || !data.players.length) return false;
+    if (isServerAvailable()) {
+      rawSend({ t: 'teacher_merge_leaderboard', data });
+      return true;
+    }
+    return false;
   }
 
   function teacherListAccounts() {
@@ -1053,7 +1213,7 @@ QF.Net = (() => {
     const today = getSchoolDateLocal();
     if (account.dailyClaimedDate === today) return;
     const prog = (window.QF && window.QF.PROGRESSION) || {};
-    const rw = (prog.DAILY_REWARDS || [])[Math.max(0, Math.min(6, (account.loginStreak || 1) - 1))] || { coins: 80, xp: 40 };
+    const rw = (prog.DAILY_REWARDS || [])[Math.max(0, Math.min(6, (account.loginStreak || 1) - 1))] || { coins: 30, xp: 35 };
     account.coins = (account.coins || 0) + rw.coins;
     account.xp = (account.xp || 0) + rw.xp;
     account.dailyClaimedDate = today;
@@ -1134,6 +1294,11 @@ QF.Net = (() => {
     loginAccount,
     loginTeacherAccount,
     logoutAccount,
+    restoreLegacyAccount,
+    getSavedLegacyAccount,
+    clearSavedLegacyAccount,
+    getCachedLeaderboardBackup,
+    teacherMergeLocalLeaderboard,
     updateAccountProfile,
     claimDailyReward,
     claimMission,

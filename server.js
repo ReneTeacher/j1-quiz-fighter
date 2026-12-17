@@ -16,14 +16,20 @@ const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '')
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
 const REDIS_ACCOUNTS_KEY = 'qf_accounts_v1';
+const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
+const GITHUB_GIST_ID = (process.env.GITHUB_GIST_ID || '').trim();
+let cloudReady = !(REDIS_URL && REDIS_TOKEN) && !(GITHUB_TOKEN && GITHUB_GIST_ID);
+let gistSaveTimer = null;
 
 function getStorageMode() {
   if (REDIS_URL && REDIS_TOKEN) return 'upstash_redis';
+  if (GITHUB_TOKEN && GITHUB_GIST_ID) return 'github_gist';
   if (process.env.DATA_DIR) return 'disk';
   return 'ephemeral';
 }
 const TEACHER_USER = (process.env.TEACHER_USER || 'Teacher').trim() || 'Teacher';
 const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
+const VAULT_SECRET = crypto.createHash('sha256').update('qf-vault-v1:' + (process.env.VAULT_SECRET || TEACHER_PIN)).digest();
 const TEACHER_KEY = '__teacher__';
 const RESERVED_TEACHER_NAMES = new Set(['teacher', 'admin', 'reneteacher', 'mrleong', 'msleong', 'moderator', TEACHER_USER.toLowerCase()]);
 const TEACHER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
@@ -31,61 +37,61 @@ const ACCOUNT_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const teacherTokens = new Map();
 
 const DAILY_REWARDS = [
-  { day: 1, coins: 80,  xp: 40,  label: 'Day 1 Welcome' },
-  { day: 2, coins: 120, xp: 60,  label: 'Day 2 Streak' },
-  { day: 3, coins: 160, xp: 80,  badge: 'streak_3', label: '3-Day Scholar' },
-  { day: 4, coins: 200, xp: 100, label: 'Day 4 Bonus' },
-  { day: 5, coins: 260, xp: 120, label: 'Day 5 Surge' },
-  { day: 6, coins: 320, xp: 150, label: 'Day 6 Master' },
-  { day: 7, coins: 500, xp: 250, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
+  { day: 1, coins: 30,  xp: 35,  label: 'Day 1 Welcome' },
+  { day: 2, coins: 45,  xp: 50,  label: 'Day 2 Streak' },
+  { day: 3, coins: 60,  xp: 65,  badge: 'streak_3', label: '3-Day Scholar' },
+  { day: 4, coins: 80,  xp: 85,  label: 'Day 4 Bonus' },
+  { day: 5, coins: 100, xp: 105, label: 'Day 5 Surge' },
+  { day: 6, coins: 130, xp: 130, label: 'Day 6 Master' },
+  { day: 7, coins: 220, xp: 200, badge: 'streak_7', unlockItem: 'aura_dragon', label: '7-Day Legend!' }
 ];
 
 const DAILY_MISSIONS = [
-  { id: 'play_match',  target: 1,  coins: 80,  xp: 50 },
-  { id: 'correct_10',  target: 10, coins: 100, xp: 75 },
-  { id: 'exam_sprint', target: 1,  coins: 150, xp: 100 },
-  { id: 'combo_5',     target: 5,  coins: 120, xp: 80 },
-  { id: 'boss_raid',   target: 1,  coins: 140, xp: 90 }
+  { id: 'play_match',  target: 1,  coins: 30, xp: 40 },
+  { id: 'correct_10',  target: 15, coins: 45, xp: 65 },
+  { id: 'exam_sprint', target: 1,  coins: 55, xp: 85 },
+  { id: 'combo_5',     target: 5,  coins: 40, xp: 70 },
+  { id: 'boss_raid',   target: 1,  coins: 45, xp: 80 }
 ];
 
 const SHOP_ITEMS = [
   { id: 'aura_none',    kind: 'aura',  price: 0,   name: 'Standard Ring' },
-  { id: 'aura_cyber',   kind: 'aura',  price: 180, name: 'Cyber Voltage' },
-  { id: 'aura_flame',   kind: 'aura',  price: 280, name: 'Phoenix Blaze' },
-  { id: 'aura_sakura',  kind: 'aura',  price: 320, name: 'Sakura Storm' },
-  { id: 'aura_galaxy',  kind: 'aura',  price: 480, name: 'Cosmic Nebula' },
-  { id: 'aura_dragon',  kind: 'aura',  price: 750, name: 'Golden Dragon' },
+  { id: 'aura_cyber',   kind: 'aura',  price: 220, name: 'Cyber Voltage' },
+  { id: 'aura_flame',   kind: 'aura',  price: 360, name: 'Phoenix Blaze' },
+  { id: 'aura_sakura',  kind: 'aura',  price: 420, name: 'Sakura Storm' },
+  { id: 'aura_galaxy',  kind: 'aura',  price: 650, name: 'Cosmic Nebula' },
+  { id: 'aura_dragon',  kind: 'aura',  price: 900, name: 'Golden Dragon' },
   { id: 'title_rookie', kind: 'title', price: 0,   name: 'Grammar Rookie' },
-  { id: 'title_tense',  kind: 'title', price: 150, name: 'Tense Hunter' },
-  { id: 'title_slayer', kind: 'title', price: 260, name: 'Boss Slayer' },
-  { id: 'title_scholar',kind: 'title', price: 400, name: 'Honor Scholar' },
-  { id: 'title_goat',   kind: 'title', price: 650, name: 'J1 Grammar GOAT' },
+  { id: 'title_tense',  kind: 'title', price: 200, name: 'Tense Hunter' },
+  { id: 'title_slayer', kind: 'title', price: 350, name: 'Boss Slayer' },
+  { id: 'title_scholar',kind: 'title', price: 550, name: 'Honor Scholar' },
+  { id: 'title_goat',   kind: 'title', price: 850, name: 'J1 Grammar GOAT' },
   { id: 'title_teacher',kind: 'title', price: 0,   name: 'Master Teacher', teacherOnly: true },
-  { id: 'skin_classic',         kind: 'skin', price: 0,   name: 'Original Classic' },
-  { id: 'skin_bruce_cyber',     kind: 'skin', price: 600, fighterId: 'brucelee',   name: 'Cyber-Samurai Dragon' },
-  { id: 'skin_elon_mech',       kind: 'skin', price: 750, fighterId: 'elon',       name: 'Star-Titan Orbital Mech' },
-  { id: 'skin_mrbeast_emperor', kind: 'skin', price: 650, fighterId: 'mrbeast',    name: 'Golden Emperor Heist' },
-  { id: 'skin_speed_racer',     kind: 'skin', price: 500, fighterId: 'ishowspeed', name: 'Cyber-DJ Hyper Racer' },
-  { id: 'skin_einstein_mage',   kind: 'skin', price: 750, fighterId: 'einstein',   name: 'Cosmic Archmage' },
-  { id: 'pet_none',     kind: 'pet',   price: 0,   name: 'No Companion' },
-  { id: 'pet_drone',    kind: 'pet',   price: 240, name: 'Cyber Mini-Drone' },
-  { id: 'pet_cat',      kind: 'pet',   price: 300, name: 'Lucky Maneki Cat' },
-  { id: 'pet_note',     kind: 'pet',   price: 320, name: 'Symphony Sprite' },
-  { id: 'pet_owl',      kind: 'pet',   price: 340, name: 'Einstein Spark Owl' },
-  { id: 'pet_fox',      kind: 'pet',   price: 460, name: 'Lightning Kitsune' },
-  { id: 'pet_dragon',   kind: 'pet',   price: 680, name: 'Pocket Dragon' },
-  { id: 'fin_classic',  kind: 'finisher', price: 0,   name: 'Classic K.O.' },
-  { id: 'fin_emotional',kind: 'finisher', price: 250, name: 'Emotional Damage!' },
-  { id: 'fin_aplus',    kind: 'finisher', price: 320, name: 'A+ Annihilation' },
-  { id: 'fin_bigbrain', kind: 'finisher', price: 420, name: 'Big Brain Checkmate' },
-  { id: 'fin_legend',   kind: 'finisher', price: 600, name: 'Legendary Finish' }
+  { id: 'skin_classic',         kind: 'skin', price: 0,    name: 'Original Classic' },
+  { id: 'skin_bruce_cyber',     kind: 'skin', price: 1400, fighterId: 'brucelee',   name: 'Cyber-Samurai Dragon' },
+  { id: 'skin_elon_mech',       kind: 'skin', price: 1800, fighterId: 'elon',       name: 'Star-Titan Orbital Mech' },
+  { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, fighterId: 'mrbeast',    name: 'Golden Emperor Heist' },
+  { id: 'skin_speed_racer',     kind: 'skin', price: 1200, fighterId: 'ishowspeed', name: 'Cyber-DJ Hyper Racer' },
+  { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, fighterId: 'einstein',   name: 'Cosmic Archmage' },
+  { id: 'pet_none',     kind: 'pet',   price: 0,    name: 'No Companion' },
+  { id: 'pet_drone',    kind: 'pet',   price: 450,  name: 'Cyber Mini-Drone' },
+  { id: 'pet_cat',      kind: 'pet',   price: 550,  name: 'Lucky Maneki Cat' },
+  { id: 'pet_note',     kind: 'pet',   price: 600,  name: 'Symphony Sprite' },
+  { id: 'pet_owl',      kind: 'pet',   price: 680,  name: 'Einstein Spark Owl' },
+  { id: 'pet_fox',      kind: 'pet',   price: 850,  name: 'Lightning Kitsune' },
+  { id: 'pet_dragon',   kind: 'pet',   price: 1100, name: 'Pocket Dragon' },
+  { id: 'fin_classic',  kind: 'finisher', price: 0,    name: 'Classic K.O.' },
+  { id: 'fin_emotional',kind: 'finisher', price: 450,  name: 'Emotional Damage!' },
+  { id: 'fin_aplus',    kind: 'finisher', price: 580,  name: 'A+ Annihilation' },
+  { id: 'fin_bigbrain', kind: 'finisher', price: 760,  name: 'Big Brain Checkmate' },
+  { id: 'fin_legend',   kind: 'finisher', price: 1050, name: 'Legendary Finish' }
 ];
 
 const DEFAULT_VOUCHERS = [
-  { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',   cost: 400,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
-  { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out', cost: 500,  desc: 'Special victory shout-out on the classroom board!' },
-  { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',  cost: 700,  desc: 'Choose 1 classroom-safe song during break time!' },
-  { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',  cost: 1200, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
+  { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',   cost: 600,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
+  { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out', cost: 800,  desc: 'Special victory shout-out on the classroom board!' },
+  { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',  cost: 1200, desc: 'Choose 1 classroom-safe song during break time!' },
+  { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',  cost: 2000, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
 ];
 
 const SCHOOL_CLASSES = {
@@ -216,10 +222,12 @@ function isValidTeacherToken(tok) {
   return Boolean(exp && exp > Date.now());
 }
 
-function broadcastLeaderboard() {
+function broadcastLeaderboard(opts = {}) {
   const payload = buildLeaderboardPayload();
+  const packet = { t: 'leaderboard', data: payload };
+  if (opts && opts.explicitReset) packet.explicitReset = true;
   for (const c of clients) {
-    sendJson(c, { t: 'leaderboard', data: payload });
+    sendJson(c, packet);
   }
 }
 
@@ -240,11 +248,79 @@ function upstashRequest(pathname, bodyStr, cb) {
       res.on('end', () => { if (cb) cb(null, data); });
     });
     req.on('error', err => { if (cb) cb(err); });
+    req.on('timeout', () => { try { req.destroy(new Error('timeout')); } catch (_) {} });
     if (bodyStr) req.write(bodyStr);
     req.end();
   } catch (err) {
     if (cb) cb(err);
   }
+}
+
+function githubGistGet(cb) {
+  if (!GITHUB_TOKEN || !GITHUB_GIST_ID) {
+    if (cb) cb(null, null);
+    return;
+  }
+  try {
+    const req = https.request(`https://api.github.com/gists/${encodeURIComponent(GITHUB_GIST_ID)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${GITHUB_TOKEN}`,
+        'User-Agent': 'j1-quiz-fighter',
+        Accept: 'application/vnd.github+json'
+      },
+      timeout: 5000
+    }, res => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        if (res.statusCode && res.statusCode >= 400) {
+          if (cb) cb(new Error('GitHub Gist HTTP ' + res.statusCode));
+          return;
+        }
+        try {
+          if (cb) cb(null, JSON.parse(data));
+        } catch (err) {
+          if (cb) cb(err);
+        }
+      });
+    });
+    req.on('error', err => { if (cb) cb(err); });
+    req.on('timeout', () => { try { req.destroy(new Error('timeout')); } catch (_) {} });
+    req.end();
+  } catch (err) {
+    if (cb) cb(err);
+  }
+}
+
+function scheduleGithubGistSave() {
+  if (!GITHUB_TOKEN || !GITHUB_GIST_ID || !cloudReady) return;
+  if (gistSaveTimer) clearTimeout(gistSaveTimer);
+  gistSaveTimer = setTimeout(() => {
+    gistSaveTimer = null;
+    try {
+      const bodyStr = JSON.stringify({
+        files: {
+          'qf_leaderboard.json': { content: JSON.stringify(leaderboardState) },
+          'qf_accounts.json': { content: JSON.stringify(accountsState) }
+        }
+      });
+      const req = https.request(`https://api.github.com/gists/${encodeURIComponent(GITHUB_GIST_ID)}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${GITHUB_TOKEN}`,
+          'User-Agent': 'j1-quiz-fighter',
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(bodyStr)
+        },
+        timeout: 6000
+      }, res => { res.resume(); });
+      req.on('error', () => {});
+      req.write(bodyStr);
+      req.end();
+    } catch (_) {}
+  }, 2500);
 }
 
 function normalizePartStatsState(rawPs) {
@@ -290,30 +366,6 @@ function loadLeaderboard() {
       }
     }
   } catch (_) {}
-
-  if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/get/' + encodeURIComponent(REDIS_KEY), null, (err, raw) => {
-      if (err || !raw) return;
-      try {
-        const resObj = JSON.parse(raw);
-        if (resObj && typeof resObj.result === 'string' && resObj.result) {
-          const remote = JSON.parse(resObj.result);
-          if (remote && remote.players && (Number(remote.totalMatches) || 0) >= leaderboardState.totalMatches) {
-            leaderboardState = {
-              players: remote.players,
-              totalMatches: Number(remote.totalMatches) || 0,
-              partStats: normalizePartStatsState(remote.partStats),
-              updatedAt: Number(remote.updatedAt) || Date.now()
-            };
-            try {
-              fs.mkdirSync(DATA_DIR, { recursive: true });
-              fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
-            } catch (_) {}
-          }
-        }
-      } catch (_) {}
-    });
-  }
 }
 
 function saveLeaderboard() {
@@ -321,8 +373,12 @@ function saveLeaderboard() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
   } catch (_) {}
+  if (!cloudReady) return;
   if (REDIS_URL && REDIS_TOKEN) {
     upstashRequest('/', JSON.stringify(['SET', REDIS_KEY, JSON.stringify(leaderboardState)]));
+  }
+  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
+    scheduleGithubGistSave();
   }
 }
 
@@ -601,7 +657,13 @@ function verifyAccountPin(pin, user) {
 }
 
 function xpNeededForLevel(level) {
-  return 100 + Math.max(0, (Number(level) || 1) - 1) * 60;
+  return 120 + Math.max(0, (Number(level) || 1) - 1) * 80;
+}
+
+function levelUpBonusCoins(newLevel) {
+  if (newLevel <= 5) return 40;
+  if (newLevel <= 10) return 60;
+  return 80;
 }
 
 function applyAccountXp(user, addXp) {
@@ -614,7 +676,7 @@ function applyAccountXp(user, addXp) {
     user.xp -= xpNeededForLevel(user.level);
     user.level += 1;
     levelsGained += 1;
-    bonusCoins += 100;
+    bonusCoins += levelUpBonusCoins(user.level);
   }
   user.coins = (Number(user.coins) || 0) + bonusCoins;
   return { xpGain, levelsGained, bonusCoins };
@@ -636,11 +698,13 @@ function ensureDailyState(user) {
   user.loginStreak = Math.max(1, Math.min(7, Number(user.loginStreak) || 1));
   if (user.missionsDate !== today || !user.missions || typeof user.missions !== 'object') {
     user.missionsDate = today;
+    user.dailyMatchesCount = 0;
     user.missions = {};
     DAILY_MISSIONS.forEach(m => {
       user.missions[m.id] = { progress: 0, claimed: false };
     });
   } else {
+    user.dailyMatchesCount = Math.max(0, Number(user.dailyMatchesCount) || 0);
     DAILY_MISSIONS.forEach(m => {
       if (!user.missions[m.id]) user.missions[m.id] = { progress: 0, claimed: false };
     });
@@ -772,6 +836,7 @@ function serializeAccount(user) {
     xpNext: xpNeededForLevel(user.level || 1),
     coins: user.coins || 0,
     loginStreak: user.loginStreak || 1,
+    dailyMatchesCount: Math.max(0, Number(user.dailyMatchesCount) || 0),
     dailyClaimedDate: isTeacher ? today : (user.dailyClaimedDate || ''),
     canClaimDaily: isTeacher ? false : (user.dailyClaimedDate !== today),
     today,
@@ -833,31 +898,6 @@ function loadAccounts() {
       }
     }
   } catch (_) {}
-
-  if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/get/' + encodeURIComponent(REDIS_ACCOUNTS_KEY), null, (err, raw) => {
-      if (err || !raw) return;
-      try {
-        const resObj = JSON.parse(raw);
-        if (resObj && typeof resObj.result === 'string' && resObj.result) {
-          const remote = JSON.parse(resObj.result);
-          if (remote && remote.users && Object.keys(remote.users).length >= Object.keys(accountsState.users).length) {
-            accountsState = {
-              users: remote.users,
-              sessions: (remote.sessions && typeof remote.sessions === 'object') ? remote.sessions : {},
-              vouchers: (Array.isArray(remote.vouchers) && remote.vouchers.length) ? remote.vouchers : DEFAULT_VOUCHERS.map(v => ({ ...v })),
-              redemptions: Array.isArray(remote.redemptions) ? remote.redemptions : [],
-              updatedAt: Number(remote.updatedAt) || Date.now()
-            };
-            try {
-              fs.mkdirSync(DATA_DIR, { recursive: true });
-              fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
-            } catch (_) {}
-          }
-        }
-      } catch (_) {}
-    });
-  }
 }
 
 function saveAccounts() {
@@ -866,9 +906,165 @@ function saveAccounts() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
   } catch (_) {}
+  if (!cloudReady) return;
   if (REDIS_URL && REDIS_TOKEN) {
     upstashRequest('/', JSON.stringify(['SET', REDIS_ACCOUNTS_KEY, JSON.stringify(accountsState)]));
   }
+  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
+    scheduleGithubGistSave();
+  }
+}
+
+function applyRemoteLeaderboard(remote) {
+  if (!remote || !remote.players || typeof remote.players !== 'object') return;
+  if ((Number(remote.totalMatches) || 0) >= leaderboardState.totalMatches || Object.keys(remote.players).length > Object.keys(leaderboardState.players || {}).length) {
+    leaderboardState = {
+      players: remote.players,
+      totalMatches: Number(remote.totalMatches) || 0,
+      partStats: normalizePartStatsState(remote.partStats),
+      updatedAt: Number(remote.updatedAt) || Date.now()
+    };
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
+    } catch (_) {}
+  }
+}
+
+function applyRemoteAccounts(remote) {
+  if (!remote || !remote.users || typeof remote.users !== 'object') return;
+  if (Object.keys(remote.users).length >= Object.keys(accountsState.users || {}).length) {
+    accountsState = {
+      users: remote.users,
+      sessions: (remote.sessions && typeof remote.sessions === 'object') ? remote.sessions : {},
+      vouchers: (Array.isArray(remote.vouchers) && remote.vouchers.length) ? remote.vouchers : DEFAULT_VOUCHERS.map(v => ({ ...v })),
+      redemptions: Array.isArray(remote.redemptions) ? remote.redemptions : [],
+      updatedAt: Number(remote.updatedAt) || Date.now()
+    };
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
+    } catch (_) {}
+  }
+}
+
+function loadCloudStateAsync() {
+  if (!(REDIS_URL && REDIS_TOKEN) && !(GITHUB_TOKEN && GITHUB_GIST_ID)) {
+    cloudReady = true;
+    return Promise.resolve();
+  }
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      cloudReady = true;
+      resolve();
+    };
+    const safety = setTimeout(finish, 5000);
+    const tasks = [];
+    if (REDIS_URL && REDIS_TOKEN) {
+      tasks.push(new Promise(done => {
+        upstashRequest('/get/' + encodeURIComponent(REDIS_KEY), null, (err, raw) => {
+          if (!err && raw) {
+            try {
+              const resObj = JSON.parse(raw);
+              if (resObj && typeof resObj.result === 'string' && resObj.result) {
+                applyRemoteLeaderboard(JSON.parse(resObj.result));
+              }
+            } catch (_) {}
+          }
+          done();
+        });
+      }));
+      tasks.push(new Promise(done => {
+        upstashRequest('/get/' + encodeURIComponent(REDIS_ACCOUNTS_KEY), null, (err, raw) => {
+          if (!err && raw) {
+            try {
+              const resObj = JSON.parse(raw);
+              if (resObj && typeof resObj.result === 'string' && resObj.result) {
+                applyRemoteAccounts(JSON.parse(resObj.result));
+              }
+            } catch (_) {}
+          }
+          done();
+        });
+      }));
+    } else if (GITHUB_TOKEN && GITHUB_GIST_ID) {
+      tasks.push(new Promise(done => {
+        githubGistGet((err, gist) => {
+          if (!err && gist && gist.files) {
+            try {
+              const lbFile = gist.files['qf_leaderboard.json'];
+              if (lbFile && lbFile.content) applyRemoteLeaderboard(JSON.parse(lbFile.content));
+            } catch (_) {}
+            try {
+              const acFile = gist.files['qf_accounts.json'];
+              if (acFile && acFile.content) applyRemoteAccounts(JSON.parse(acFile.content));
+            } catch (_) {}
+          }
+          done();
+        });
+      }));
+    }
+    Promise.all(tasks).then(() => {
+      clearTimeout(safety);
+      finish();
+    });
+  });
+}
+
+function canonicalVaultPayload(u, ts) {
+  return {
+    v: 1,
+    u: {
+      username: String(u.username || ''),
+      salt: String(u.salt || ''),
+      pinHash: String(u.pinHash || ''),
+      classNo: sanitizeClassNo(u.classNo),
+      className: String(u.className || 'Junior 1A'),
+      streamClass: String(u.streamClass || 'J1 Class 1'),
+      level: Math.max(1, Number(u.level) || 1),
+      xp: Math.max(0, Number(u.xp) || 0),
+      coins: Math.max(0, Number(u.coins) || 0),
+      loginStreak: Math.max(1, Number(u.loginStreak) || 1),
+      lastLoginDate: String(u.lastLoginDate || ''),
+      dailyClaimedDate: String(u.dailyClaimedDate || ''),
+      dailyMatchesCount: Math.max(0, Number(u.dailyMatchesCount) || 0),
+      missionsDate: String(u.missionsDate || ''),
+      missions: (u.missions && typeof u.missions === 'object') ? u.missions : {},
+      ownedItems: Array.isArray(u.ownedItems) ? u.ownedItems.slice() : ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
+      equippedAura: String(u.equippedAura || 'aura_none'),
+      equippedTitle: String(u.equippedTitle || 'title_rookie'),
+      equippedSkin: String(u.equippedSkin || 'skin_classic'),
+      equippedSkins: (u.equippedSkins && typeof u.equippedSkins === 'object') ? { ...u.equippedSkins } : {},
+      equippedPet: String(u.equippedPet || 'pet_none'),
+      equippedFinisher: String(u.equippedFinisher || 'fin_classic'),
+      badges: Array.isArray(u.badges) ? u.badges.slice() : [],
+      stats: (u.stats && typeof u.stats === 'object') ? u.stats : { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
+      createdAt: Number(u.createdAt) || Date.now()
+    },
+    ts: Number(ts) || Date.now()
+  };
+}
+
+function buildAccountVault(user) {
+  if (!user || user.role === 'teacher') return null;
+  const payload = canonicalVaultPayload(user, Date.now());
+  const sig = crypto.createHmac('sha256', VAULT_SECRET).update(JSON.stringify(payload)).digest('hex');
+  return { ...payload, sig };
+}
+
+function verifyAccountVault(vault) {
+  if (!vault || typeof vault !== 'object' || vault.v !== 1 || !vault.u || typeof vault.u !== 'object' || typeof vault.sig !== 'string') {
+    return false;
+  }
+  const payload = canonicalVaultPayload(vault.u, vault.ts);
+  const expected = crypto.createHmac('sha256', VAULT_SECRET).update(JSON.stringify(payload)).digest('hex');
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(vault.sig, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 function pruneAccountSessions() {
@@ -1140,10 +1336,11 @@ function handleWsMessage(client, rawText) {
       streamClass: streamCls,
       level: 1,
       xp: 0,
-      coins: 100,
+      coins: 50,
       loginStreak: 1,
       lastLoginDate: today,
       dailyClaimedDate: '',
+      dailyMatchesCount: 0,
       missionsDate: '',
       missions: {},
       ownedItems: ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
@@ -1163,7 +1360,7 @@ function handleWsMessage(client, rawText) {
     client.accountToken = token;
     client.accountKey = userKey;
     saveAccounts();
-    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), isNew: true });
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: true });
     return;
   }
 
@@ -1212,7 +1409,7 @@ function handleWsMessage(client, rawText) {
     client.accountToken = token;
     client.accountKey = userKey;
     saveAccounts();
-    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), isNew: false });
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: false });
     return;
   }
 
@@ -1231,7 +1428,152 @@ function handleWsMessage(client, rawText) {
     }
     ensureDailyState(user);
     saveAccounts();
-    sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), resumed: true });
+    sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), vault: buildAccountVault(user), resumed: true });
+    return;
+  }
+
+  if (msg.t === 'auth_restore_vault') {
+    if (!verifyAccountVault(msg.vault)) {
+      sendJson(client, { t: 'auth_invalid' });
+      return;
+    }
+    const vu = canonicalVaultPayload(msg.vault.u, msg.vault.ts).u;
+    const userKey = String(vu.username || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!userKey || userKey === TEACHER_KEY || RESERVED_TEACHER_NAMES.has(userKey) || !vu.salt || !vu.pinHash) {
+      sendJson(client, { t: 'auth_invalid' });
+      return;
+    }
+    let user = accountsState.users[userKey];
+    if (!user) {
+      user = vu;
+      ensureDailyState(user);
+      accountsState.users[userKey] = user;
+    } else if (user.salt === vu.salt && user.pinHash === vu.pinHash) {
+      if ((Number(vu.level) || 1) > (Number(user.level) || 1) || ((Number(vu.level) || 1) === (Number(user.level) || 1) && (Number(vu.xp) || 0) > (Number(user.xp) || 0))) {
+        user.level = vu.level;
+        user.xp = vu.xp;
+      }
+      user.coins = Math.max(Number(user.coins) || 0, Number(vu.coins) || 0);
+      user.loginStreak = Math.max(Number(user.loginStreak) || 1, Number(vu.loginStreak) || 1);
+      user.dailyMatchesCount = Math.max(Number(user.dailyMatchesCount) || 0, Number(vu.dailyMatchesCount) || 0);
+      const itemSet = new Set([...(user.ownedItems || []), ...(vu.ownedItems || [])]);
+      user.ownedItems = Array.from(itemSet);
+      const badgeSet = new Set([...(user.badges || []), ...(vu.badges || [])]);
+      user.badges = Array.from(badgeSet);
+      user.stats = {
+        matches: Math.max(Number(user.stats && user.stats.matches) || 0, Number(vu.stats && vu.stats.matches) || 0),
+        wins: Math.max(Number(user.stats && user.stats.wins) || 0, Number(vu.stats && vu.stats.wins) || 0),
+        bossClears: Math.max(Number(user.stats && user.stats.bossClears) || 0, Number(vu.stats && vu.stats.bossClears) || 0),
+        correct: Math.max(Number(user.stats && user.stats.correct) || 0, Number(vu.stats && vu.stats.correct) || 0),
+        bestCombo: Math.max(Number(user.stats && user.stats.bestCombo) || 0, Number(vu.stats && vu.stats.bestCombo) || 0)
+      };
+      ensureDailyState(user);
+    } else {
+      sendJson(client, { t: 'auth_invalid' });
+      return;
+    }
+    const token = issueAccountSession(userKey);
+    client.accountToken = token;
+    client.accountKey = userKey;
+    saveAccounts();
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), resumed: true, restored: true });
+    return;
+  }
+
+  if (msg.t === 'auth_restore_legacy') {
+    const profile = (msg.profile && typeof msg.profile === 'object') ? msg.profile : {};
+    const rawName = String(profile.username || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!rawName || rawName.length < 2 || rawName.length > 20 || !/[a-z0-9]/i.test(rawName) || isUnsafeName(rawName)) {
+      sendJson(client, { t: 'auth_err', message: 'Saved profile name is invalid — please sign up again.' });
+      return;
+    }
+    const userKey = rawName.toLowerCase();
+    if (userKey === TEACHER_KEY || RESERVED_TEACHER_NAMES.has(userKey) || profile.isTeacher || profile.role === 'teacher') {
+      sendJson(client, { t: 'auth_err', message: 'Teacher accounts must log in via the Teacher tab.' });
+      return;
+    }
+    const pin = String(msg.pin || '').trim();
+    if (pin.length < 4 || pin.length > 16) {
+      sendJson(client, { t: 'auth_err', message: 'Please enter a 4–16 character PIN to restore your account.' });
+      return;
+    }
+    const existing = accountsState.users[userKey];
+    if (existing) {
+      if (verifyAccountPin(pin, existing)) {
+        ensureDailyState(existing);
+        const token = issueAccountSession(userKey);
+        client.accountToken = token;
+        client.accountKey = userKey;
+        saveAccounts();
+        sendJson(client, { t: 'auth_ok', token, account: serializeAccount(existing), vault: buildAccountVault(existing), isNew: false, restored: true });
+      } else {
+        sendJson(client, { t: 'auth_err', message: 'Account already exists — enter your original PIN or use Log In.' });
+      }
+      return;
+    }
+    const classNo = sanitizeClassNo(profile.classNo) || '1';
+    const { orig: cls, stream: streamCls } = resolvePlayerClasses(profile);
+    const { salt, hash } = hashAccountPin(pin);
+    const allowedShopIds = new Set(SHOP_ITEMS.filter(x => !x.teacherOnly).map(x => x.id));
+    const baseOwned = new Set(['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic']);
+    if (Array.isArray(profile.ownedItems)) {
+      for (const id of profile.ownedItems) {
+        if (typeof id === 'string' && allowedShopIds.has(id)) baseOwned.add(id);
+      }
+    }
+    const ownedItems = Array.from(baseOwned);
+    const eqSkins = {};
+    if (profile.equippedSkins && typeof profile.equippedSkins === 'object') {
+      for (const [fid, sid] of Object.entries(profile.equippedSkins)) {
+        if (typeof fid === 'string' && typeof sid === 'string' && baseOwned.has(sid)) {
+          eqSkins[fid.slice(0, 24)] = sid;
+        }
+      }
+    }
+    const pStats = (profile.stats && typeof profile.stats === 'object') ? profile.stats : {};
+    const badges = Array.isArray(profile.badges)
+      ? profile.badges.filter(b => typeof b === 'string' && b.length <= 32).slice(0, 24)
+      : [];
+    const user = {
+      username: rawName,
+      salt,
+      pinHash: hash,
+      classNo,
+      className: cls,
+      streamClass: streamCls,
+      level: clampInt(profile.level, 1, 50),
+      xp: clampInt(profile.xp, 0, 9999),
+      coins: clampInt(profile.coins, 50, 25000),
+      loginStreak: clampInt(profile.loginStreak, 1, 30),
+      lastLoginDate: getSchoolDateStr(0),
+      dailyClaimedDate: typeof profile.dailyClaimedDate === 'string' ? profile.dailyClaimedDate.slice(0, 12) : '',
+      dailyMatchesCount: clampInt(profile.dailyMatchesCount, 0, 200),
+      missionsDate: '',
+      missions: {},
+      ownedItems,
+      equippedAura: baseOwned.has(profile.equippedAura) ? profile.equippedAura : 'aura_none',
+      equippedTitle: baseOwned.has(profile.equippedTitle) ? profile.equippedTitle : 'title_rookie',
+      equippedSkin: baseOwned.has(profile.equippedSkin) ? profile.equippedSkin : 'skin_classic',
+      equippedSkins: eqSkins,
+      equippedPet: baseOwned.has(profile.equippedPet) ? profile.equippedPet : 'pet_none',
+      equippedFinisher: baseOwned.has(profile.equippedFinisher) ? profile.equippedFinisher : 'fin_classic',
+      badges,
+      stats: {
+        matches: clampInt(pStats.matches, 0, 5000),
+        wins: clampInt(pStats.wins, 0, 5000),
+        bossClears: clampInt(pStats.bossClears, 0, 5000),
+        correct: clampInt(pStats.correct, 0, 50000),
+        bestCombo: clampInt(pStats.bestCombo, 0, 500)
+      },
+      createdAt: Date.now()
+    };
+    ensureDailyState(user);
+    accountsState.users[userKey] = user;
+    const token = issueAccountSession(userKey);
+    client.accountToken = token;
+    client.accountKey = userKey;
+    saveAccounts();
+    sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: false, restored: true });
     return;
   }
 
@@ -1268,7 +1610,7 @@ function handleWsMessage(client, rawText) {
     user.className = cls;
     user.streamClass = streamCls;
     saveAccounts();
-    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
     return;
   }
 
@@ -1280,7 +1622,7 @@ function handleWsMessage(client, rawText) {
     }
     const today = ensureDailyState(user);
     if (user.dailyClaimedDate === today) {
-      sendJson(client, { t: 'account_state', account: serializeAccount(user), message: 'Today reward already claimed!' });
+      sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user), message: 'Today reward already claimed!' });
       return;
     }
     const dayIdx = Math.max(0, Math.min(6, (user.loginStreak || 1) - 1));
@@ -1296,7 +1638,8 @@ function handleWsMessage(client, rawText) {
       kind: 'daily',
       day: reward.day,
       delta: { coins: reward.coins + xpRes.bonusCoins, xp: reward.xp, levelsGained: xpRes.levelsGained, unlockItem: reward.unlockItem || '' },
-      account: serializeAccount(user)
+      account: serializeAccount(user),
+      vault: buildAccountVault(user)
     });
     return;
   }
@@ -1309,7 +1652,7 @@ function handleWsMessage(client, rawText) {
     const def = DAILY_MISSIONS.find(m => m.id === mId);
     const st = def && user.missions && user.missions[mId];
     if (!def || !st || st.claimed || (st.progress || 0) < def.target) {
-      sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+      sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
       return;
     }
     st.claimed = true;
@@ -1321,7 +1664,8 @@ function handleWsMessage(client, rawText) {
       kind: 'mission',
       missionId: mId,
       delta: { coins: def.coins + xpRes.bonusCoins, xp: def.xp, levelsGained: xpRes.levelsGained },
-      account: serializeAccount(user)
+      account: serializeAccount(user),
+      vault: buildAccountVault(user)
     });
     return;
   }
@@ -1365,7 +1709,7 @@ function handleWsMessage(client, rawText) {
       else if (item.kind === 'finisher') user.equippedFinisher = itemId;
     }
     saveAccounts();
-    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
     return;
   }
 
@@ -1412,7 +1756,7 @@ function handleWsMessage(client, rawText) {
     accountsState.redemptions.unshift(ticket);
     if (accountsState.redemptions.length > 200) accountsState.redemptions.length = 200;
     saveAccounts();
-    sendJson(client, { t: 'account_state', account: serializeAccount(user) });
+    sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
     sendJson(client, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions: getStudentRedemptions(client.accountKey) });
     sendJson(client, { t: 'voucher_redeemed', ticket });
     pushTeacherVouchersToAdmins();
@@ -1434,8 +1778,15 @@ function handleWsMessage(client, rawText) {
     const isExamSprint = Boolean(sm.isExamSprint);
     const acc = Math.round((correct / Math.max(1, total)) * 100);
 
-    const earnCoins = clampInt(15 + correct * 6 + (won ? 35 : 10) + (bossCleared ? 60 : 0) + (isExamSprint ? 25 : 0), 10, 350);
-    const earnXp = clampInt(20 + correct * 5 + (won ? 40 : 15) + (bossCleared ? 70 : 0) + (isExamSprint ? 30 : 0), 15, 450);
+    user.dailyMatchesCount = (Number(user.dailyMatchesCount) || 0) + 1;
+    const coinMult = user.dailyMatchesCount <= 5 ? 1.0 : (user.dailyMatchesCount <= 10 ? 0.5 : 0.2);
+    const ratePct = Math.round(coinMult * 100);
+    let rawCoins = total < 5
+      ? Math.max(4, correct * 2)
+      : clampInt(10 + correct * 3 + (won ? 20 : 6) + (bossCleared ? 35 : 0) + (isExamSprint ? 15 : 0), 8, 110);
+    if (total >= 5 && acc < 40) rawCoins = Math.max(5, Math.round(rawCoins * 0.5));
+    const earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
+    const earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0), 12, 320);
 
     user.coins = (user.coins || 0) + earnCoins;
     const xpRes = applyAccountXp(user, earnXp);
@@ -1478,11 +1829,15 @@ function handleWsMessage(client, rawText) {
       t: 'match_reward',
       delta: {
         coins: earnCoins + xpRes.bonusCoins,
+        levelBonusCoins: xpRes.bonusCoins,
         xp: earnXp,
         levelsGained: xpRes.levelsGained,
-        newBadges
+        newBadges,
+        ratePct,
+        dailyMatches: user.dailyMatchesCount
       },
-      account: serializeAccount(user)
+      account: serializeAccount(user),
+      vault: buildAccountVault(user)
     });
     return;
   }
@@ -1682,8 +2037,70 @@ function handleWsMessage(client, rawText) {
       teacherDeletePlayer(msg.key);
     } else if (msg.t === 'teacher_reset_leaderboard') {
       teacherResetLeaderboard();
+      broadcastLeaderboard({ explicitReset: true });
+      return;
     }
     broadcastLeaderboard();
+    return;
+  }
+
+  if (msg.t === 'teacher_merge_leaderboard') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required to recover cached records.' });
+      return;
+    }
+    const incoming = msg.data && Array.isArray(msg.data.players) ? msg.data.players : [];
+    let merged = 0;
+    for (const raw of incoming) {
+      if (!raw || typeof raw !== 'object' || !raw.name) continue;
+      const cleanStudent = sanitizeStudentName(raw.name, '', 20);
+      if (!cleanStudent) continue;
+      const { orig: cls, stream: streamCls } = resolvePlayerClasses(raw);
+      const classNo = sanitizeClassNo(raw.classNo);
+      const key = raw.key || (classNo ? `${cleanStudent.toLowerCase()}|${cls}|${streamCls}|${classNo}` : `${cleanStudent.toLowerCase()}|${cls}|${streamCls}`);
+      const pts = clampInt(raw.points, 0, 999999);
+      const wins = clampInt(raw.wins, 0, 9999);
+      const matches = clampInt(raw.matches || 1, 0, 99999);
+      const bossClears = clampInt(raw.bossClears, 0, 9999);
+      const bestCombo = clampInt(raw.bestCombo, 0, 500);
+      const acc = clampInt(raw.accuracy, 0, 100);
+      const cur = leaderboardState.players[key];
+      if (!cur) {
+        leaderboardState.players[key] = {
+          name: cleanStudent,
+          classNo,
+          className: cls,
+          streamClass: streamCls,
+          fighterId: String(raw.fighterId || 'elon').replace(/[^a-z0-9_]/gi, '').slice(0, 24) || 'elon',
+          fighterShort: String(raw.fighterShort || 'ELON').slice(0, 16) || 'ELON',
+          points: pts,
+          wins,
+          matches,
+          correct: acc,
+          total: 100,
+          bestCombo,
+          bossClears,
+          level: clampInt(raw.level, 0, 50),
+          title: String(raw.title || '').slice(0, 32),
+          updatedAt: Date.now()
+        };
+        merged++;
+      } else if (pts > (cur.points || 0) || wins > (cur.wins || 0)) {
+        cur.points = Math.max(cur.points || 0, pts);
+        cur.wins = Math.max(cur.wins || 0, wins);
+        cur.matches = Math.max(cur.matches || 0, matches);
+        cur.bestCombo = Math.max(cur.bestCombo || 0, bestCombo);
+        cur.bossClears = Math.max(cur.bossClears || 0, bossClears);
+        cur.updatedAt = Date.now();
+        merged++;
+      }
+    }
+    if (msg.data && Number(msg.data.totalMatches) > (leaderboardState.totalMatches || 0)) {
+      leaderboardState.totalMatches = clampInt(msg.data.totalMatches, 0, 9999999);
+    }
+    saveLeaderboard();
+    broadcastLeaderboard();
+    sendJson(client, { t: 'teacher_action_ok', message: `Recovered ${merged} cached Hall of Fame records!` });
     return;
   }
 
@@ -2270,17 +2687,19 @@ server.on('upgrade', (req, socket, head) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`QUIZ_FIGHTER_SERVER_READY host=${HOST} port=${PORT}`);
-  console.log(`  Local:   http://localhost:${PORT}`);
-  if (HOST === '0.0.0.0') {
-    const nets = os.networkInterfaces();
-    for (const name of Object.keys(nets)) {
-      for (const ni of nets[name] || []) {
-        if (ni.family === 'IPv4' && !ni.internal) {
-          console.log(`  Wi-Fi:   http://${ni.address}:${PORT}`);
+loadCloudStateAsync().finally(() => {
+  server.listen(PORT, HOST, () => {
+    console.log(`QUIZ_FIGHTER_SERVER_READY host=${HOST} port=${PORT} storage=${getStorageMode()}`);
+    console.log(`  Local:   http://localhost:${PORT}`);
+    if (HOST === '0.0.0.0') {
+      const nets = os.networkInterfaces();
+      for (const name of Object.keys(nets)) {
+        for (const ni of nets[name] || []) {
+          if (ni.family === 'IPv4' && !ni.internal) {
+            console.log(`  Wi-Fi:   http://${ni.address}:${PORT}`);
+          }
         }
       }
     }
-  }
+  });
 });

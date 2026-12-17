@@ -732,6 +732,17 @@
             </div>
           </div>
 
+          <div id="accRecoverBox" class="acc-recover-box" style="display:none">
+            <div class="acc-rec-title">🔄 SAVED ACCOUNT FOUND ON THIS DEVICE!</div>
+            <div id="accRecoverSummary" class="acc-rec-sum"></div>
+            <div class="pf-row">
+              <label for="recoverPinInput">ENTER YOUR PIN TO RESTORE &amp; SYNC</label>
+              <input id="recoverPinInput" type="password" maxlength="16" placeholder="Enter your PIN (4–16 chars)..." autocomplete="current-password">
+            </div>
+            <button id="recoverSubmitBtn" class="btn big" type="button">🔄 RESTORE MY ACCOUNT NOW</button>
+            <button id="recoverDismissBtn" class="acc-rec-dismiss" type="button">Not you? Switch or create another account</button>
+          </div>
+
           <div id="accModeTabs" class="seg compact acc-tabs">
             <button type="button" class="on" data-accmode="register">✨ SIGN UP</button>
             <button type="button" data-accmode="login">🔐 LOG IN</button>
@@ -799,7 +810,7 @@
                 </select>
               </div>
             </div>
-            <button id="profileSaveBtn" class="btn big" type="button">✨ CREATE ACCOUNT (+100 🪙)</button>
+            <button id="profileSaveBtn" class="btn big" type="button">✨ CREATE ACCOUNT (+50 🪙)</button>
           </div>
 
           <div id="profileErr" class="pf-err" style="display:none"></div>
@@ -916,6 +927,7 @@
             <a id="csvExportBtn" class="btn small alt" href="#" download>⬇ EXPORT CSV</a>
             <a id="backupExportBtn" class="btn small alt" href="#" download>💾 BACKUP JSON</a>
             <button id="backupRestoreBtn" class="btn small alt" type="button">📂 RESTORE JSON</button>
+            <button id="recoverCacheLbBtn" class="btn small alt" type="button" style="display:none">♻️ RECOVER CACHE</button>
             <input id="backupFileInput" type="file" accept=".json,application/json" style="display:none">
             <button id="lbResetBtn" class="btn small alt lb-danger" type="button">🗑 RESET ALL</button>
             <button id="lbLockBtn" class="btn small alt" type="button">🔒 LOCK</button>

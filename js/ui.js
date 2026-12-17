@@ -576,18 +576,31 @@ QF.UI = (() => {
         backupBtn.style.display = 'none';
       }
     }
+    const recoverCacheBtn = $('recoverCacheLbBtn');
+    if (recoverCacheBtn) {
+      const cachedBk = (QF.Net && QF.Net.getCachedLeaderboardBackup && QF.Net.getCachedLeaderboardBackup()) || null;
+      const srvCount = (lbDataCache && Array.isArray(lbDataCache.players)) ? lbDataCache.players.length : 0;
+      if (isT && hasSrv && cachedBk && cachedBk.players.length > srvCount) {
+        recoverCacheBtn.textContent = `♻️ RECOVER CACHE (${cachedBk.players.length})`;
+        recoverCacheBtn.style.display = 'inline-flex';
+      } else {
+        recoverCacheBtn.style.display = 'none';
+      }
+    }
     if (storageBanner) {
       if (isT && hasSrv) {
         const sm = (QF.Net && QF.Net.getStorageMode && QF.Net.getStorageMode()) || 'unknown';
         storageBanner.style.display = 'block';
-        storageBanner.classList.toggle('is-safe', sm === 'upstash_redis' || sm === 'disk');
+        storageBanner.classList.toggle('is-safe', sm === 'upstash_redis' || sm === 'github_gist' || sm === 'disk');
         storageBanner.classList.toggle('is-warn', sm === 'ephemeral');
         if (sm === 'upstash_redis') {
           storageBanner.innerHTML = '🛡️ <b>PERMANENT CLOUD STORAGE ACTIVE (Upstash Redis)</b> — Student accounts &amp; Hall of Fame survive server restarts.';
+        } else if (sm === 'github_gist') {
+          storageBanner.innerHTML = '☁️ <b>GITHUB GIST CLOUD BACKUP ACTIVE</b> — Student accounts &amp; Hall of Fame persist across restarts.';
         } else if (sm === 'disk') {
           storageBanner.innerHTML = '💾 <b>PERSISTENT DISK STORAGE ACTIVE</b> — Use <b>BACKUP JSON</b> anytime to save an offline copy.';
         } else {
-          storageBanner.innerHTML = '⚠️ <b>TEMPORARY MEMORY STORAGE DETECTED</b> — On Render Free Tier, restarts clear unsaved server files! Click <b>💾 BACKUP JSON</b> after class, or set <code>UPSTASH_REDIS_REST_URL</code> + <code>UPSTASH_REDIS_REST_TOKEN</code> in Render Environment for permanent storage.';
+          storageBanner.innerHTML = '⚠️ <b>EPHEMERAL SERVER + DEVICE AUTO-RESTORE VAULT</b> — Students\' phones auto-restore on reload, but for permanent cross-device sync set <code>UPSTASH_REDIS_REST_URL</code> + <code>UPSTASH_REDIS_REST_TOKEN</code> in Render Environment!';
         }
       } else {
         storageBanner.style.display = 'none';
@@ -767,12 +780,35 @@ QF.UI = (() => {
     return false;
   }
 
+  function syncLegacyRecoverBox(explicitSaved) {
+    const box = $('accRecoverBox');
+    if (!box) return;
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
+    const inTeacherGuest = Boolean(teacherGuestUnlocked && !loggedIn);
+    const saved = explicitSaved || (!loggedIn && QF.Net && QF.Net.getSavedLegacyAccount ? QF.Net.getSavedLegacyAccount() : null);
+    if (loggedIn || inTeacherGuest || !saved || !saved.username) {
+      box.style.display = 'none';
+      return;
+    }
+    const skins = Array.isArray(saved.ownedItems)
+      ? saved.ownedItems.filter(id => typeof id === 'string' && id.startsWith('skin_') && id !== 'skin_classic').length
+      : 0;
+    const clsPart = `${saved.className || 'Junior 1A'}${saved.classNo ? ' #' + saved.classNo : ''}`;
+    if ($('accRecoverSummary')) {
+      $('accRecoverSummary').textContent = `${saved.username} • ${clsPart} • LV.${saved.level || 1} • 🪙 ${saved.coins || 0}${skins ? ` • 🎨 ${skins} Skin${skins > 1 ? 's' : ''}` : ''}`;
+    }
+    if ($('recoverPinInput')) $('recoverPinInput').value = '';
+    box.style.display = 'flex';
+  }
+
   function syncAccountModalState() {
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn() && acc);
     const isTeacherAcc = Boolean(loggedIn && acc.isTeacher);
     const inTeacherGuest = Boolean(teacherGuestUnlocked && !loggedIn);
     const unlocked = isAccountUnlocked();
+    syncLegacyRecoverBox();
     $('profileModal')?.classList.toggle('auth-locked', !unlocked);
     if ($('profileCloseBtn')) $('profileCloseBtn').style.display = unlocked ? '' : 'none';
     if ($('profileModalTitle')) {
@@ -825,7 +861,7 @@ QF.UI = (() => {
       if ($('accLoginFields')) $('accLoginFields').style.display = accModalMode === 'login' ? 'flex' : 'none';
       if ($('accTeacherFields')) $('accTeacherFields').style.display = accModalMode === 'teacher' ? 'flex' : 'none';
       if ($('accRegisterFields')) $('accRegisterFields').style.display = (accModalMode === 'login' || accModalMode === 'teacher') ? 'none' : 'flex';
-      if ($('profileSaveBtn')) $('profileSaveBtn').textContent = '✨ CREATE ACCOUNT (+100 🪙)';
+      if ($('profileSaveBtn')) $('profileSaveBtn').textContent = '✨ CREATE ACCOUNT (+50 🪙)';
     }
     if ($('accModeTabs')) {
       $('accModeTabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.accmode === accModalMode));
@@ -1247,7 +1283,8 @@ QF.UI = (() => {
         </div>
       </div>
       <div class="rr-right">
-        ${d && d.levelsGained > 0 ? '<span class="rr-lvlup">🎉 LEVEL UP! (+100 🪙)</span>' : ''}
+        ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 40} 🪙)</span>` : ''}
+        ${d && typeof d.ratePct === 'number' ? `<span class="rr-rate">${d.ratePct === 100 ? `⚡ 100% COINS (${d.dailyMatches || 1}/5)` : d.ratePct === 50 ? `⏳ 50% COINS (${d.dailyMatches || 6}/10 · XP 100%)` : '🌙 20% COINS (XP 100%)'}</span>` : ''}
         ${readyCount > 0 ? `<button type="button" class="btn small rr-claim-btn">🎁 CLAIM ${readyCount} MISSION${readyCount > 1 ? 'S' : ''}!</button>` : `<button type="button" class="btn small alt rr-open-btn">🎁 REWARDS &amp; SHOP (🪙 ${acc.coins || 0})</button>`}
       </div>
     `;
@@ -1369,6 +1406,33 @@ QF.UI = (() => {
         });
       });
     }
+
+    const submitRecover = () => {
+      const saved = QF.Net && QF.Net.getSavedLegacyAccount ? QF.Net.getSavedLegacyAccount() : null;
+      const pin = ($('recoverPinInput')?.value || '').trim();
+      if (!saved || pin.length < 4) {
+        QF.Audio.wrong();
+        if ($('profileErr')) {
+          $('profileErr').textContent = '⚠ Enter a PIN (at least 4 characters) to restore your saved account.';
+          $('profileErr').style.display = 'block';
+        }
+        $('recoverPinInput')?.focus();
+        return;
+      }
+      QF.Audio.unlock();
+      QF.Audio.select();
+      if ($('profileErr')) $('profileErr').style.display = 'none';
+      if (QF.Net && QF.Net.restoreLegacyAccount) QF.Net.restoreLegacyAccount(pin, saved);
+    };
+    if ($('recoverSubmitBtn')) onTap($('recoverSubmitBtn'), submitRecover);
+    if ($('recoverPinInput')) {
+      $('recoverPinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitRecover(); } });
+    }
+    if ($('recoverDismissBtn')) onTap($('recoverDismissBtn'), () => {
+      QF.Audio.blip();
+      if (QF.Net && QF.Net.clearSavedLegacyAccount) QF.Net.clearSavedLegacyAccount();
+      syncAccountModalState();
+    });
 
     const submitLogin = () => {
       const u = ($('loginUserInput')?.value || '').trim();
@@ -1879,6 +1943,12 @@ QF.UI = (() => {
         reader.readAsText(f);
       });
     }
+    if ($('recoverCacheLbBtn')) onTap($('recoverCacheLbBtn'), () => {
+      QF.Audio.select();
+      if (QF.Net && QF.Net.teacherMergeLocalLeaderboard) {
+        QF.Net.teacherMergeLocalLeaderboard();
+      }
+    });
     syncTeacherModalUI();
   }
 
@@ -2552,6 +2622,11 @@ QF.UI = (() => {
         $('profileModal')?.classList.remove('show');
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
+        if (evt.restored && $('stageToast')) {
+          $('stageToast').textContent = '✅ Account restored & synced!';
+          $('stageToast').classList.add('show');
+          setTimeout(() => $('stageToast')?.classList.remove('show'), 2600);
+        }
         if (pendingRoomInvite) {
           const code = pendingRoomInvite;
           pendingRoomInvite = '';
@@ -2566,6 +2641,14 @@ QF.UI = (() => {
           $('profileErr').textContent = '⚠ ' + (evt.message || 'Account error.');
           $('profileErr').style.display = 'block';
         }
+      } else if (evt.t === 'auth_needs_legacy_restore') {
+        if (authResumeGuardTimer) { clearTimeout(authResumeGuardTimer); authResumeGuardTimer = null; }
+        teacherGuestUnlocked = false;
+        pendingTeacherGuestMode = false;
+        syncProfileHeader();
+        renderHubHero();
+        openAccountGate('🔄 <b>Saved Device Account Found!</b> Enter your PIN below to restore your coins, level &amp; skins onto the server.');
+        syncLegacyRecoverBox(evt.savedAccount);
       } else if (evt.t === 'auth_logged_out' || evt.t === 'auth_invalid') {
         if (authResumeGuardTimer) { clearTimeout(authResumeGuardTimer); authResumeGuardTimer = null; }
         teacherGuestUnlocked = false;
@@ -2629,6 +2712,7 @@ QF.UI = (() => {
         if (QF.STATE.screen === 'result') renderResultRewardsStrip();
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
+        syncTeacherModalUI();
       } else if (evt.t === 'teacher_auth_ok') {
         syncTeacherModalUI();
         if (pendingTeacherGuestMode) {

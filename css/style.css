@@ -4854,6 +4854,43 @@ body.single-view .battle-panels { order: 3; }
 
 .acc-tabs { align-self: stretch; justify-content: center; }
 .acc-tabs button { flex: 1; }
+.acc-recover-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1.5px solid #22d3ee;
+  background: linear-gradient(145deg, rgba(8, 51, 68, .86), rgba(15, 23, 42, .94));
+  box-shadow: 0 0 22px rgba(34, 211, 238, .2);
+}
+.acc-rec-title {
+  font-family: var(--font);
+  font-size: 13px;
+  color: #67e8f9;
+  letter-spacing: .04em;
+}
+.acc-rec-sum {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fef08a;
+  background: rgba(15, 23, 42, .72);
+  border: 1px solid rgba(250, 204, 21, .35);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.acc-rec-dismiss {
+  background: none;
+  border: 0;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 4px;
+  align-self: center;
+}
+.acc-rec-dismiss:hover { color: #e2e8f0; }
 .acc-login-fields,
 .acc-reg-fields {
   display: flex;
@@ -5062,6 +5099,16 @@ body.single-view .battle-panels { order: 3; }
 .rr-delta { font-style: normal; color: #fde047; margin-left: 6px; }
 .rr-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rr-lvlup { font-family: var(--font); font-size: 13px; color: #4ade80; }
+.rr-rate {
+  display: inline-block;
+  font-family: var(--font);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, .85);
+  border: 1px solid rgba(148, 163, 184, .45);
+  color: #cbd5e1;
+}
 .lb-lv {
   display: inline-block;
   font-style: normal;
