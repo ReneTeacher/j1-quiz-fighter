@@ -182,7 +182,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/jensen_attack.png',
       skill: 'assets/characters/jensen_skill.png',
       hit: 'assets/characters/jensen_hit.png',
-      awakened: 'assets/characters/jensen_awakened.png'
+      awakened: 'assets/characters/jensen_awakened.png',
+      guard: 'assets/characters/jensen_guard.png',
+      super: 'assets/characters/jensen_super.png',
+      victory: 'assets/characters/jensen_victory.png'
     },
     awaken: {
       name: 'BLACKWELL OVERCLOCK',
@@ -307,7 +310,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/churchill_attack.png',
       skill: 'assets/characters/churchill_skill.png',
       hit: 'assets/characters/churchill_hit.png',
-      awakened: 'assets/characters/churchill_awakened.png'
+      awakened: 'assets/characters/churchill_awakened.png',
+      guard: 'assets/characters/churchill_guard.png',
+      super: 'assets/characters/churchill_super.png',
+      victory: 'assets/characters/churchill_victory.png'
     },
     awaken: {
       name: 'IRON BULLDOG FORTRESS',
@@ -432,7 +438,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/beethoven_attack.png',
       skill: 'assets/characters/beethoven_skill.png',
       hit: 'assets/characters/beethoven_hit.png',
-      awakened: 'assets/characters/beethoven_awakened.png'
+      awakened: 'assets/characters/beethoven_awakened.png',
+      guard: 'assets/characters/beethoven_guard.png',
+      super: 'assets/characters/beethoven_super.png',
+      victory: 'assets/characters/beethoven_victory.png'
     },
     awaken: {
       name: 'DOMAIN: NINTH SYMPHONY',
@@ -557,7 +566,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/einstein_attack.png',
       skill: 'assets/characters/einstein_skill.png',
       hit: 'assets/characters/einstein_hit.png',
-      awakened: 'assets/characters/einstein_awakened.png'
+      awakened: 'assets/characters/einstein_awakened.png',
+      guard: 'assets/characters/einstein_guard.png',
+      super: 'assets/characters/einstein_super.png',
+      victory: 'assets/characters/einstein_victory.png'
     },
     awaken: {
       name: 'DOMAIN: EVENT HORIZON',
@@ -618,7 +630,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/stevejobs_attack.png',
       skill: 'assets/characters/stevejobs_skill.png',
       hit: 'assets/characters/stevejobs_hit.png',
-      awakened: 'assets/characters/stevejobs_awakened.png'
+      awakened: 'assets/characters/stevejobs_awakened.png',
+      guard: 'assets/characters/stevejobs_guard.png',
+      super: 'assets/characters/stevejobs_super.png',
+      victory: 'assets/characters/stevejobs_victory.png'
     },
     awaken: {
       name: 'REALITY DISTORTION FIELD',
@@ -679,7 +694,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/taylor_attack.png',
       skill: 'assets/characters/taylor_skill.png',
       hit: 'assets/characters/taylor_hit.png',
-      awakened: 'assets/characters/taylor_awakened.png'
+      awakened: 'assets/characters/taylor_awakened.png',
+      guard: 'assets/characters/taylor_guard.png',
+      super: 'assets/characters/taylor_super.png',
+      victory: 'assets/characters/taylor_victory.png'
     },
     awaken: {
       name: 'DOMAIN: ERAS STADIUM',
@@ -740,7 +758,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/zhugeliang_attack.png',
       skill: 'assets/characters/zhugeliang_skill.png',
       hit: 'assets/characters/zhugeliang_hit.png',
-      awakened: 'assets/characters/zhugeliang_awakened.png'
+      awakened: 'assets/characters/zhugeliang_awakened.png',
+      guard: 'assets/characters/zhugeliang_guard.png',
+      super: 'assets/characters/zhugeliang_super.png',
+      victory: 'assets/characters/zhugeliang_victory.png'
     },
     awaken: {
       name: 'DOMAIN: EIGHT TRIGRAM ARRAY',
@@ -801,7 +822,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/stevenhe_attack.png',
       skill: 'assets/characters/stevenhe_skill.png',
       hit: 'assets/characters/stevenhe_hit.png',
-      awakened: 'assets/characters/stevenhe_awakened.png'
+      awakened: 'assets/characters/stevenhe_awakened.png',
+      guard: 'assets/characters/stevenhe_guard.png',
+      super: 'assets/characters/stevenhe_super.png',
+      victory: 'assets/characters/stevenhe_victory.png'
     },
     awaken: {
       name: 'DOMAIN: EMOTIONAL DAMAGE',
@@ -862,7 +886,10 @@ QF.FIGHTERS = [
       attack: 'assets/characters/shakespeare_attack.png',
       skill: 'assets/characters/shakespeare_skill.png',
       hit: 'assets/characters/shakespeare_hit.png',
-      awakened: 'assets/characters/shakespeare_awakened.png'
+      awakened: 'assets/characters/shakespeare_awakened.png',
+      guard: 'assets/characters/shakespeare_guard.png',
+      super: 'assets/characters/shakespeare_super.png',
+      victory: 'assets/characters/shakespeare_victory.png'
     },
     awaken: {
       name: 'DOMAIN: GLOBE TRAGEDY',

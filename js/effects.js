@@ -557,6 +557,7 @@ QF.Effects = (() => {
     const fin = items.find(it => it.id === finisherId && it.kind === 'finisher');
     if (fin && fin.id !== 'fin_classic' && fin.banner) {
       koStamp = {
+        id: fin.id,
         banner: fin.banner,
         icon: fin.icon || '💥',
         color: fin.color || color || '#ffd23f',
@@ -1928,19 +1929,78 @@ QF.Effects = (() => {
       const slam = kt < 0.14 ? (kt / 0.14) : kt > 0.78 ? Math.max(0, (1 - kt) / 0.22) : 1;
       const scale = kt < 0.14 ? (1.45 - 0.45 * (kt / 0.14)) : 1;
       const cy = h * 0.34;
-      const bandH = Math.min(96, h * 0.14);
+      const bandH = Math.min(98, h * 0.145);
+      const bw = Math.min(w * 0.88, 720);
       ctx.save();
       ctx.globalAlpha = Math.min(1, slam * 1.25);
       ctx.translate(w * 0.5, cy);
-      ctx.rotate(-0.045);
+      ctx.rotate(koStamp.id === 'fin_emotional' ? -0.08 : -0.035);
       ctx.scale(scale, scale);
 
-      ctx.fillStyle = 'rgba(6, 9, 22, 0.92)';
+      // Handcrafted backdrop per finisher signature
+      if (koStamp.id === 'fin_emotional') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+        ctx.lineWidth = 3.5;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2 + 0.12;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 90, Math.sin(ang) * 40);
+          ctx.lineTo(Math.cos(ang) * (bw * 0.58), Math.sin(ang) * 140);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (koStamp.id === 'fin_aplus') {
+        ctx.save();
+        ctx.rotate(-0.18);
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-bw * 0.38, -bandH * 0.48, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#fde047';
+        ctx.font = '900 26px Impact, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('A+', -bw * 0.38, -bandH * 0.48);
+        ctx.restore();
+      } else if (koStamp.id === 'fin_bigbrain') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, bw * 0.52, bandH * 0.95, kt * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 6; i++) {
+          const a = kt * 4.5 + (i * Math.PI) / 3;
+          ctx.fillStyle = i % 2 === 0 ? '#e9d5ff' : '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * bw * 0.48, Math.sin(a) * bandH * 0.86, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      } else if (koStamp.id === 'fin_legend') {
+        ctx.save();
+        const lg = ctx.createRadialGradient(0, 0, 20, 0, 0, bw * 0.56);
+        lg.addColorStop(0, 'rgba(250, 204, 21, 0.55)');
+        lg.addColorStop(0.6, 'rgba(249, 115, 22, 0.24)');
+        lg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, bw * 0.56, bandH * 1.15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.fillStyle = 'rgba(6, 9, 22, 0.94)';
       ctx.strokeStyle = koStamp.color || '#ffd23f';
       ctx.lineWidth = 4;
       ctx.shadowColor = koStamp.color || '#ffd23f';
       ctx.shadowBlur = 24;
-      const bw = Math.min(w * 0.88, 720);
       ctx.beginPath();
       ctx.roundRect(-bw * 0.5, -bandH * 0.5, bw, bandH, 14);
       ctx.fill();

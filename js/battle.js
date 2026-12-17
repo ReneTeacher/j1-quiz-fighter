@@ -633,6 +633,7 @@ QF.Battle = (() => {
       x: homeX,
       yOffset: 0,
       rot: 0,
+      skewX: 0,
       scaleXOffset: 0,
       scaleYOffset: 0,
       state: 'idle',
@@ -1168,6 +1169,7 @@ QF.Battle = (() => {
       a.x = a.homeX;
       a.yOffset = 0;
       a.rot = 0;
+      a.skewX = 0;
       a.scaleXOffset = 0;
       a.scaleYOffset = 0;
       a.state = 'idle';
@@ -3642,7 +3644,8 @@ QF.Battle = (() => {
     const loserIdx = 1 - winnerIdx;
     match.sides[winnerIdx].wins++;
     match.actors[winnerIdx].state = 'victory';
-    match.actors[winnerIdx].pose = 'skill';
+    match.actors[winnerIdx].pose = 'victory';
+    match.sides[winnerIdx].petCheerTimer = 2.5;
     match.actors[loserIdx].state = 'hit';
     match.actors[loserIdx].pose = 'hit';
     QF.Audio.win();
@@ -3687,6 +3690,7 @@ QF.Battle = (() => {
   }
 
   function updateActor(actor, dt) {
+    const dir = actor.side === 0 ? 1 : -1;
     actor.flash = Math.max(0, actor.flash - dt * 3.8);
     actor.transformTimer = Math.max(0, (actor.transformTimer || 0) - dt);
     actor.blockTimer = Math.max(0, actor.blockTimer - dt);
@@ -3700,14 +3704,20 @@ QF.Battle = (() => {
       actor.x += (actor.homeX - actor.x) * Math.min(1, dt * 10);
       actor.yOffset *= Math.pow(0.05, dt);
       actor.rot *= Math.pow(0.05, dt);
-      actor.scaleXOffset = 0;
-      actor.scaleYOffset = 0;
+      actor.skewX = (actor.skewX || 0) * Math.pow(0.02, dt);
+      if (actor.blockTimer > 0) {
+        actor.scaleXOffset = 0.045;
+        actor.scaleYOffset = -0.045;
+        actor.skewX = -dir * 0.07;
+      } else {
+        actor.scaleXOffset = 0;
+        actor.scaleYOffset = 0;
+      }
       actor.pose = 'idle';
       return;
     }
 
     actor.animTimer += dt;
-    const dir = actor.side === 0 ? 1 : -1;
     const m = QF.Renderer.getArenaMetrics();
     const jumpScale = Math.min(1, m.availableH / 260);
 
@@ -3715,95 +3725,126 @@ QF.Battle = (() => {
       if (actor.animTimer < 0.62) {
         const pulse = Math.sin((actor.animTimer / 0.62) * Math.PI);
         actor.pose = 'skill';
-        actor.yOffset = -16 * jumpScale * pulse;
-        actor.scaleXOffset = 0.05 * pulse;
-        actor.scaleYOffset = 0.05 * pulse;
-        if (actor.awakened && Math.random() < 0.4) {
+        actor.yOffset = -18 * jumpScale * pulse;
+        actor.skewX = dir * 0.06 * pulse;
+        actor.scaleXOffset = 0.06 * pulse;
+        actor.scaleYOffset = 0.06 * pulse;
+        if (actor.awakened && Math.random() < 0.5) {
           actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'skill', alpha: 0.55 });
         }
       } else {
         actor.state = 'idle';
         actor.pose = 'idle';
         actor.yOffset = 0;
+        actor.skewX = 0;
         actor.scaleXOffset = 0;
         actor.scaleYOffset = 0;
       }
     } else if (actor.animPhase === 'dash') {
       const t = actor.animTimer;
-      if (t < 0.075) {
-        const k = t / 0.075;
-        actor.pose = 'skill';
-        actor.x = actor.homeX - dir * 14 * k;
-        actor.rot = -dir * 0.07 * k;
-        actor.scaleXOffset = 0.10 * k;
-        actor.scaleYOffset = -0.10 * k;
+      if (t < 0.07) {
+        const k = t / 0.07;
+        actor.pose = 'guard';
+        actor.x = actor.homeX - dir * 16 * k;
+        actor.rot = -dir * 0.08 * k;
+        actor.skewX = -dir * 0.14 * k;
+        actor.scaleXOffset = 0.11 * k;
+        actor.scaleYOffset = -0.11 * k;
       } else if (t < 0.21) {
         if (!actor.animOpts.dustLaunched) {
           actor.animOpts.dustLaunched = true;
-          if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, -dir, actor.fighter.glow || '#e2e8f0', 7);
+          if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, -dir, actor.fighter.glow || '#e2e8f0', 8);
         }
         actor.pose = 'attack';
-        const k = (t - 0.075) / 0.135;
-        actor.x = actor.homeX + (actor.animOpts.targetX - actor.homeX) * (1 - Math.pow(1 - k, 2));
+        const k = (t - 0.07) / 0.14;
+        const ease = 1 - Math.pow(1 - k, 3);
+        actor.x = actor.homeX + (actor.animOpts.targetX - actor.homeX) * ease;
         actor.rot = dir * 0.09;
-        actor.scaleXOffset = 0.08;
-        actor.scaleYOffset = -0.02;
-        if (Math.random() < (actor.awakened ? 0.95 : 0.7)) {
-          actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'attack', alpha: actor.awakened ? 0.9 : 0.78 });
+        actor.skewX = dir * 0.18 * (1 - k * 0.35);
+        actor.scaleXOffset = 0.10;
+        actor.scaleYOffset = -0.03;
+        if (Math.random() < (actor.awakened ? 0.96 : 0.84)) {
+          actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'attack', alpha: actor.awakened ? 0.92 : 0.8 });
         }
       } else if (!actor.animOpts.struck) {
         actor.animOpts.struck = true;
         actor.pose = 'attack';
         actor.x = actor.animOpts.targetX;
-        actor.scaleXOffset = 0.04;
-        actor.scaleYOffset = 0;
+        actor.skewX = dir * 0.1;
+        actor.scaleXOffset = 0.06;
+        actor.scaleYOffset = -0.04;
         if (actor.animOpts.onImpact) actor.animOpts.onImpact();
-      } else if (t < 0.48) {
+      } else if (t < 0.46) {
+        const k = (t - 0.21) / 0.25;
         actor.pose = 'attack';
-        actor.rot = dir * 0.05;
-        actor.scaleXOffset = 0;
-        actor.scaleYOffset = 0;
-      } else if (t < 0.70) {
-        const k = (t - 0.48) / 0.22;
-        actor.x = actor.animOpts.targetX + (actor.homeX - actor.animOpts.targetX) * k;
-        actor.yOffset = -Math.sin(k * Math.PI) * 26 * jumpScale;
-        actor.rot = 0;
-        actor.pose = 'idle';
+        actor.rot = dir * 0.05 * (1 - k);
+        actor.skewX = dir * 0.08 * (1 - k);
+        actor.scaleXOffset = 0.04 * (1 - k);
+        actor.scaleYOffset = -0.03 * (1 - k);
+      } else if (t < 0.72) {
+        const k = (t - 0.46) / 0.26;
+        const smooth = k * k * (3 - 2 * k);
+        actor.x = actor.animOpts.targetX + (actor.homeX - actor.animOpts.targetX) * smooth;
+        actor.yOffset = -Math.sin(k * Math.PI) * 32 * jumpScale;
+        actor.rot = -dir * 0.08 * Math.sin(k * Math.PI);
+        actor.skewX = -dir * 0.10 * Math.sin(k * Math.PI);
+        actor.pose = k < 0.68 ? 'guard' : 'idle';
+        actor.scaleXOffset = k > 0.82 ? 0.05 * (1 - k) * 5 : 0;
+        actor.scaleYOffset = k > 0.82 ? -0.05 * (1 - k) * 5 : 0;
       } else {
+        if (!actor.animOpts.landDust) {
+          actor.animOpts.landDust = true;
+          if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.homeX, m.floorY, dir, '#94a3b8', 5);
+        }
         actor.state = 'idle';
         actor.pose = 'idle';
         actor.x = actor.homeX;
         actor.yOffset = 0;
         actor.rot = 0;
+        actor.skewX = 0;
         actor.scaleXOffset = 0;
         actor.scaleYOffset = 0;
       }
     } else if (actor.animPhase === 'superWindup') {
       const t = actor.animTimer;
-      if (t < 0.52) {
+      if (t < 0.50) {
+        const k = t / 0.50;
         actor.pose = 'skill';
-        actor.yOffset = -15 * jumpScale * Math.sin((t / 0.52) * Math.PI * 0.5);
-        actor.rot = -dir * 0.06;
-        actor.scaleXOffset = 0.06;
-        actor.scaleYOffset = 0.06;
-        if (Math.random() < 0.45) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'skill', alpha: 0.65 });
+        actor.x = actor.homeX - dir * 14 * Math.sin(k * Math.PI);
+        actor.yOffset = -22 * jumpScale * Math.sin(k * Math.PI * 0.5);
+        actor.rot = -dir * 0.07 * k;
+        actor.skewX = -dir * 0.10 * k;
+        actor.scaleXOffset = 0.07 * k;
+        actor.scaleYOffset = 0.07 * k;
+        if (Math.random() < 0.6) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'skill', alpha: 0.65 });
       } else if (!actor.animOpts.launched) {
         actor.animOpts.launched = true;
-        actor.pose = 'attack';
-        if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, -dir, actor.fighter.glow || '#ffd23f', 9);
-        actor.x = actor.homeX + dir * 78;
-        actor.rot = dir * 0.1;
-        actor.yOffset = 0;
-        actor.ghosts.push({ x: actor.homeX, y: 0, rot: actor.rot, pose: 'attack', alpha: 0.85 });
+        actor.pose = 'super';
+        if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, -dir, actor.fighter.glow || '#ffd23f', 10);
+        actor.x = actor.homeX + dir * 86;
+        actor.rot = dir * 0.08;
+        actor.skewX = dir * 0.14;
+        actor.yOffset = -6 * jumpScale;
+        actor.scaleXOffset = 0.09;
+        actor.scaleYOffset = 0.04;
+        actor.ghosts.push({ x: actor.homeX, y: -12 * jumpScale, rot: 0, pose: 'skill', alpha: 0.85 });
         if (actor.animOpts.onImpact) actor.animOpts.onImpact();
       } else if (t < 1.25) {
-        actor.pose = 'attack';
-        actor.rot = dir * 0.06;
+        const k = (t - 0.50) / 0.75;
+        actor.pose = 'super';
+        actor.rot = dir * 0.05 * (1 - k);
+        actor.skewX = dir * 0.12 * (1 - k);
+        actor.yOffset = -6 * jumpScale * (1 - k);
+        actor.scaleXOffset = 0.06 * (1 - k);
+        actor.scaleYOffset = 0.03 * (1 - k);
+        if (t < 0.85 && Math.random() < 0.5) actor.ghosts.push({ x: actor.x, y: actor.yOffset, rot: actor.rot, pose: 'super', alpha: 0.6 });
       } else {
         actor.state = 'idle';
         actor.pose = 'idle';
         actor.x = actor.homeX;
+        actor.yOffset = 0;
         actor.rot = 0;
+        actor.skewX = 0;
         actor.scaleXOffset = 0;
         actor.scaleYOffset = 0;
       }
@@ -3815,18 +3856,20 @@ QF.Battle = (() => {
         actor.animOpts.dustHit = true;
         if (QF.Effects.spawnFloorDust) QF.Effects.spawnFloorDust(actor.x, m.floorY, dir, '#cbd5e1', 6);
       }
-      actor.pose = 'hit';
+      actor.pose = actor.blockTimer > 0 ? 'guard' : 'hit';
       if (t < 0.18) {
         const k = t / 0.18;
         actor.x = actor.homeX - dir * knock * k;
-        actor.rot = -dir * 0.22 * k;
+        actor.rot = -dir * 0.20 * k;
+        actor.skewX = -dir * 0.18 * k;
         actor.yOffset = -Math.sin(k * Math.PI) * 16 * jumpScale;
         actor.scaleXOffset = -0.08 * k;
         actor.scaleYOffset = 0.07 * k;
       } else if (t < 0.46) {
         const k = (t - 0.18) / 0.28;
         actor.x = actor.homeX - dir * knock * (1 - k);
-        actor.rot = -dir * 0.22 * (1 - k);
+        actor.rot = -dir * 0.20 * (1 - k);
+        actor.skewX = -dir * 0.18 * (1 - k);
         actor.scaleXOffset = -0.08 * (1 - k);
         actor.scaleYOffset = 0.07 * (1 - k);
         actor.yOffset = 0;
@@ -3835,6 +3878,7 @@ QF.Battle = (() => {
         actor.pose = 'idle';
         actor.x = actor.homeX;
         actor.rot = 0;
+        actor.skewX = 0;
         actor.scaleXOffset = 0;
         actor.scaleYOffset = 0;
       }

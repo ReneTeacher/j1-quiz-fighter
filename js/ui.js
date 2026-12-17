@@ -1125,7 +1125,7 @@ QF.UI = (() => {
       const skinDropHtml = `
           <div class="skin-drop-banner">
             <span>🔥 <b>SEASON DROP 1: CYBER &amp; COSMIC LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
-            <small>Full custom outfits &amp; action poses • Drop 2 coming soon!</small>
+            <small>Full custom outfits &amp; 8-pose combat animations!</small>
           </div>
           <div class="shop-grid skins-showcase">
             ${items.map(it => {
@@ -1764,7 +1764,49 @@ QF.UI = (() => {
       closeProfileClean();
     });
 
-    // Home Hub Hero Showcase switcher
+    // Home Hub Hero Showcase switcher + Fullscreen Toggle
+    const isFullscreenActive = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const syncFullscreenButtons = () => {
+      const active = isFullscreenActive();
+      [$('fullscreenBtn'), $('battleFullscreenBtn')].forEach(btn => {
+        if (!btn) return;
+        btn.classList.toggle('fs-on', active);
+        btn.textContent = active ? '⤢' : '⛶';
+        btn.title = active ? 'Exit Fullscreen' : 'Enter Fullscreen';
+      });
+    };
+    const toggleFullscreen = () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      const docEl = document.documentElement;
+      const failTip = () => showStageToast('📱 Tip: On iPhone Safari tap Share → Add to Home Screen for fullscreen!');
+      try {
+        if (isFullscreenActive()) {
+          const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exitFn) Promise.resolve(exitFn.call(document)).catch(() => {});
+        } else {
+          const reqFn = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+          if (!reqFn) {
+            failTip();
+            return;
+          }
+          Promise.resolve(reqFn.call(docEl)).catch(failTip);
+        }
+      } catch (_) {
+        failTip();
+      }
+    };
+    if ($('fullscreenBtn')) onTap($('fullscreenBtn'), toggleFullscreen);
+    if ($('battleFullscreenBtn')) onTap($('battleFullscreenBtn'), toggleFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      syncFullscreenButtons();
+      syncArenaLayout(true);
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      syncFullscreenButtons();
+      syncArenaLayout(true);
+    });
+    syncFullscreenButtons();
+
     renderHubHero();
     if ($('hubPetFloat')) onTap($('hubPetFloat'), () => {
       const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;

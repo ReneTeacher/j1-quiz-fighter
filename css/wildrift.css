@@ -136,6 +136,12 @@ html, body, #ui {
   justify-content: center;
   font-size: 15px;
 }
+.btn.fs-on {
+  border-color: var(--wr-cyan-hi) !important;
+  background: linear-gradient(155deg, rgba(10, 200, 185, 0.36), rgba(6, 20, 42, 0.94)) !important;
+  color: var(--wr-cyan-hi) !important;
+  box-shadow: 0 0 12px rgba(10, 200, 185, 0.45);
+}
 
 /* =====================================================
    HOME LOBBY (#title) — WILD RIFT / HONOR OF KINGS
@@ -319,12 +325,13 @@ body.is-teacher-bar .hub-world-tag {
   height: clamp(250px, 50dvh, 450px);
   max-width: 82vw;
   object-fit: contain;
+  transform-origin: center bottom;
   filter: drop-shadow(0 20px 34px rgba(0, 0, 0, 0.88));
-  animation: wrHeroBreath 3.2s ease-in-out infinite;
+  animation: wrHeroBreath 3.4s ease-in-out infinite;
 }
 @keyframes wrHeroBreath {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  0%, 100% { transform: translateY(0) scaleX(1) scaleY(1); }
+  50% { transform: translateY(-6px) scaleX(0.988) scaleY(1.018); }
 }
 
 /* Floating Equipped Companion Pet on Lobby Stage */
@@ -655,8 +662,28 @@ body.is-teacher-bar .hub-world-tag {
 }
 
 /* =====================================================
-   IN-BATTLE HUD & QUESTION CARDS (#battle)
+   IN-BATTLE HUD, READABLE QUESTIONS & UNBLOCKED BUTTONS (#battle)
    ===================================================== */
+body.in-battle .stage-toast {
+  top: calc(56px + env(safe-area-inset-top)) !important;
+  bottom: auto !important;
+}
+.combo,
+#banner,
+.action-pop,
+.stage-toast,
+.kb-legend-bar {
+  pointer-events: none !important;
+}
+body.kb-mode #battle.active {
+  padding-bottom: 58px !important;
+}
+.kb-legend-bar {
+  max-width: 98vw !important;
+  white-space: nowrap;
+  font-size: 9.5px !important;
+  padding: 2px 10px !important;
+}
 .hp-wing {
   background: linear-gradient(165deg, rgba(7, 15, 32, 0.88), rgba(4, 9, 20, 0.92));
   border: 1px solid rgba(200, 155, 60, 0.42);
@@ -673,21 +700,82 @@ body.is-teacher-bar .hub-world-tag {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75), 0 0 14px rgba(200, 155, 60, 0.25);
 }
 .panel {
-  background: linear-gradient(170deg, rgba(7, 16, 36, 0.93), rgba(4, 8, 18, 0.96));
+  background: linear-gradient(170deg, rgba(7, 16, 36, 0.94), rgba(4, 8, 18, 0.97));
   border: 1.5px solid rgba(200, 155, 60, 0.58);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(243, 224, 159, 0.16);
 }
 .panel.p2 {
   border-color: rgba(209, 54, 73, 0.65);
 }
+.qbox {
+  flex: 1 1 auto !important;
+  min-height: 56px;
+  overflow-y: auto;
+}
+.ex-wprompt {
+  font-size: clamp(13px, 1.85vh, 16px) !important;
+  font-weight: 700;
+  color: #334155 !important;
+}
+.ex-esent {
+  font-size: clamp(19px, 3.0vh, 28px) !important;
+  font-weight: 700;
+  line-height: 1.34 !important;
+  color: #090d16 !important;
+}
+.ex-esent.med {
+  font-size: clamp(17.5px, 2.6vh, 24px) !important;
+  line-height: 1.3 !important;
+}
+.ex-esent.long {
+  font-size: clamp(16px, 2.3vh, 21px) !important;
+  line-height: 1.26 !important;
+}
+.qtext {
+  font-size: clamp(21px, 3.2vh, 36px) !important;
+  line-height: 1.2 !important;
+}
+.qtext.med { font-size: clamp(18.5px, 2.7vh, 28px) !important; }
+.qtext.long { font-size: clamp(16.5px, 2.3vh, 24px) !important; }
+
+.answers {
+  flex: 0 1 auto !important;
+  min-height: 0;
+  max-height: 25dvh;
+  overflow-y: auto;
+}
 .answers button {
   background: linear-gradient(165deg, rgba(14, 28, 56, 0.96), rgba(7, 14, 30, 0.98));
   border: 1.5px solid rgba(200, 155, 60, 0.45);
   color: #f8fafc;
+  font-size: clamp(16px, 2.35vh, 24px) !important;
+  min-height: 44px;
+  padding: 6px 12px;
 }
+.answers button.long { font-size: clamp(14.5px, 2.05vh, 21px) !important; }
+.answers button.xlong { font-size: clamp(13px, 1.75vh, 17.5px) !important; }
 .answers button b {
   background: linear-gradient(145deg, #c89b3c, #8c6218);
   color: #160c00;
+}
+.skill-bar {
+  flex: 0 0 auto !important;
+  position: relative;
+  z-index: 6;
+  margin-top: 2px;
+  min-height: clamp(44px, 6.2vh, 56px);
+}
+body.single-view .arena-safe-zone {
+  flex: 1 1 26% !important;
+  min-height: 112px !important;
+}
+body.single-view .panel {
+  max-height: 67dvh !important;
+  padding: 7px 10px;
+  gap: 6px;
+}
+body.single-view.kb-mode .panel {
+  max-height: calc(67dvh - 54px) !important;
 }
 
 /* =====================================================
@@ -1171,6 +1259,43 @@ body.is-teacher-bar .hub-world-tag {
   }
   .res-pet {
     height: 68px;
+  }
+
+  /* Mobile Portrait Battle Question Readability & Zero Button Clipping */
+  .ex-wprompt {
+    font-size: 12.5px !important;
+  }
+  .ex-esent {
+    font-size: 18px !important;
+    line-height: 1.32 !important;
+  }
+  .ex-esent.med {
+    font-size: 16.5px !important;
+  }
+  .ex-esent.long {
+    font-size: 15.5px !important;
+  }
+  .qtext {
+    font-size: 19px !important;
+  }
+  .qtext.med {
+    font-size: 17px !important;
+  }
+  .qtext.long {
+    font-size: 15.5px !important;
+  }
+  .answers {
+    max-height: 24dvh;
+  }
+  .answers button {
+    font-size: 15px !important;
+    min-height: 44px;
+    padding: 6px 9px;
+  }
+  .answers button.long { font-size: 14px !important; }
+  .answers button.xlong { font-size: 13px !important; }
+  .act-btn {
+    min-height: 44px;
   }
 }
 

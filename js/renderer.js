@@ -1119,10 +1119,28 @@ QF.Renderer = (() => {
         : isGuarding
           ? 'guard'
           : rawPose;
+
+    const frameDt = actor._lastDrawTime ? Math.min(0.05, Math.max(0.004, time - actor._lastDrawTime)) : 0.016;
+    actor._lastDrawTime = time;
+    if (!actor._curPose) {
+      actor._curPose = pose;
+      actor._prevPose = pose;
+      actor._poseBlend = 1;
+    } else if (actor._curPose !== pose) {
+      actor._prevPose = actor._curPose;
+      actor._curPose = pose;
+      actor._poseBlend = 0;
+    } else if (actor._poseBlend < 1) {
+      actor._poseBlend = Math.min(1, actor._poseBlend + frameDt * 9.5);
+    }
+
     const skinId = (sideState && sideState.cosmeticSkin) || '';
     const img = getPoseImage(fighter, pose, Boolean(actor.awakened), skinId);
 
-    const idleBob = actor.state === 'idle' ? Math.sin(time * 4.5 + actor.side * 1.4) : 0;
+    // Smooth dual-harmonic Live-2D idle breathing
+    const idleBob = actor.state === 'idle'
+      ? (Math.sin(time * 3.8 + actor.side * 1.4) + Math.sin(time * 7.6 + actor.side * 1.4) * 0.25)
+      : 0;
     const sx = actor.x;
     const sy = floorY + actor.yOffset;
 
@@ -1428,18 +1446,50 @@ QF.Renderer = (() => {
       ctx.restore();
     }
 
+    const blend = actor._poseBlend !== undefined ? actor._poseBlend : 1;
+    const prevImg = (blend < 0.98 && actor._prevPose && actor._prevPose !== pose)
+      ? getPoseImage(fighter, actor._prevPose, Boolean(actor.awakened), skinId)
+      : null;
+
+    // Outgoing pose motion-crossfade trail (eliminates discrete frame snap)
+    if (prevImg) {
+      const pAspect = (prevImg.naturalWidth || 360) / (prevImg.naturalHeight || 400);
+      const pH = spriteHeight;
+      const pW = pH * pAspect;
+      ctx.save();
+      ctx.translate(sx - facing * 10 * (1 - blend), sy);
+      ctx.scale(facing, 1);
+      ctx.globalAlpha = (1 - blend) * 0.45;
+      ctx.drawImage(prevImg, -pW * 0.5, -pH, pW, pH);
+      ctx.restore();
+    }
+
+    const totalSkew = (actor.skewX || 0) + (actor.state === 'idle' ? Math.sin(time * 2.2 + actor.side) * 0.024 : 0);
+    const arrivalPop = blend < 1 ? (1 + (1 - blend) * 0.045) : 1;
+
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(actor.rot || 0);
-    const stretchY = 1 + idleBob * 0.022 + (actor.scaleYOffset || 0);
-    const stretchX = 1 - idleBob * 0.015 + (actor.scaleXOffset || 0);
+    if (totalSkew) ctx.transform(1, 0, -totalSkew, 1, 0, 0);
+    const stretchY = (1 + idleBob * 0.024 + (actor.scaleYOffset || 0)) * arrivalPop;
+    const stretchX = (1 - idleBob * 0.016 + (actor.scaleXOffset || 0)) * arrivalPop;
     ctx.scale(facing * stretchX, stretchY);
 
     if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0) || skinItem) {
       ctx.shadowColor = (skinItem && skinItem.color) ? skinItem.color : fighter.glow;
       ctx.shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
     }
+    if (blend < 1 && prevImg) ctx.globalAlpha = Math.min(1, 0.35 + blend * 0.65);
     ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+
+    // Kinetic slash-smear highlight on high-velocity dash / super frames
+    if ((actor.state === 'attack' || actor.state === 'super') && actor.animPhase === 'dash' && actor.animTimer < 0.28) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.24;
+      ctx.drawImage(img, -drawW * 0.5 + 14, -drawH, drawW, drawH);
+      ctx.restore();
+    }
 
     if (actor.flash > 0 || actor.transformTimer > 0) {
       const flashAlpha = Math.max(actor.flash, actor.transformTimer > 0 ? Math.min(0.85, actor.transformTimer) : 0);
