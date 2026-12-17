@@ -281,7 +281,56 @@ QF.Net = (() => {
       data.partStatsRaw = psRaw;
       const byClass = {};
       allCls.forEach(c => { byClass[c] = buildLocalAnalyticsList(psRaw.byClass[c]); });
-      data.analytics = { all: buildLocalAnalyticsList(psRaw.all), byClass };
+      const partSet = new Set();
+      allCls.forEach(c => Object.keys(psRaw.byClass[c] || {}).forEach(p => partSet.add(p)));
+      const partsSorted = Array.from(partSet).sort();
+      const buildRows = clsList => partsSorted.map(part => {
+        const cells = {};
+        clsList.forEach(c => {
+          const st = psRaw.byClass[c] && psRaw.byClass[c][part];
+          cells[c] = (st && st.total > 0) ? Math.round((Math.min(st.total, st.correct || 0) / st.total) * 100) : null;
+        });
+        return { part, cells };
+      });
+      data.analytics = {
+        all: buildLocalAnalyticsList(psRaw.all),
+        byClass,
+        topMissed: (data.analytics && data.analytics.topMissed) || [],
+        topMissedByClass: (data.analytics && data.analytics.topMissedByClass) || {},
+        matrix: { parts: partsSorted, original: buildRows(sc.original), streaming: buildRows(sc.streaming) }
+      };
+    }
+    if (Array.isArray(entry.questionStats) && entry.questionStats.length) {
+      const qsRaw = data.questionStatsRaw || {};
+      entry.questionStats.forEach(q => {
+        const qKey = String((q && (q.id || q.prompt)) || '').slice(0, 80);
+        if (!qKey || !q.prompt) return;
+        const tot = Math.max(0, Math.round(Number(q.total) || 0));
+        const wr = Math.max(0, Math.min(tot, Math.round(Number(q.wrong) || 0)));
+        if (tot <= 0) return;
+        const cur = qsRaw[qKey] || { key: qKey, id: q.id || '', part: q.part || '', pageTag: q.pageTag || '', prompt: q.prompt, correctText: q.correctText || '', wrong: 0, total: 0, byClass: {}, rawQuestion: q.rawQuestion || null };
+        cur.wrong += wr;
+        cur.total += tot;
+        if (!cur.rawQuestion && q.rawQuestion) cur.rawQuestion = q.rawQuestion;
+        [className, streamClass].forEach((c, idx, arr) => {
+          if (idx > 0 && c === arr[0]) return;
+          const cc = cur.byClass[c] || { wrong: 0, total: 0 };
+          cc.wrong += wr;
+          cc.total += tot;
+          cur.byClass[c] = cc;
+        });
+        qsRaw[qKey] = cur;
+      });
+      data.questionStatsRaw = qsRaw;
+      const toMissed = (clsF) => Object.values(qsRaw).map(q => {
+        const src = clsF === 'all' ? q : (q.byClass && q.byClass[clsF]);
+        if (!src || !src.wrong) return null;
+        return { key: q.key, id: q.id, part: q.part, pageTag: q.pageTag, prompt: q.prompt, correctText: q.correctText, wrong: src.wrong, total: src.total, missRate: Math.round((src.wrong / Math.max(1, src.total)) * 100), rawQuestion: q.rawQuestion || null };
+      }).filter(Boolean).sort((a, b) => (b.wrong - a.wrong) || (b.missRate - a.missRate)).slice(0, 15);
+      data.analytics = data.analytics || { all: [], byClass: {} };
+      data.analytics.topMissed = toMissed('all');
+      data.analytics.topMissedByClass = {};
+      allCls.forEach(c => { data.analytics.topMissedByClass[c] = toMissed(c); });
     }
 
     saveLocalLeaderboard(data);
@@ -585,6 +634,14 @@ QF.Net = (() => {
           vouchers: Array.isArray(msg.vouchers) ? msg.vouchers : [],
           redemptions: Array.isArray(msg.redemptions) ? msg.redemptions : []
         });
+        return;
+      }
+
+      if (msg.t === 'world_boss_state') {
+        if (msg.data) {
+          try { if (window.localStorage) window.localStorage.setItem('qf_worldboss_v1', JSON.stringify(msg.data)); } catch (_) {}
+          emit({ t: 'world_boss_state', data: msg.data });
+        }
         return;
       }
 
@@ -974,6 +1031,9 @@ QF.Net = (() => {
       equippedFinisher: 'fin_classic',
       titleName: 'Grammar Rookie',
       badges: [],
+      mistakes: [],
+      mistakeCount: 0,
+      mastery: {},
       stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
     };
     persistAuthToken('offline_tok');
@@ -1254,7 +1314,63 @@ QF.Net = (() => {
     if (!authToken || !account || !summary) return;
     if (isServerAvailable()) {
       rawSend({ t: 'record_match_reward', token: authToken, summary });
+      return;
     }
+    if (account && !account.isTeacher) {
+      if (!Array.isArray(account.mistakes)) account.mistakes = [];
+      const missedIn = Array.isArray(summary.missedItems) ? summary.missedItems : [];
+      missedIn.forEach(m => {
+        if (!m || !m.rawQuestion) return;
+        const k = m.id || m.prompt;
+        if (!account.mistakes.some(x => (x && (x.id || x.prompt)) === k)) {
+          account.mistakes.unshift(m);
+        }
+      });
+      const mastered = new Set((summary.masteredIds || []).map(x => String(x || '')));
+      let cleared = 0;
+      if (mastered.size) {
+        account.mistakes = account.mistakes.filter(m => {
+          const hit = (m.id && mastered.has(String(m.id))) || (m.prompt && mastered.has(String(m.prompt)));
+          if (hit) cleared++;
+          return !hit;
+        });
+      }
+      if (account.mistakes.length > 40) account.mistakes.length = 40;
+      account.mistakeCount = account.mistakes.length;
+      if (summary.fighterId) {
+        if (!account.mastery || typeof account.mastery !== 'object') account.mastery = {};
+        const cm = account.mastery[summary.fighterId] || { xp: 0, wins: 0, matches: 0, tier: 'none' };
+        cm.xp += 18 + (summary.correct || 0) * 3 + (summary.won ? 24 : 8);
+        cm.matches += 1;
+        if (summary.won) cm.wins += 1;
+        account.mastery[summary.fighterId] = cm;
+      }
+      saveLocalAccount(account);
+      emit({ t: 'account_state', account });
+    }
+  }
+
+  function getCachedWorldBoss() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem('qf_worldboss_v1');
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return { cycle: 1, bossId: 'tense_rex', hp: 25000, maxHp: 25000, totalDefeats: 0, topContributors: [], contributorCount: 0, recentHits: [], canClaimChest: false };
+  }
+
+  function requestWorldBoss() {
+    const cached = getCachedWorldBoss();
+    emit({ t: 'world_boss_state', data: cached });
+    if (isServerAvailable()) rawSend({ t: 'get_world_boss', token: authToken });
+    return cached;
+  }
+
+  function claimWorldBossReward() {
+    if (isServerAvailable() && authToken) rawSend({ t: 'claim_world_boss_reward', token: authToken });
+  }
+
+  function teacherResetWorldBoss() {
+    if (isServerAvailable() && teacherToken) rawSend({ t: 'teacher_reset_world_boss' });
   }
 
   return {
@@ -1305,6 +1421,10 @@ QF.Net = (() => {
     buyShopItem,
     equipShopItem,
     recordMatchReward,
+    getCachedWorldBoss,
+    requestWorldBoss,
+    claimWorldBossReward,
+    teacherResetWorldBoss,
     isTeacher: () => Boolean(teacherToken),
     isTeacherAccount: () => Boolean(account && account.isTeacher),
     getTeacherToken: () => teacherToken,

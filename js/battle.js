@@ -195,6 +195,47 @@ QF.Battle = (() => {
     cur.total += 1;
     if (isCorrect) cur.correct += 1;
     s.partStats[code] = cur;
+
+    if (!q || !Array.isArray(q.choices) || !q.choices.length) return;
+    const prompt = cleanMistakePrompt(q);
+    const qKey = String(q.id || prompt || '').slice(0, 80);
+    if (!qKey || !prompt) return;
+    if (!s.questionLog) s.questionLog = {};
+    const qEntry = s.questionLog[qKey] || {
+      id: q.id || '',
+      part: code,
+      pageTag: q.pageTag || '',
+      prompt: prompt.slice(0, 280),
+      correctText: String(q.choices[q.answer] || '').trim().slice(0, 140),
+      correct: 0,
+      wrong: 0,
+      total: 0,
+      rawQuestion: {
+        id: q.id || '',
+        unit: q.unit || '',
+        part: q.part || code,
+        partName: q.partName || '',
+        pageTag: q.pageTag || '',
+        book: q.book || '',
+        exno: q.exno || '',
+        wprompt: q.wprompt || '',
+        hintTag: q.hintTag || '',
+        wordbank: Array.isArray(q.wordbank) ? q.wordbank.slice() : undefined,
+        esent: q.esent,
+        question: q.question,
+        choices: q.choices.slice(),
+        answer: q.answer
+      }
+    };
+    qEntry.total += 1;
+    if (isCorrect) qEntry.correct += 1;
+    else qEntry.wrong += 1;
+    s.questionLog[qKey] = qEntry;
+    if (isCorrect) {
+      if (!Array.isArray(s.masteredIds)) s.masteredIds = [];
+      const mk = String(q.id || prompt);
+      if (mk && !s.masteredIds.includes(mk)) s.masteredIds.push(mk);
+    }
   }
 
   function recordMistake(s, chosenIdx, isTimeout) {
@@ -844,6 +885,8 @@ QF.Battle = (() => {
         awakenActivations: 0,
         eliminatedChoices: [],
         missedQuestions: [],
+        masteredIds: [],
+        questionLog: {},
         partStats: {},
         rawQuestion: null,
         correctCount: 0,
@@ -3380,7 +3423,8 @@ QF.Battle = (() => {
       bossId: match.isBossRaid && match.boss ? match.boss.def.id : '',
       level: accObj ? accObj.level : 0,
       title: accObj ? accObj.titleName : '',
-      partStats: s.partStats || {}
+      partStats: s.partStats || {},
+      questionStats: Object.values(s.questionLog || {}).slice(0, 40)
     });
     if (QF.Net.recordMatchReward) {
       QF.Net.recordMatchReward({
@@ -3390,7 +3434,12 @@ QF.Battle = (() => {
         won: Boolean(won),
         bossCleared: Boolean(bossCleared),
         isBossRaid: Boolean(match.isBossRaid),
-        isExamSprint: Boolean(match.isExamSprint)
+        isExamSprint: Boolean(match.isExamSprint),
+        isMistakeRetry: Boolean(match.isMistakeRetry),
+        fighterId: s.fighter ? s.fighter.id : '',
+        bossDamageDealt: match.isBossRaid ? Math.round(s.damageDealt || 0) : 0,
+        missedItems: (s.missedQuestions || []).slice(0, 25),
+        masteredIds: (s.masteredIds || []).slice(0, 45)
       });
     }
   }
@@ -3435,9 +3484,17 @@ QF.Battle = (() => {
     startMatch({
       isMistakeRetry: true,
       customQuestions: valid.slice(0, 25),
-      topicLabel: `Mistake Notebook Drill (${Math.min(25, valid.length)} Qs)`
+      topicLabel: `Revenge Drill (${Math.min(25, valid.length)} Qs)`
     });
     return true;
+  }
+
+  function startCloudRevengeDrill() {
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const saved = (acc && Array.isArray(acc.mistakes)) ? acc.mistakes : [];
+    const qs = saved.map(m => m && m.rawQuestion).filter(q => q && Array.isArray(q.choices) && q.choices.length >= 2);
+    if (!qs.length) return false;
+    return startMistakeRetry(qs);
   }
 
   function finishBossRaid(victory) {
@@ -4461,6 +4518,8 @@ QF.Battle = (() => {
       awakenActivations: ss.awakenActivations || 0,
       eliminatedChoices: Array.isArray(ss.eliminatedChoices) ? ss.eliminatedChoices.slice() : [],
       missedQuestions: Array.isArray(ss.missedQuestions) ? ss.missedQuestions.slice() : [],
+      masteredIds: [],
+      questionLog: {},
       partStats: {},
       rawQuestion: ss.question || null,
       cosmeticAura: ss.cosmeticAura || 'aura_none',
@@ -4965,6 +5024,7 @@ QF.Battle = (() => {
     startMatch,
     startExamSprint,
     startMistakeRetry,
+    startCloudRevengeDrill,
     getGrammarRuleHint,
     startGuestMatch,
     applyRemoteSnapshot,

@@ -149,6 +149,9 @@ QF.Renderer = (() => {
     if (Array.isArray(QF.BOSSES)) {
       for (const b of QF.BOSSES) {
         if (b && b.sprite) loadImage(b.sprite);
+        if (b && b.sprites) {
+          Object.values(b.sprites).forEach(su => { if (su) loadImage(su); });
+        }
       }
     }
     for (const s of QF.STAGES) {
@@ -1016,17 +1019,47 @@ QF.Renderer = (() => {
   function drawRaidBoss(boss, floorY, spriteHeight, maxWidth, time, availableH) {
     if (!boss || !boss.def) return;
     const def = boss.def;
-    const img = loadImage(def.sprite);
     const isCharging = boss.stunTimer <= 0 && boss.attackTimer > 0 && boss.attackTimer <= 3.5;
     const chargeUrg = isCharging ? Math.min(1, (3.5 - boss.attackTimer) / 3.5) : 0;
     const recoilK = (boss.recoilTimer > 0) ? Math.min(1, boss.recoilTimer / 0.36) : 0;
     const lungeK = (boss.lungeTimer > 0) ? Math.min(1, boss.lungeTimer / 0.48) : 0;
+    const desiredPose = (boss.hp <= 0 || boss.stunTimer > 0)
+      ? 'ko'
+      : (lungeK > 0 || isCharging)
+        ? 'attack'
+        : 'idle';
+    if (!boss._curPose) {
+      boss._curPose = desiredPose;
+      boss._prevPose = desiredPose;
+      boss._poseBlend = 1;
+      boss._lastPoseTs = time;
+    } else if (boss._curPose !== desiredPose) {
+      boss._prevPose = boss._curPose;
+      boss._curPose = desiredPose;
+      boss._poseBlend = 0;
+      boss._lastPoseTs = time;
+    } else if (boss._poseBlend < 1) {
+      const bdt = Math.max(0, Math.min(0.06, time - (boss._lastPoseTs || time)));
+      boss._lastPoseTs = time;
+      boss._poseBlend = Math.min(1, boss._poseBlend + bdt / 0.12);
+    }
+    const resolveBossImg = poseKey => {
+      const sprites = def.sprites || {};
+      const candidate = sprites[poseKey] || sprites.idle || def.sprite;
+      const im = loadImage(candidate);
+      return isImageReady(im) ? im : loadImage(def.sprite);
+    };
+    const img = resolveBossImg(boss._curPose);
+    const prevImg = (boss._poseBlend < 1 && boss._prevPose && boss._prevPose !== boss._curPose)
+      ? resolveBossImg(boss._prevPose)
+      : null;
     const recoilDx = recoilK > 0 ? Math.sin(recoilK * Math.PI) * 28 : 0;
     const lungeDx = lungeK > 0 ? -Math.sin(lungeK * Math.PI) * 48 : 0;
     const chargeJitter = isCharging ? Math.sin(time * 34) * (1.8 + chargeUrg * 2.6) : 0;
     const sx = (boss.x || viewW * 0.75) + recoilDx + lungeDx + chargeJitter;
-    const idleBob = boss.stunTimer > 0 ? 0 : Math.sin(time * 3.4) * 0.8;
-    const sy = floorY + (boss.yOffset || 0) + idleBob * 2 - (recoilK > 0 ? Math.sin(recoilK * Math.PI) * 12 : 0);
+    const breathWave = boss.stunTimer > 0 ? 0 : (Math.sin(time * 2.7) * 0.015 + Math.sin(time * 5.4) * 0.006);
+    const idleBob = boss.stunTimer > 0 ? 0 : Math.sin(time * 3.1) * 1.4;
+    const sy = floorY + (boss.yOffset || 0) + idleBob - (recoilK > 0 ? Math.sin(recoilK * Math.PI) * 12 : 0);
     const bossH = Math.min(availableH * 0.98, spriteHeight * 1.24);
     const gw = bossH * 0.42;
     const gh = bossH * 0.09;
@@ -1067,10 +1100,28 @@ QF.Renderer = (() => {
       else if (lungeK > 0) rot = -lungeK * 0.14;
       else if (isCharging) rot = 0.05 + Math.sin(time * 24) * 0.02;
       if (rot) ctx.rotate(rot);
-      const bScaleX = 1 + (recoilK > 0 ? -0.07 * recoilK : lungeK > 0 ? 0.08 * lungeK : 0);
-      const bScaleY = 1 + (recoilK > 0 ? 0.06 * recoilK : lungeK > 0 ? -0.05 * lungeK : 0);
+      const bScaleX = (1 - breathWave * 0.45) + (recoilK > 0 ? -0.07 * recoilK : lungeK > 0 ? 0.08 * lungeK : 0);
+      const bScaleY = (1 + breathWave) + (recoilK > 0 ? 0.06 * recoilK : lungeK > 0 ? -0.05 * lungeK : 0);
       if (bScaleX !== 1 || bScaleY !== 1) ctx.scale(bScaleX, bScaleY);
-      ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+      const blendAlpha = boss._poseBlend < 1 ? (0.45 + 0.55 * boss._poseBlend) : 1;
+      if (prevImg && isImageReady(prevImg)) {
+        const pAsp = (prevImg.naturalWidth || 500) / (prevImg.naturalHeight || 500);
+        let pH = bossH;
+        let pW = pH * pAsp;
+        if (pW > maxWidth * 1.25) { pW = maxWidth * 1.25; pH = pW / pAsp; }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 0.55 * (1 - boss._poseBlend));
+        ctx.drawImage(prevImg, -pW * 0.5, -pH, pW, pH);
+        ctx.restore();
+      }
+      if (blendAlpha < 0.99) {
+        ctx.save();
+        ctx.globalAlpha = blendAlpha;
+        ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+      }
       if (boss.flash > 0) {
         drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, boss.flash));
       }

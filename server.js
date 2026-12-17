@@ -12,10 +12,12 @@ const ROOT_DIR = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
 const LEADERBOARD_FILE = path.join(DATA_DIR, 'leaderboard.json');
 const ACCOUNTS_FILE = path.join(DATA_DIR, 'accounts.json');
+const WORLDBOSS_FILE = path.join(DATA_DIR, 'worldboss.json');
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const REDIS_KEY = 'qf_hall_of_fame_v1';
 const REDIS_ACCOUNTS_KEY = 'qf_accounts_v1';
+const REDIS_WORLDBOSS_KEY = 'qf_worldboss_v1';
 const GITHUB_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
 const GITHUB_GIST_ID = (process.env.GITHUB_GIST_ID || '').trim();
 let cloudReady = !(REDIS_URL && REDIS_TOKEN) && !(GITHUB_TOKEN && GITHUB_GIST_ID);
@@ -73,6 +75,11 @@ const SHOP_ITEMS = [
   { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, fighterId: 'mrbeast',    name: 'Golden Emperor Heist' },
   { id: 'skin_speed_racer',     kind: 'skin', price: 1200, fighterId: 'ishowspeed', name: 'Cyber-DJ Hyper Racer' },
   { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, fighterId: 'einstein',   name: 'Cosmic Archmage' },
+  { id: 'skin_steven_boss',     kind: 'skin', price: 1600, fighterId: 'stevenhe',   name: 'CEO of Emotional Damage' },
+  { id: 'skin_taylor_goddess',  kind: 'skin', price: 1700, fighterId: 'taylor',     name: 'Starlight Eras Diva' },
+  { id: 'skin_zhuge_cyber',     kind: 'skin', price: 1500, fighterId: 'zhugeliang', name: 'Cyber-Strategist Prime' },
+  { id: 'skin_jensen_overlord', kind: 'skin', price: 1600, fighterId: 'jensen',     name: 'AI Titan Overlord' },
+  { id: 'skin_beethoven_phantom', kind: 'skin', price: 1300, fighterId: 'beethoven', name: 'Phantom Symphony Maestro' },
   { id: 'pet_none',     kind: 'pet',   price: 0,    name: 'No Companion' },
   { id: 'pet_drone',    kind: 'pet',   price: 450,  name: 'Cyber Mini-Drone' },
   { id: 'pet_cat',      kind: 'pet',   price: 550,  name: 'Lucky Maneki Cat' },
@@ -92,6 +99,16 @@ const DEFAULT_VOUCHERS = [
   { id: 'v_shoutout', icon: '📣', title: 'Hall of Fame Shout-Out', cost: 800,  desc: 'Special victory shout-out on the classroom board!' },
   { id: 'v_song',     icon: '🎵', title: 'Pick Class Break Song',  cost: 1200, desc: 'Choose 1 classroom-safe song during break time!' },
   { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',  cost: 2000, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
+];
+
+const WORLD_BOSS_ORDER = ['tense_rex', 'cleopatra', 'tesla', 'equation_hydra'];
+const WORLD_BOSS_MAX_HP = 25000;
+
+const MASTERY_TIERS = [
+  { id: 'mythic', minXp: 600, bonusCoins: 150 },
+  { id: 'gold',   minXp: 300, bonusCoins: 80 },
+  { id: 'silver', minXp: 120, bonusCoins: 0 },
+  { id: 'bronze', minXp: 30,  bonusCoins: 0 }
 ];
 
 const SCHOOL_CLASSES = {
@@ -122,8 +139,22 @@ const MIME_TYPES = {
 const clients = new Set();
 const rooms = new Map();
 const quickQueue = [];
-let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
+let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, questionStats: {}, updatedAt: Date.now() };
 let accountsState = { users: {}, sessions: {}, vouchers: DEFAULT_VOUCHERS.map(v => ({ ...v })), redemptions: [], updatedAt: Date.now() };
+let worldBossState = {
+  cycle: 1,
+  bossId: WORLD_BOSS_ORDER[0],
+  hp: WORLD_BOSS_MAX_HP,
+  maxHp: WORLD_BOSS_MAX_HP,
+  totalDefeats: 0,
+  contributors: {},
+  recentHits: [],
+  lastClearedCycle: 0,
+  lastClearedBossId: '',
+  lastClearedContributors: [],
+  claimedCycleByUser: {},
+  updatedAt: Date.now()
+};
 
 const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
 
@@ -188,6 +219,227 @@ function buildAnalyticsList(map) {
     })
     .filter(item => item.total > 0)
     .sort((a, b) => (a.accuracy - b.accuracy) || (b.total - a.total) || a.part.localeCompare(b.part));
+}
+
+function getMasteryTier(xp) {
+  const n = Math.max(0, Number(xp) || 0);
+  for (const t of MASTERY_TIERS) {
+    if (n >= t.minXp) return t.id;
+  }
+  return 'none';
+}
+
+function awardFighterMastery(user, fighterId, xpGain, won) {
+  const fId = String(fighterId || '').replace(/[^a-z0-9_]/gi, '').slice(0, 24);
+  if (!user || !fId || xpGain <= 0) return null;
+  if (!user.mastery || typeof user.mastery !== 'object') user.mastery = {};
+  const cur = user.mastery[fId] || { xp: 0, wins: 0, matches: 0, tier: 'none' };
+  const prevTier = getMasteryTier(cur.xp || 0);
+  cur.xp = Math.min(99999, Math.max(0, Number(cur.xp) || 0) + xpGain);
+  cur.matches = (Number(cur.matches) || 0) + 1;
+  if (won) cur.wins = (Number(cur.wins) || 0) + 1;
+  const newTier = getMasteryTier(cur.xp);
+  cur.tier = newTier;
+  let tierUpBonusCoins = 0;
+  if (prevTier !== newTier) {
+    const order = ['none', 'bronze', 'silver', 'gold', 'mythic'];
+    const pIdx = order.indexOf(prevTier);
+    const nIdx = order.indexOf(newTier);
+    if (nIdx > pIdx) {
+      const tierDef = MASTERY_TIERS.find(t => t.id === newTier);
+      if (tierDef && tierDef.bonusCoins > 0) tierUpBonusCoins = tierDef.bonusCoins;
+    }
+  }
+  if (tierUpBonusCoins > 0) user.coins = (user.coins || 0) + tierUpBonusCoins;
+  user.mastery[fId] = cur;
+  return {
+    fighterId: fId,
+    xpGain,
+    totalXp: cur.xp,
+    prevTier,
+    newTier,
+    tierUpBonusCoins
+  };
+}
+
+function sanitizeRawQuestion(rq) {
+  if (!rq || typeof rq !== 'object' || !Array.isArray(rq.choices) || rq.choices.length < 2 || rq.choices.length > 4) return null;
+  const ans = Number(rq.answer);
+  if (!Number.isInteger(ans) || ans < 0 || ans >= rq.choices.length) return null;
+  const choices = rq.choices.map(c => String(c || '').trim().slice(0, 140));
+  if (choices.some(c => !c)) return null;
+  return {
+    id: String(rq.id || '').trim().slice(0, 48),
+    unit: String(rq.unit || '').trim().slice(0, 16),
+    part: String(rq.part || '').trim().slice(0, 16),
+    partName: String(rq.partName || '').trim().slice(0, 64),
+    pageTag: String(rq.pageTag || '').trim().slice(0, 48),
+    book: String(rq.book || '').trim().slice(0, 48),
+    exno: String(rq.exno || '').trim().slice(0, 16),
+    wprompt: String(rq.wprompt || '').trim().slice(0, 180),
+    hintTag: String(rq.hintTag || '').trim().slice(0, 64),
+    wordbank: Array.isArray(rq.wordbank) ? rq.wordbank.map(w => String(w).slice(0, 40)).slice(0, 16) : undefined,
+    esent: rq.esent ? String(rq.esent).slice(0, 320) : undefined,
+    question: rq.question ? String(rq.question).slice(0, 320) : undefined,
+    choices,
+    answer: ans
+  };
+}
+
+function sanitizeMistakeItem(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const rq = sanitizeRawQuestion(raw.rawQuestion);
+  if (!rq) return null;
+  const prompt = String(raw.prompt || rq.esent || rq.question || '').trim().slice(0, 320);
+  if (!prompt) return null;
+  return {
+    id: String(raw.id || rq.id || '').trim().slice(0, 48),
+    part: String(raw.part || rq.part || '').trim().slice(0, 16),
+    partName: String(raw.partName || rq.partName || '').trim().slice(0, 64),
+    pageTag: String(raw.pageTag || rq.pageTag || '').trim().slice(0, 48),
+    prompt,
+    correctText: String(raw.correctText || rq.choices[rq.answer] || '').trim().slice(0, 140),
+    chosenText: String(raw.chosenText || 'Missed').trim().slice(0, 140),
+    ruleHint: String(raw.ruleHint || '').trim().slice(0, 180),
+    missCount: clampInt(raw.missCount || 1, 1, 999),
+    lastMissedAt: Number(raw.lastMissedAt) || Date.now(),
+    rawQuestion: rq
+  };
+}
+
+function normalizeQuestionStatsState(rawQs) {
+  const out = {};
+  if (!rawQs || typeof rawQs !== 'object') return out;
+  for (const [k, v] of Object.entries(rawQs)) {
+    const key = String(k || '').trim().slice(0, 80);
+    if (!key || !v || typeof v !== 'object') continue;
+    const total = Math.max(0, Math.round(Number(v.total) || 0));
+    const wrong = Math.max(0, Math.min(total || 99999, Math.round(Number(v.wrong) || 0)));
+    if (total <= 0 && wrong <= 0) continue;
+    const byClass = {};
+    if (v.byClass && typeof v.byClass === 'object') {
+      for (const cls of ALL_CLASSES) {
+        const cv = v.byClass[cls];
+        if (!cv || typeof cv !== 'object') continue;
+        const ct = Math.max(0, Math.round(Number(cv.total) || 0));
+        const cw = Math.max(0, Math.min(ct || 99999, Math.round(Number(cv.wrong) || 0)));
+        if (ct > 0) byClass[cls] = { wrong: cw, total: ct };
+      }
+    }
+    const cleanRq = sanitizeRawQuestion(v.rawQuestion);
+    out[key] = {
+      id: String(v.id || '').slice(0, 48),
+      part: String(v.part || '').slice(0, 16),
+      pageTag: String(v.pageTag || '').slice(0, 48),
+      prompt: String(v.prompt || '').slice(0, 280),
+      correctText: String(v.correctText || '').slice(0, 140),
+      wrong,
+      total: Math.max(wrong, total),
+      byClass,
+      rawQuestion: cleanRq || undefined
+    };
+  }
+  return out;
+}
+
+function mergeQuestionStats(rawList, origCls, streamCls) {
+  if (!Array.isArray(rawList) || !rawList.length) return;
+  if (!leaderboardState.questionStats || typeof leaderboardState.questionStats !== 'object') {
+    leaderboardState.questionStats = {};
+  }
+  const map = leaderboardState.questionStats;
+  for (const item of rawList.slice(0, 45)) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '').trim().slice(0, 48);
+    const prompt = String(item.prompt || '').trim().slice(0, 280);
+    const key = (id || prompt).slice(0, 80);
+    if (!key || !prompt) continue;
+    const addTotal = clampInt(item.total !== undefined ? item.total : ((Number(item.correct) || 0) + (Number(item.wrong) || 0)), 0, 50);
+    const addWrong = clampInt(item.wrong || 0, 0, addTotal);
+    if (addTotal <= 0) continue;
+    const cleanRq = sanitizeRawQuestion(item.rawQuestion);
+    const cur = map[key] || {
+      id,
+      part: String(item.part || '').trim().slice(0, 16),
+      pageTag: String(item.pageTag || '').trim().slice(0, 48),
+      prompt,
+      correctText: String(item.correctText || '').trim().slice(0, 140),
+      wrong: 0,
+      total: 0,
+      byClass: {},
+      rawQuestion: cleanRq || undefined
+    };
+    if (!cur.rawQuestion && cleanRq) cur.rawQuestion = cleanRq;
+    if (!cur.correctText && item.correctText) cur.correctText = String(item.correctText).trim().slice(0, 140);
+    if (!cur.part && item.part) cur.part = String(item.part).trim().slice(0, 16);
+    if (!cur.pageTag && item.pageTag) cur.pageTag = String(item.pageTag).trim().slice(0, 48);
+    cur.wrong += addWrong;
+    cur.total += addTotal;
+    if (!cur.byClass) cur.byClass = {};
+    [origCls, streamCls].filter(Boolean).forEach((cls, idx, arr) => {
+      if (idx > 0 && cls === arr[0]) return;
+      const cCur = cur.byClass[cls] || { wrong: 0, total: 0 };
+      cCur.wrong += addWrong;
+      cCur.total += addTotal;
+      cur.byClass[cls] = cCur;
+    });
+    map[key] = cur;
+  }
+  const keys = Object.keys(map);
+  if (keys.length > 120) {
+    keys.sort((a, b) => (map[b].wrong - map[a].wrong) || ((map[b].total ? map[b].wrong / map[b].total : 0) - (map[a].total ? map[a].wrong / map[a].total : 0)));
+    keys.slice(120).forEach(k => delete map[k]);
+  }
+}
+
+function buildTopMissedList(qsMap, clsFilter = 'all', limit = 15) {
+  if (!qsMap || typeof qsMap !== 'object') return [];
+  const out = [];
+  for (const [key, q] of Object.entries(qsMap)) {
+    if (!q || typeof q !== 'object') continue;
+    const src = clsFilter === 'all' ? q : (q.byClass && q.byClass[clsFilter]);
+    if (!src) continue;
+    const wrong = Math.max(0, Number(src.wrong) || 0);
+    const total = Math.max(wrong, Number(src.total) || 0);
+    if (wrong <= 0 || total <= 0) continue;
+    out.push({
+      key,
+      id: q.id || '',
+      part: q.part || '',
+      pageTag: q.pageTag || '',
+      prompt: q.prompt || '',
+      correctText: q.correctText || '',
+      wrong,
+      total,
+      missRate: Math.round((wrong / total) * 100),
+      rawQuestion: q.rawQuestion || null
+    });
+  }
+  return out
+    .sort((a, b) => (b.wrong - a.wrong) || (b.missRate - a.missRate) || (b.total - a.total))
+    .slice(0, limit);
+}
+
+function buildPartMatrix(byClassMap) {
+  const partSet = new Set();
+  const byCls = (byClassMap && typeof byClassMap === 'object') ? byClassMap : {};
+  ALL_CLASSES.forEach(cls => {
+    Object.keys(byCls[cls] || {}).forEach(p => partSet.add(p));
+  });
+  const parts = Array.from(partSet).sort();
+  const buildRows = classList => parts.map(part => {
+    const cells = {};
+    classList.forEach(cls => {
+      const st = byCls[cls] && byCls[cls][part];
+      cells[cls] = (st && st.total > 0) ? Math.round((Math.min(st.total, st.correct || 0) / st.total) * 100) : null;
+    });
+    return { part, cells };
+  });
+  return {
+    parts,
+    original: buildRows(SCHOOL_CLASSES.original),
+    streaming: buildRows(SCHOOL_CLASSES.streaming)
+  };
 }
 
 function clampInt(val, min, max) {
@@ -302,7 +554,8 @@ function scheduleGithubGistSave() {
       const bodyStr = JSON.stringify({
         files: {
           'qf_leaderboard.json': { content: JSON.stringify(leaderboardState) },
-          'qf_accounts.json': { content: JSON.stringify(accountsState) }
+          'qf_accounts.json': { content: JSON.stringify(accountsState) },
+          'qf_worldboss.json': { content: JSON.stringify(worldBossState) }
         }
       });
       const req = https.request(`https://api.github.com/gists/${encodeURIComponent(GITHUB_GIST_ID)}`, {
@@ -361,12 +614,149 @@ function loadLeaderboard() {
           players: parsed.players,
           totalMatches: Number(parsed.totalMatches) || 0,
           partStats: normalizePartStatsState(parsed.partStats),
+          questionStats: normalizeQuestionStatsState(parsed.questionStats),
           updatedAt: Number(parsed.updatedAt) || Date.now()
         };
       }
     }
   } catch (_) {}
 }
+
+function normalizeWorldBossState(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const maxHp = clampInt(raw.maxHp || WORLD_BOSS_MAX_HP, 5000, 200000);
+  const bossId = WORLD_BOSS_ORDER.includes(raw.bossId) ? raw.bossId : WORLD_BOSS_ORDER[0];
+  return {
+    cycle: Math.max(1, clampInt(raw.cycle || 1, 1, 9999)),
+    bossId,
+    hp: clampInt(raw.hp !== undefined ? raw.hp : maxHp, 0, maxHp),
+    maxHp,
+    totalDefeats: Math.max(0, clampInt(raw.totalDefeats || 0, 0, 99999)),
+    contributors: (raw.contributors && typeof raw.contributors === 'object') ? raw.contributors : {},
+    recentHits: Array.isArray(raw.recentHits) ? raw.recentHits.slice(0, 10) : [],
+    lastClearedCycle: Math.max(0, clampInt(raw.lastClearedCycle || 0, 0, 9999)),
+    lastClearedBossId: WORLD_BOSS_ORDER.includes(raw.lastClearedBossId) ? raw.lastClearedBossId : '',
+    lastClearedContributors: Array.isArray(raw.lastClearedContributors) ? raw.lastClearedContributors.slice(0, 300) : [],
+    claimedCycleByUser: (raw.claimedCycleByUser && typeof raw.claimedCycleByUser === 'object') ? raw.claimedCycleByUser : {},
+    updatedAt: Number(raw.updatedAt) || Date.now()
+  };
+}
+
+function loadWorldBoss() {
+  try {
+    if (fs.existsSync(WORLDBOSS_FILE)) {
+      const parsed = normalizeWorldBossState(JSON.parse(fs.readFileSync(WORLDBOSS_FILE, 'utf8')));
+      if (parsed) worldBossState = parsed;
+    }
+  } catch (_) {}
+}
+
+function saveWorldBoss() {
+  worldBossState.updatedAt = Date.now();
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(WORLDBOSS_FILE, JSON.stringify(worldBossState, null, 2), 'utf8');
+  } catch (_) {}
+  if (!cloudReady) return;
+  if (REDIS_URL && REDIS_TOKEN) {
+    upstashRequest('/', JSON.stringify(['SET', REDIS_WORLDBOSS_KEY, JSON.stringify(worldBossState)]));
+  }
+  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
+    scheduleGithubGistSave();
+  }
+}
+
+function applyRemoteWorldBoss(remote) {
+  const norm = normalizeWorldBossState(remote);
+  if (!norm) return;
+  const shouldUse = (norm.totalDefeats > (worldBossState.totalDefeats || 0)) ||
+    (norm.cycle > (worldBossState.cycle || 1)) ||
+    (norm.cycle === (worldBossState.cycle || 1) && norm.hp < (worldBossState.hp || WORLD_BOSS_MAX_HP)) ||
+    (Object.keys(norm.contributors || {}).length > Object.keys(worldBossState.contributors || {}).length);
+  if (shouldUse) {
+    worldBossState = norm;
+    try {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+      fs.writeFileSync(WORLDBOSS_FILE, JSON.stringify(worldBossState, null, 2), 'utf8');
+    } catch (_) {}
+  }
+}
+
+function buildWorldBossPayload(userKey = '') {
+  const contributorsList = Object.entries(worldBossState.contributors || {})
+    .map(([k, v]) => ({
+      userKey: k,
+      name: (v && v.name) || 'HERO',
+      className: (v && v.className) || 'Junior 1A',
+      damage: (v && v.damage) || 0,
+      hits: (v && v.hits) || 1
+    }))
+    .sort((a, b) => b.damage - a.damage)
+    .slice(0, 10);
+  const canClaimChest = Boolean(
+    userKey &&
+    worldBossState.lastClearedCycle > 0 &&
+    Array.isArray(worldBossState.lastClearedContributors) &&
+    worldBossState.lastClearedContributors.includes(userKey) &&
+    Number((worldBossState.claimedCycleByUser || {})[userKey] || 0) < worldBossState.lastClearedCycle
+  );
+  return {
+    cycle: worldBossState.cycle || 1,
+    bossId: worldBossState.bossId || WORLD_BOSS_ORDER[0],
+    hp: Math.max(0, Number(worldBossState.hp) || 0),
+    maxHp: Math.max(1000, Number(worldBossState.maxHp) || WORLD_BOSS_MAX_HP),
+    totalDefeats: worldBossState.totalDefeats || 0,
+    topContributors: contributorsList,
+    contributorCount: Object.keys(worldBossState.contributors || {}).length,
+    recentHits: (worldBossState.recentHits || []).slice(0, 8),
+    lastClearedCycle: worldBossState.lastClearedCycle || 0,
+    lastClearedBossId: worldBossState.lastClearedBossId || '',
+    canClaimChest
+  };
+}
+
+function broadcastWorldBoss() {
+  for (const c of clients) {
+    sendJson(c, { t: 'world_boss_state', data: buildWorldBossPayload(c.accountKey || '') });
+  }
+}
+
+function damageWorldBoss(user, userKey, dmgAmount) {
+  const worldDmg = clampInt(dmgAmount, 10, 4000);
+  if (worldDmg <= 0) return null;
+  worldBossState.hp = Math.max(0, (Number(worldBossState.hp) || WORLD_BOSS_MAX_HP) - worldDmg);
+  if (!worldBossState.contributors) worldBossState.contributors = {};
+  const uName = (user && user.username) || 'HERO';
+  const uCls = (user && user.className) || 'Junior 1A';
+  const prev = (userKey && worldBossState.contributors[userKey]) || { name: uName, className: uCls, damage: 0, hits: 0 };
+  prev.name = uName;
+  prev.className = uCls;
+  prev.damage = (Number(prev.damage) || 0) + worldDmg;
+  prev.hits = (Number(prev.hits) || 0) + 1;
+  if (userKey) worldBossState.contributors[userKey] = prev;
+  if (!Array.isArray(worldBossState.recentHits)) worldBossState.recentHits = [];
+  worldBossState.recentHits.unshift({ name: uName, className: uCls, damage: worldDmg, ts: Date.now() });
+  if (worldBossState.recentHits.length > 8) worldBossState.recentHits.length = 8;
+
+  let worldDefeated = false;
+  if (worldBossState.hp <= 0) {
+    worldDefeated = true;
+    worldBossState.totalDefeats = (Number(worldBossState.totalDefeats) || 0) + 1;
+    worldBossState.lastClearedCycle = worldBossState.cycle || 1;
+    worldBossState.lastClearedBossId = worldBossState.bossId || WORLD_BOSS_ORDER[0];
+    worldBossState.lastClearedContributors = Object.keys(worldBossState.contributors).slice(0, 300);
+    worldBossState.cycle = (Number(worldBossState.cycle) || 1) + 1;
+    const idx = WORLD_BOSS_ORDER.indexOf(worldBossState.bossId);
+    worldBossState.bossId = WORLD_BOSS_ORDER[(idx + 1) % WORLD_BOSS_ORDER.length];
+    worldBossState.hp = worldBossState.maxHp || WORLD_BOSS_MAX_HP;
+    worldBossState.contributors = {};
+  }
+  saveWorldBoss();
+  broadcastWorldBoss();
+  return { worldDmg, worldDefeated, cycle: worldBossState.cycle };
+}
+
+loadWorldBoss();
 
 function saveLeaderboard() {
   try {
@@ -473,6 +863,9 @@ function recordScore(raw) {
     mergePartStats(leaderboardState.partStats.byClass[cls], raw.partStats);
     if (streamCls !== cls) mergePartStats(leaderboardState.partStats.byClass[streamCls], raw.partStats);
   }
+  if (Array.isArray(raw.questionStats) && raw.questionStats.length) {
+    mergeQuestionStats(raw.questionStats, cls, streamCls);
+  }
 
   const keys = Object.keys(leaderboardState.players);
   if (keys.length > 300) {
@@ -529,9 +922,12 @@ function buildLeaderboardPayload() {
     .slice(0, 100);
 
   const ps = leaderboardState.partStats || { all: {}, byClass: {} };
+  const qs = leaderboardState.questionStats || {};
   const byClassAnalytics = {};
+  const topMissedByClass = {};
   for (const c of ALL_CLASSES) {
     byClassAnalytics[c] = buildAnalyticsList(ps.byClass && ps.byClass[c]);
+    topMissedByClass[c] = buildTopMissedList(qs, c, 10);
   }
 
   return {
@@ -542,7 +938,10 @@ function buildLeaderboardPayload() {
     players,
     analytics: {
       all: buildAnalyticsList(ps.all),
-      byClass: byClassAnalytics
+      byClass: byClassAnalytics,
+      topMissed: buildTopMissedList(qs, 'all', 15),
+      topMissedByClass,
+      matrix: buildPartMatrix(ps.byClass)
     },
     totalMatches: leaderboardState.totalMatches || 0,
     updatedAt: leaderboardState.updatedAt || Date.now()
@@ -601,7 +1000,7 @@ function teacherDeletePlayer(key) {
 }
 
 function teacherResetLeaderboard() {
-  leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, updatedAt: Date.now() };
+  leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, questionStats: {}, updatedAt: Date.now() };
   saveLeaderboard();
   return true;
 }
@@ -714,6 +1113,8 @@ function ensureDailyState(user) {
     if (!user.ownedItems.includes(defId)) user.ownedItems.push(defId);
   });
   if (!Array.isArray(user.badges)) user.badges = [];
+  if (!Array.isArray(user.mistakes)) user.mistakes = [];
+  if (!user.mastery || typeof user.mastery !== 'object') user.mastery = {};
   if (!user.equippedAura) user.equippedAura = 'aura_none';
   if (!user.equippedTitle) user.equippedTitle = 'title_rookie';
   if (!user.equippedSkin) user.equippedSkin = 'skin_classic';
@@ -731,7 +1132,7 @@ function ensureTeacherAccount() {
   const today = getSchoolDateStr(0);
   const prev = accountsState.users[TEACHER_KEY];
   const allItemIds = SHOP_ITEMS.map(x => x.id);
-  const allBadges = ['first_win', 'perfect_sprint', 'boss_slayer', 'combo_king', 'streak_3', 'streak_7'];
+  const allBadges = ['first_win', 'perfect_sprint', 'boss_slayer', 'combo_king', 'streak_3', 'streak_7', 'mistake_crusher', 'world_boss_hero'];
   const user = prev || {
     username: TEACHER_USER,
     role: 'teacher',
@@ -850,6 +1251,9 @@ function serializeAccount(user) {
     equippedFinisher: user.equippedFinisher || 'fin_classic',
     titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
     badges: user.badges.slice(),
+    mistakes: Array.isArray(user.mistakes) ? user.mistakes.slice(0, 40) : [],
+    mistakeCount: Array.isArray(user.mistakes) ? user.mistakes.length : 0,
+    mastery: (user.mastery && typeof user.mastery === 'object') ? user.mastery : {},
     stats: user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
   };
 }
@@ -922,6 +1326,7 @@ function applyRemoteLeaderboard(remote) {
       players: remote.players,
       totalMatches: Number(remote.totalMatches) || 0,
       partStats: normalizePartStatsState(remote.partStats),
+      questionStats: normalizeQuestionStatsState(remote.questionStats),
       updatedAt: Number(remote.updatedAt) || Date.now()
     };
     try {
@@ -990,6 +1395,19 @@ function loadCloudStateAsync() {
           done();
         });
       }));
+      tasks.push(new Promise(done => {
+        upstashRequest('/get/' + encodeURIComponent(REDIS_WORLDBOSS_KEY), null, (err, raw) => {
+          if (!err && raw) {
+            try {
+              const resObj = JSON.parse(raw);
+              if (resObj && typeof resObj.result === 'string' && resObj.result) {
+                applyRemoteWorldBoss(JSON.parse(resObj.result));
+              }
+            } catch (_) {}
+          }
+          done();
+        });
+      }));
     } else if (GITHUB_TOKEN && GITHUB_GIST_ID) {
       tasks.push(new Promise(done => {
         githubGistGet((err, gist) => {
@@ -1001,6 +1419,10 @@ function loadCloudStateAsync() {
             try {
               const acFile = gist.files['qf_accounts.json'];
               if (acFile && acFile.content) applyRemoteAccounts(JSON.parse(acFile.content));
+            } catch (_) {}
+            try {
+              const wbFile = gist.files['qf_worldboss.json'];
+              if (wbFile && wbFile.content) applyRemoteWorldBoss(JSON.parse(wbFile.content));
             } catch (_) {}
           }
           done();
@@ -1014,52 +1436,58 @@ function loadCloudStateAsync() {
   });
 }
 
-function canonicalVaultPayload(u, ts) {
+function canonicalVaultPayload(u, ts, version = 2) {
+  const ver = version === 1 ? 1 : 2;
+  const body = {
+    username: String(u.username || ''),
+    salt: String(u.salt || ''),
+    pinHash: String(u.pinHash || ''),
+    classNo: sanitizeClassNo(u.classNo),
+    className: String(u.className || 'Junior 1A'),
+    streamClass: String(u.streamClass || 'J1 Class 1'),
+    level: Math.max(1, Number(u.level) || 1),
+    xp: Math.max(0, Number(u.xp) || 0),
+    coins: Math.max(0, Number(u.coins) || 0),
+    loginStreak: Math.max(1, Number(u.loginStreak) || 1),
+    lastLoginDate: String(u.lastLoginDate || ''),
+    dailyClaimedDate: String(u.dailyClaimedDate || ''),
+    dailyMatchesCount: Math.max(0, Number(u.dailyMatchesCount) || 0),
+    missionsDate: String(u.missionsDate || ''),
+    missions: (u.missions && typeof u.missions === 'object') ? u.missions : {},
+    ownedItems: Array.isArray(u.ownedItems) ? u.ownedItems.slice() : ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
+    equippedAura: String(u.equippedAura || 'aura_none'),
+    equippedTitle: String(u.equippedTitle || 'title_rookie'),
+    equippedSkin: String(u.equippedSkin || 'skin_classic'),
+    equippedSkins: (u.equippedSkins && typeof u.equippedSkins === 'object') ? { ...u.equippedSkins } : {},
+    equippedPet: String(u.equippedPet || 'pet_none'),
+    equippedFinisher: String(u.equippedFinisher || 'fin_classic'),
+    badges: Array.isArray(u.badges) ? u.badges.slice() : []
+  };
+  if (ver === 2) {
+    body.mistakes = Array.isArray(u.mistakes) ? u.mistakes.slice(0, 40) : [];
+    body.mastery = (u.mastery && typeof u.mastery === 'object') ? u.mastery : {};
+  }
+  body.stats = (u.stats && typeof u.stats === 'object') ? u.stats : { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 };
+  body.createdAt = Number(u.createdAt) || Date.now();
   return {
-    v: 1,
-    u: {
-      username: String(u.username || ''),
-      salt: String(u.salt || ''),
-      pinHash: String(u.pinHash || ''),
-      classNo: sanitizeClassNo(u.classNo),
-      className: String(u.className || 'Junior 1A'),
-      streamClass: String(u.streamClass || 'J1 Class 1'),
-      level: Math.max(1, Number(u.level) || 1),
-      xp: Math.max(0, Number(u.xp) || 0),
-      coins: Math.max(0, Number(u.coins) || 0),
-      loginStreak: Math.max(1, Number(u.loginStreak) || 1),
-      lastLoginDate: String(u.lastLoginDate || ''),
-      dailyClaimedDate: String(u.dailyClaimedDate || ''),
-      dailyMatchesCount: Math.max(0, Number(u.dailyMatchesCount) || 0),
-      missionsDate: String(u.missionsDate || ''),
-      missions: (u.missions && typeof u.missions === 'object') ? u.missions : {},
-      ownedItems: Array.isArray(u.ownedItems) ? u.ownedItems.slice() : ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'],
-      equippedAura: String(u.equippedAura || 'aura_none'),
-      equippedTitle: String(u.equippedTitle || 'title_rookie'),
-      equippedSkin: String(u.equippedSkin || 'skin_classic'),
-      equippedSkins: (u.equippedSkins && typeof u.equippedSkins === 'object') ? { ...u.equippedSkins } : {},
-      equippedPet: String(u.equippedPet || 'pet_none'),
-      equippedFinisher: String(u.equippedFinisher || 'fin_classic'),
-      badges: Array.isArray(u.badges) ? u.badges.slice() : [],
-      stats: (u.stats && typeof u.stats === 'object') ? u.stats : { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 },
-      createdAt: Number(u.createdAt) || Date.now()
-    },
+    v: ver,
+    u: body,
     ts: Number(ts) || Date.now()
   };
 }
 
 function buildAccountVault(user) {
   if (!user || user.role === 'teacher') return null;
-  const payload = canonicalVaultPayload(user, Date.now());
+  const payload = canonicalVaultPayload(user, Date.now(), 2);
   const sig = crypto.createHmac('sha256', VAULT_SECRET).update(JSON.stringify(payload)).digest('hex');
   return { ...payload, sig };
 }
 
 function verifyAccountVault(vault) {
-  if (!vault || typeof vault !== 'object' || vault.v !== 1 || !vault.u || typeof vault.u !== 'object' || typeof vault.sig !== 'string') {
+  if (!vault || typeof vault !== 'object' || (vault.v !== 1 && vault.v !== 2) || !vault.u || typeof vault.u !== 'object' || typeof vault.sig !== 'string') {
     return false;
   }
-  const payload = canonicalVaultPayload(vault.u, vault.ts);
+  const payload = canonicalVaultPayload(vault.u, vault.ts, vault.v);
   const expected = crypto.createHmac('sha256', VAULT_SECRET).update(JSON.stringify(payload)).digest('hex');
   const a = Buffer.from(expected, 'utf8');
   const b = Buffer.from(vault.sig, 'utf8');
@@ -1437,7 +1865,7 @@ function handleWsMessage(client, rawText) {
       sendJson(client, { t: 'auth_invalid' });
       return;
     }
-    const vu = canonicalVaultPayload(msg.vault.u, msg.vault.ts).u;
+    const vu = canonicalVaultPayload(msg.vault.u, msg.vault.ts, msg.vault.v).u;
     const userKey = String(vu.username || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
     if (!userKey || userKey === TEACHER_KEY || RESERVED_TEACHER_NAMES.has(userKey) || !vu.salt || !vu.pinHash) {
       sendJson(client, { t: 'auth_invalid' });
@@ -1460,6 +1888,32 @@ function handleWsMessage(client, rawText) {
       user.ownedItems = Array.from(itemSet);
       const badgeSet = new Set([...(user.badges || []), ...(vu.badges || [])]);
       user.badges = Array.from(badgeSet);
+      if (Array.isArray(vu.mistakes) && vu.mistakes.length) {
+        const curIds = new Set((user.mistakes || []).map(m => m && (m.id || m.prompt)));
+        const mergedM = Array.isArray(user.mistakes) ? user.mistakes.slice() : [];
+        for (const m of vu.mistakes) {
+          const cleanM = sanitizeMistakeItem(m);
+          if (cleanM && !curIds.has(cleanM.id || cleanM.prompt)) {
+            mergedM.push(cleanM);
+            curIds.add(cleanM.id || cleanM.prompt);
+          }
+        }
+        user.mistakes = mergedM.slice(0, 40);
+      }
+      if (vu.mastery && typeof vu.mastery === 'object') {
+        if (!user.mastery || typeof user.mastery !== 'object') user.mastery = {};
+        for (const [fid, vm] of Object.entries(vu.mastery)) {
+          if (!vm || typeof vm !== 'object') continue;
+          const curM = user.mastery[fid] || { xp: 0, wins: 0, matches: 0, tier: 'none' };
+          const bestXp = Math.max(Number(curM.xp) || 0, Number(vm.xp) || 0);
+          user.mastery[fid] = {
+            xp: bestXp,
+            wins: Math.max(Number(curM.wins) || 0, Number(vm.wins) || 0),
+            matches: Math.max(Number(curM.matches) || 0, Number(vm.matches) || 0),
+            tier: getMasteryTier(bestXp)
+          };
+        }
+      }
       user.stats = {
         matches: Math.max(Number(user.stats && user.stats.matches) || 0, Number(vu.stats && vu.stats.matches) || 0),
         wins: Math.max(Number(user.stats && user.stats.wins) || 0, Number(vu.stats && vu.stats.wins) || 0),
@@ -1788,10 +2242,67 @@ function handleWsMessage(client, rawText) {
     let earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
     const luckyCatBonus = user.equippedPet === 'pet_cat' ? Math.max(2, Math.round(earnCoins * 0.15)) : 0;
     earnCoins += luckyCatBonus;
-    const earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0), 12, 320);
+    let earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0), 12, 320);
+
+    // Cloud Mistake Bank merge + Revenge clearing bonus
+    if (!Array.isArray(user.mistakes)) user.mistakes = [];
+    const missedIn = Array.isArray(sm.missedItems) ? sm.missedItems.slice(0, 25) : [];
+    for (const rawM of missedIn) {
+      const m = sanitizeMistakeItem(rawM);
+      if (!m) continue;
+      const mKey = m.id || m.prompt;
+      const idx = user.mistakes.findIndex(x => (x && (x.id || x.prompt)) === mKey);
+      if (idx !== -1) {
+        user.mistakes[idx].missCount = Math.min(999, (Number(user.mistakes[idx].missCount) || 1) + 1);
+        user.mistakes[idx].lastMissedAt = Date.now();
+        user.mistakes[idx].chosenText = m.chosenText;
+      } else {
+        user.mistakes.unshift(m);
+      }
+    }
+    const masteredSet = new Set(
+      (Array.isArray(sm.masteredIds) ? sm.masteredIds : [])
+        .map(x => String(x || '').trim())
+        .filter(Boolean)
+        .slice(0, 50)
+    );
+    let revengeCleared = 0;
+    if (masteredSet.size > 0 && user.mistakes.length) {
+      const kept = [];
+      for (const m of user.mistakes) {
+        const k1 = m && m.id ? String(m.id) : '';
+        const k2 = m && m.prompt ? String(m.prompt) : '';
+        if ((k1 && masteredSet.has(k1)) || (k2 && masteredSet.has(k2))) {
+          revengeCleared++;
+        } else {
+          kept.push(m);
+        }
+      }
+      user.mistakes = kept;
+    }
+    if (user.mistakes.length > 40) user.mistakes.length = 40;
+
+    let revengeBonusCoins = 0;
+    let revengeBonusXp = 0;
+    if (Boolean(sm.isMistakeRetry) && revengeCleared > 0) {
+      revengeBonusCoins = Math.min(60, revengeCleared * 8);
+      revengeBonusXp = Math.min(90, revengeCleared * 12);
+      earnCoins += revengeBonusCoins;
+      earnXp += revengeBonusXp;
+    }
 
     user.coins = (user.coins || 0) + earnCoins;
     const xpRes = applyAccountXp(user, earnXp);
+
+    // Fighter Mastery progression
+    const masteryXpGain = clampInt(18 + correct * 3 + (won ? 24 : 8) + (bossCleared ? 25 : 0), 10, 120);
+    const masteryDelta = sm.fighterId ? awardFighterMastery(user, sm.fighterId, masteryXpGain, won) : null;
+
+    // School-Wide World Boss damage contribution
+    let worldBossHit = null;
+    if (isBossRaid && Number(sm.bossDamageDealt) > 0 && user.role !== 'teacher') {
+      worldBossHit = damageWorldBoss(user, client.accountKey || '', Math.round(Number(sm.bossDamageDealt) * 10));
+    }
 
     user.stats = user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 };
     user.stats.matches += 1;
@@ -1825,16 +2336,21 @@ function handleWsMessage(client, rawText) {
     if (isExamSprint && acc >= 90 && total >= 10) grantBadge('perfect_sprint');
     if (bossCleared) grantBadge('boss_slayer');
     if (maxCombo >= 8) grantBadge('combo_king');
+    if (Boolean(sm.isMistakeRetry) && revengeCleared >= 5) grantBadge('mistake_crusher');
 
     saveAccounts();
     sendJson(client, {
       t: 'match_reward',
       delta: {
-        coins: earnCoins + xpRes.bonusCoins,
+        coins: earnCoins + xpRes.bonusCoins + ((masteryDelta && masteryDelta.tierUpBonusCoins) || 0),
         luckyCatBonus,
+        revengeBonusCoins,
+        revengeCleared,
         levelBonusCoins: xpRes.bonusCoins,
         xp: earnXp,
         levelsGained: xpRes.levelsGained,
+        masteryDelta,
+        worldBossHit,
         newBadges,
         ratePct,
         dailyMatches: user.dailyMatchesCount
@@ -2135,9 +2651,20 @@ function handleWsMessage(client, rawText) {
           mergePartStats(leaderboardState.partStats.byClass[cls], cmap);
         }
       }
+      if (bk.leaderboard.questionStats) {
+        leaderboardState.questionStats = {
+          ...(leaderboardState.questionStats || {}),
+          ...normalizeQuestionStatsState(bk.leaderboard.questionStats)
+        };
+      }
       leaderboardState.updatedAt = Date.now();
       saveLeaderboard();
       broadcastLeaderboard();
+    }
+    if (bk.worldBoss && typeof bk.worldBoss === 'object') {
+      applyRemoteWorldBoss(bk.worldBoss);
+      saveWorldBoss();
+      broadcastWorldBoss();
     }
     if (bk.accounts && typeof bk.accounts === 'object' && bk.accounts.users && typeof bk.accounts.users === 'object') {
       for (const [k, u] of Object.entries(bk.accounts.users)) {
@@ -2157,6 +2684,60 @@ function handleWsMessage(client, rawText) {
     }
     sendJson(client, { t: 'teacher_accounts', accounts: buildTeacherAccountsPayload() });
     sendJson(client, { t: 'teacher_action_ok', message: `Restored ${accRestored} student accounts & ${lbRestored} Hall of Fame records!` });
+    return;
+  }
+
+  if (msg.t === 'get_world_boss') {
+    const user = getAuthenticatedUser(msg, client);
+    sendJson(client, { t: 'world_boss_state', data: buildWorldBossPayload(user ? client.accountKey : '') });
+    return;
+  }
+
+  if (msg.t === 'claim_world_boss_reward') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user || user.role === 'teacher' || !client.accountKey) {
+      sendJson(client, { t: 'err', message: 'Log in as a student to claim World Boss chest!' });
+      return;
+    }
+    ensureDailyState(user);
+    const cyc = worldBossState.lastClearedCycle || 0;
+    const claimed = Number((worldBossState.claimedCycleByUser || {})[client.accountKey] || 0);
+    const eligible = cyc > 0 && Array.isArray(worldBossState.lastClearedContributors) && worldBossState.lastClearedContributors.includes(client.accountKey) && claimed < cyc;
+    if (!eligible) {
+      sendJson(client, { t: 'world_boss_state', data: buildWorldBossPayload(client.accountKey) });
+      return;
+    }
+    if (!worldBossState.claimedCycleByUser) worldBossState.claimedCycleByUser = {};
+    worldBossState.claimedCycleByUser[client.accountKey] = cyc;
+    user.coins = (user.coins || 0) + 150;
+    const xpRes = applyAccountXp(user, 150);
+    if (!user.badges.includes('world_boss_hero')) user.badges.push('world_boss_hero');
+    saveWorldBoss();
+    saveAccounts();
+    sendJson(client, {
+      t: 'reward_claimed',
+      kind: 'world_boss',
+      delta: { coins: 150 + xpRes.bonusCoins, xp: 150, levelsGained: xpRes.levelsGained },
+      account: serializeAccount(user),
+      vault: buildAccountVault(user)
+    });
+    sendJson(client, { t: 'world_boss_state', data: buildWorldBossPayload(client.accountKey) });
+    return;
+  }
+
+  if (msg.t === 'teacher_reset_world_boss') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required.' });
+      return;
+    }
+    worldBossState.cycle = (Number(worldBossState.cycle) || 1) + 1;
+    const idx = WORLD_BOSS_ORDER.indexOf(worldBossState.bossId);
+    worldBossState.bossId = WORLD_BOSS_ORDER[(idx + 1) % WORLD_BOSS_ORDER.length];
+    worldBossState.hp = worldBossState.maxHp || WORLD_BOSS_MAX_HP;
+    worldBossState.contributors = {};
+    saveWorldBoss();
+    broadcastWorldBoss();
+    sendJson(client, { t: 'teacher_action_ok', message: 'Summoned next School-Wide World Boss!' });
     return;
   }
 
@@ -2644,6 +3225,7 @@ const server = http.createServer((req, res) => {
       exportedAt: new Date().toISOString(),
       storage: getStorageMode(),
       leaderboard: leaderboardState,
+      worldBoss: worldBossState,
       accounts: {
         users: Object.fromEntries(Object.entries(accountsState.users || {}).filter(([k]) => k !== TEACHER_KEY)),
         vouchers: accountsState.vouchers || [],

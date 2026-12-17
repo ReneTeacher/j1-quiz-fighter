@@ -45,6 +45,15 @@
          ===================================================== -->
     <section id="title" class="screen active">
       <div class="hub-layout wr-lobby">
+        <!-- Live Class War Tug-of-War Territory Bar -->
+        <div id="classWarStrip" class="class-war-strip" title="Live Class War — Tap for Hall of Fame &amp; Grammar Radar">
+          <button id="cwTrackToggle" class="cw-track-btn" type="button" title="Switch Original (1A–1D) / Streaming (C1–C4)">1A–1D ↻</button>
+          <div id="cwBarsWrap" class="cw-bars-wrap">
+            <div class="cw-bar" id="cwBarTrack"></div>
+            <div class="cw-legend" id="cwLegend">🏆 CLASS WAR: Loading live J1 scores...</div>
+          </div>
+        </div>
+
         <!-- Full-Bleed Centerpiece Champion + Companion Pet Stage -->
         <div class="hub-hero-col wr-stage-center">
           <div class="title-head hub-head wr-brand">
@@ -70,6 +79,7 @@
                 <span id="hubHeroBadge" class="hub-hero-badge">⚖️ BALANCE</span>
                 <b id="hubHeroName">ELON MUSK</b>
                 <small id="hubHeroTitle">Technoking of Mars &amp; AI</small>
+                <span id="hubHeroMastery" class="hub-hero-mastery" style="display:none"></span>
               </div>
             </div>
             <button id="hubNextHero" class="hub-arrow wr-arrow-r" type="button" aria-label="Next Hero">›</button>
@@ -81,6 +91,7 @@
           <span class="tcb-lbl">👨‍🏫 CLASSROOM</span>
           <button id="tSmartboardVsBtn" class="btn small" type="button">📺 2P SMARTBOARD</button>
           <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
+          <button id="tKothBtn" class="btn small alt" type="button">👑 KOTH</button>
           <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
         </div>
 
@@ -94,6 +105,16 @@
               <small>Test 2 Prep + Mistakes</small>
             </span>
             <span class="mc-go">SPRINT</span>
+          </button>
+
+          <button id="startRevengeBtn" class="mode-card mc-revenge wr-rail-btn" type="button">
+            <span class="mc-icon">🔥</span>
+            <span class="mc-body">
+              <span class="mc-tag">PERSONAL DRILL</span>
+              <b>MISTAKE REVENGE</b>
+              <small id="revengeCountSub">0 Saved Mistakes</small>
+            </span>
+            <span id="revengeCountBadge" class="mc-go">0 LEFT</span>
           </button>
 
           <button id="openShopBtn" class="mode-card mc-shop wr-rail-btn" type="button">
@@ -130,9 +151,9 @@
           <button id="goBossBtn" class="mode-card mc-boss wr-play-secondary" type="button">
             <span class="mc-icon">👹</span>
             <span class="mc-body">
-              <span class="mc-tag">PARRY • FIX • FORGE</span>
+              <span class="mc-tag">WORLD BOSS &amp; SOLO CO-OP <em id="bossWorldPill" class="wr-wb-pill" style="display:none"></em></span>
               <b>BOSS RAID</b>
-              <small>Solo, Co-op &amp; Online Bosses</small>
+              <small>Animated Bosses &amp; School Raid</small>
             </span>
             <span class="mc-go">RAID →</span>
           </button>
@@ -191,6 +212,7 @@
               </div>
             </div>
             <button id="titleDraftBtn" class="btn small alt" type="button" title="Toggle Power Card Drafting">🃏 CARDS: ON</button>
+            <button id="versusKothBtn" class="btn small alt" type="button" title="Smartboard King-of-the-Hill Class Queue">👑 KOTH</button>
           </div>
         </div>
 
@@ -215,6 +237,8 @@
           <div class="sub-title"><b>👹 BOSS RAID</b><small>Fight Subject Bosses with Parry, Weak-Point Fix & Spell Forge</small></div>
           <span id="bossWorldBadge" class="boss-world-badge">🌋 JURASSIC CLOCKWORK VOLCANO</span>
         </div>
+
+        <div id="worldBossCard" class="world-boss-card"></div>
 
         <div class="sub-section">
           <label class="sub-lbl">1. SELECT RAID BOSS (UPDATES LIVE 3D LAIR)</label>
@@ -374,6 +398,7 @@
             <small id="roundLbl">ROUND 1</small>
           </div>
           <span id="netSyncBadge" class="net-sync-badge live" aria-live="polite">🟢 LIVE</span>
+          <span id="kothBattleBadge" class="koth-battle-badge" style="display:none">👑 THRONE</span>
           <div class="hud-tools">
             <button id="pauseBtn" class="btn tool-btn" type="button" title="Pause">⏸</button>
             <button id="bgmBtn" class="btn tool-btn" type="button" title="Toggle BGM">🎵</button>
@@ -486,8 +511,10 @@
       <div id="resStats" class="res-stats"></div>
       <div id="bossLoreCard" class="boss-lore-card" style="display:none"></div>
       <div id="resMistakes" class="res-mistakes" style="display:none"></div>
+      <div id="kothResultBox" class="koth-res-box" style="display:none"></div>
 
       <div class="res-btns">
+        <button id="kothNextBtn" class="btn big koth-next-btn" type="button" style="display:none">👑 NEXT CHALLENGER →</button>
         <button id="retryMistakesBtn" class="btn big retry-btn" type="button" style="display:none">🔁 RETRY MY MISTAKES</button>
         <button id="rematchBtn" class="btn big" type="button">REMATCH</button>
         <button id="reselectBtn" class="btn big alt" type="button">CHANGE FIGHTERS</button>
@@ -648,6 +675,31 @@
         <div class="paste-actions">
           <button id="pasteSampleBtn" class="btn small alt" type="button">LOAD SAMPLE</button>
           <button id="pasteSaveBtn" class="btn small" type="button">ADD TOPIC</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="kothModal" class="overlay">
+      <div class="paste-card koth-card">
+        <div class="kb-head">
+          <span>👑 SMARTBOARD KING OF THE HILL</span>
+          <button id="kothCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div class="koth-sub">Winner stays on the Throne! Loser rotates to the end of the challenger queue for rapid classroom duels.</div>
+        <div class="koth-presets">
+          <button type="button" class="btn small alt koth-preset" data-count="6">6 PLAYERS</button>
+          <button type="button" class="btn small alt koth-preset" data-count="8">8 PLAYERS</button>
+          <button type="button" class="btn small alt koth-preset" data-rows="1">CLASS ROWS 1–6</button>
+        </div>
+        <label class="sub-lbl" for="kothRosterInput">CHALLENGER QUEUE (ONE NAME PER LINE OR COMMA)</label>
+        <textarea id="kothRosterInput" class="paste-area koth-area">Player 1
+Player 2
+Player 3
+Player 4
+Player 5
+Player 6</textarea>
+        <div class="paste-actions">
+          <button id="kothStartBtn" class="btn big" type="button">👑 START KING OF THE HILL →</button>
         </div>
       </div>
     </div>

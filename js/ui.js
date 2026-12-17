@@ -146,6 +146,125 @@ QF.UI = (() => {
   let stageToastTimer = null;
   let hubHeroIdx = 0;
 
+  function showTipToast(msg, ms = 2400) {
+    const stEl = $('stageToast');
+    if (!stEl || !msg) return;
+    stEl.textContent = msg;
+    stEl.classList.remove('show');
+    void stEl.offsetWidth;
+    stEl.classList.add('show');
+    clearTimeout(stageToastTimer);
+    stageToastTimer = setTimeout(() => stEl.classList.remove('show'), ms);
+  }
+
+  let cwTrackMode = 'original';
+  let heatmapMatrixTrack = 'original';
+  let worldBossCache = null;
+  let kothState = null;
+
+  function getMasteryInfoForFighter(fid) {
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const raw = (acc && acc.mastery && fid) ? acc.mastery[fid] : null;
+    const xp = (raw && Number(raw.xp)) || 0;
+    const prog = QF.PROGRESSION || {};
+    if (prog.getMasteryInfo) return prog.getMasteryInfo(xp);
+    return { id: 'none', icon: '🌱', label: 'ROOKIE', color: '#94a3b8', xp, nextMinXp: 30, nextLabel: 'BRONZE' };
+  }
+
+  function syncRevengeButton() {
+    const btn = $('startRevengeBtn');
+    const sub = $('revengeCountSub');
+    const badge = $('revengeCountBadge');
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const list = (acc && Array.isArray(acc.mistakes)) ? acc.mistakes : [];
+    const cnt = list.length;
+    if (btn) btn.classList.toggle('has-mistakes', cnt > 0);
+    if (sub) sub.textContent = cnt > 0 ? `${cnt} Saved Mistake${cnt === 1 ? '' : 's'} Ready` : 'No Saved Mistakes Yet!';
+    if (badge) badge.textContent = cnt > 0 ? `🔥 ${cnt}` : '0 LEFT';
+  }
+
+  function renderClassWarStrip(data) {
+    const lb = data || lbDataCache || (QF.Net && QF.Net.getCachedLeaderboard && QF.Net.getCachedLeaderboard()) || null;
+    const bar = $('cwBarTrack');
+    const leg = $('cwLegend');
+    const tog = $('cwTrackToggle');
+    if (tog) tog.textContent = cwTrackMode === 'streaming' ? 'C1–C4 ↻' : '1A–1D ↻';
+    if (!bar || !leg) return;
+    const palette = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b'];
+    const defaultLabels = cwTrackMode === 'streaming'
+      ? ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+      : ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'];
+    const rawList = (lb && lb.classes && Array.isArray(lb.classes[cwTrackMode])) ? lb.classes[cwTrackMode] : [];
+    const byName = new Map(rawList.map(c => [c.className, c]));
+    const ordered = defaultLabels.map((clsName, idx) => {
+      const c = byName.get(clsName) || { className: clsName, totalPoints: 0 };
+      const short = cwTrackMode === 'streaming' ? clsName.replace('J1 Class ', 'C') : clsName.replace('Junior ', '');
+      return { className: clsName, short, pts: Math.max(0, Number(c.totalPoints) || 0), color: palette[idx % palette.length] };
+    });
+    const sumPts = ordered.reduce((s, x) => s + x.pts, 0);
+    const leader = ordered.slice().sort((a, b) => b.pts - a.pts)[0];
+    bar.innerHTML = ordered.map(x => {
+      const pct = sumPts > 0 ? Math.max(8, Math.round((x.pts / sumPts) * 100)) : 25;
+      return `<span class="cw-seg" style="width:${pct}%;background:${x.color}" title="${escapeAttr(x.className)}: ${x.pts} PTS"><i>${escapeHtml(x.short)}</i></span>`;
+    }).join('');
+    leg.innerHTML = sumPts > 0
+      ? `👑 <b>${escapeHtml(leader.className)}</b> leads (${leader.pts.toLocaleString()} PTS) • ${ordered.map(x => `${x.short}:${x.pts}`).join(' · ')}`
+      : `🏆 <b>CLASS WAR (${cwTrackMode === 'streaming' ? 'J1 Class 1–4' : 'Junior 1A–1D'})</b> • Play matches to push your class #1!`;
+  }
+
+  function renderWorldBossCard(wbData) {
+    if (wbData) worldBossCache = wbData;
+    const wb = worldBossCache || (QF.Net && QF.Net.getCachedWorldBoss && QF.Net.getCachedWorldBoss()) || null;
+    if (!wb) return;
+    const bosses = Array.isArray(QF.BOSSES) ? QF.BOSSES : [];
+    const bDef = bosses.find(b => b.id === wb.bossId) || bosses[0];
+    const hp = Math.max(0, Number(wb.hp) || 0);
+    const maxHp = Math.max(1000, Number(wb.maxHp) || 25000);
+    const pct = Math.max(0, Math.min(100, Math.round((hp / maxHp) * 100)));
+    const pill = $('bossWorldPill');
+    if (pill && bDef) {
+      pill.style.display = 'inline-block';
+      pill.textContent = `🌍 WORLD ${pct}%`;
+    }
+    const card = $('worldBossCard');
+    if (!card || !bDef) return;
+    const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+    const topC = (wb.topContributors || []).slice(0, 3);
+    card.innerHTML = `
+      <div class="wb-top">
+        <div class="wb-title">
+          <span class="wb-badge">🌍 SCHOOL-WIDE WORLD BOSS • CYCLE #${wb.cycle || 1}</span>
+          <b>${bDef.icon} ${escapeHtml(bDef.name)} <small>(Grade Defeats: ${wb.totalDefeats || 0})</small></b>
+        </div>
+        <div class="wb-actions">
+          ${wb.canClaimChest ? `<button type="button" id="wbClaimChestBtn" class="btn small wb-claim-btn">🎁 CLAIM WORLD CHEST (+150 🪙)</button>` : ''}
+          ${isT ? `<button type="button" id="wbNextCycleBtn" class="btn small alt">🔄 NEXT BOSS</button>` : ''}
+        </div>
+      </div>
+      <div class="wb-hp-wrap">
+        <div class="wb-hp-bar"><i style="width:${pct}%"></i><span>${hp.toLocaleString()} / ${maxHp.toLocaleString()} HP (${pct}%)</span></div>
+      </div>
+      <div class="wb-meta">
+        <span>⚔️ Contributors: <b>${wb.contributorCount || 0}</b></span>
+        <span>${topC.length ? ('🏅 Top Raids: ' + topC.map((c, i) => `${i + 1}. ${escapeHtml(c.name)} (-${c.damage})`).join(' · ')) : 'Every Solo, 2P & Online Boss Raid damages this shared Grade Boss!'}</span>
+      </div>
+    `;
+    const claimBtn = card.querySelector('#wbClaimChestBtn');
+    if (claimBtn) {
+      onTap(claimBtn, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.claimWorldBossReward) QF.Net.claimWorldBossReward();
+      });
+    }
+    const nextBtn = card.querySelector('#wbNextCycleBtn');
+    if (nextBtn) {
+      onTap(nextBtn, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.teacherResetWorldBoss) QF.Net.teacherResetWorldBoss();
+      });
+    }
+  }
+
   function showStageToast(label) {
     const el = $('stageToast');
     if (!el || !label) return;
@@ -728,6 +847,17 @@ QF.UI = (() => {
       $('hubHeroBadge').textContent = `${arch.icon} ${arch.label}`;
       $('hubHeroBadge').style.setProperty('--ac', arch.color || '#38bdf8');
     }
+    const mEl = $('hubHeroMastery');
+    if (mEl) {
+      const mInfo = getMasteryInfoForFighter(f.id);
+      if (acc && !acc.isTeacher && mInfo.xp > 0) {
+        mEl.style.display = 'inline-flex';
+        mEl.style.setProperty('--mc', mInfo.color || '#facc15');
+        mEl.textContent = `${mInfo.icon} ${mInfo.label} • ${mInfo.xp} XP`;
+      } else {
+        mEl.style.display = 'none';
+      }
+    }
     if (QF.Stage3D) {
       const worldName = QF.STATE.screen === 'title' ? QF.Stage3D.setWorld(f.id) : QF.Stage3D.getWorldLabel(f.id);
       if ($('hubWorldTag')) $('hubWorldTag').textContent = `🌍 3D ARENA: ${worldName}`;
@@ -772,6 +902,7 @@ QF.UI = (() => {
     }
     syncAccountModalState();
     syncClassroomControls();
+    syncRevengeButton();
   }
 
   let accModalMode = 'register';
@@ -1130,8 +1261,8 @@ QF.UI = (() => {
       const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
       const skinDropHtml = `
           <div class="skin-drop-banner">
-            <span>🔥 <b>SEASON DROP 1: CYBER &amp; COSMIC LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
-            <small>Full custom outfits &amp; 8-pose combat animations!</small>
+            <span>🔥 <b>SEASON DROPS 1 &amp; 2: CYBER, COSMIC &amp; ICON LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
+            <small>10 Ultra-HD custom outfits &amp; multi-pose combat animations!</small>
           </div>
           <div class="shop-grid skins-showcase">
             ${items.map(it => {
@@ -1425,6 +1556,9 @@ QF.UI = (() => {
         </div>
       </div>
       <div class="rr-right">
+        ${d && d.revengeCleared > 0 ? `<span class="rr-revenge">🎯 -${d.revengeCleared} Mistakes${d.revengeBonusCoins ? ` (+${d.revengeBonusCoins} 🪙)` : ''}</span>` : ''}
+        ${d && d.worldBossHit ? `<span class="rr-wb">🌍 World Boss -${d.worldBossHit.worldDmg} HP${d.worldBossHit.worldDefeated ? ' 🏆 DEFEATED!' : ''}</span>` : ''}
+        ${d && d.masteryDelta ? `<span class="rr-mastery">⭐ ${escapeHtml(d.masteryDelta.fighterId.toUpperCase())} +${d.masteryDelta.xpGain} Mastery${d.masteryDelta.prevTier !== d.masteryDelta.newTier ? ` 🎉 ${d.masteryDelta.newTier.toUpperCase()}!` : ''}</span>` : ''}
         ${d && d.luckyCatBonus > 0 ? `<span class="rr-rate">🐱 +${d.luckyCatBonus} Lucky Cat</span>` : ''}
         ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 40} 🪙)</span>` : ''}
         ${d && typeof d.ratePct === 'number' ? `<span class="rr-rate">${d.ratePct === 100 ? `⚡ 100% COINS (${d.dailyMatches || 1}/5)` : d.ratePct === 50 ? `⏳ 50% COINS (${d.dailyMatches || 6}/10 · XP 100%)` : '🌙 20% COINS (XP 100%)'}</span>` : ''}
@@ -1860,12 +1994,12 @@ QF.UI = (() => {
     };
 
     const closeAllModals = () => {
-      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'guideModal', 'kbModal'].forEach(id => {
+      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'kbModal'].forEach(id => {
         dismissModalEl($(id));
       });
     };
 
-    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'profileModal', 'guideModal'].forEach(id => {
+    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal'].forEach(id => {
       const m = $(id);
       if (!m) return;
       m.addEventListener('pointerdown', e => {
@@ -1912,10 +2046,40 @@ QF.UI = (() => {
       else if (target === 'modeBoss') {
         QF.STATE.settings.bossMode = true;
         renderBossPicker();
+        if (QF.Net && QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
+        renderWorldBossCard();
       }
       syncViewportMode();
       showScreen(target);
     };
+
+    if ($('cwTrackToggle')) onTap($('cwTrackToggle'), () => {
+      QF.Audio.blip();
+      cwTrackMode = cwTrackMode === 'original' ? 'streaming' : 'original';
+      renderClassWarStrip();
+    });
+    if ($('cwBarsWrap')) onTap($('cwBarsWrap'), () => {
+      QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
+      openLeaderboardModal('classes');
+    });
+
+    if ($('startRevengeBtn')) onTap($('startRevengeBtn'), () => {
+      QF.Audio.unlock();
+      if (!requireAccountUnlocked()) return;
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const list = (acc && Array.isArray(acc.mistakes)) ? acc.mistakes : [];
+      if (!list.length) {
+        QF.Audio.blip();
+        showTipToast('🌟 Zero saved mistakes right now — miss a Q in Battle/Sprint to add it here!');
+        return;
+      }
+      QF.Audio.select();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
+      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
+      QF.Battle.startCloudRevengeDrill();
+    });
 
     if ($('startSprintBtn')) onTap($('startSprintBtn'), () => {
       QF.Audio.unlock();
@@ -1994,8 +2158,74 @@ QF.UI = (() => {
       try { if (window.localStorage) window.localStorage.setItem('qf_keyboard', QF.STATE.settings.keyboardMode ? '1' : '0'); } catch (_) {}
       syncClassroomControls();
     };
-    if ($('tSmartboardVsBtn')) onTap($('tSmartboardVsBtn'), () => launchSmartboard(false));
-    if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => launchSmartboard(true));
+    const openKothModal = () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      if (!requireAccountUnlocked()) return;
+      closeAllModals();
+      $('kothModal')?.classList.add('show');
+    };
+    const launchKothMatch = (p1Name, p2Name, isFirst = false) => {
+      QF.STATE.settings.smartboardMode = true;
+      QF.STATE.settings.phoneView = 'desktop';
+      QF.STATE.settings.playMode = '2p';
+      QF.STATE.settings.bossMode = false;
+      QF.STATE.settings.teamMode = '1v1';
+      QF.STATE.settings.winsRequired = 1;
+      QF.STATE.settings.roundTime = 60;
+      try { if (window.localStorage) window.localStorage.setItem('qf_smartboard', '1'); } catch (_) {}
+      QF.STATE.players[0].name = String(p1Name || 'CHAMPION').toUpperCase().slice(0, 16);
+      QF.STATE.players[1].name = String(p2Name || 'CHALLENGER').toUpperCase().slice(0, 16);
+      QF.STATE.players[0].ready = false;
+      QF.STATE.players[1].ready = false;
+      if (!isFirst && kothState) {
+        const pool = (QF.FIGHTERS || []).filter(f => f.id !== QF.STATE.players[0].fighterId);
+        const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : QF.FIGHTERS[1];
+        if (pick) QF.STATE.players[1].fighterId = pick.id;
+      }
+      syncClassroomControls();
+      syncViewportMode();
+      renderSelectScreen();
+      showScreen('select');
+    };
+    if ($('tKothBtn')) onTap($('tKothBtn'), openKothModal);
+    if ($('versusKothBtn')) onTap($('versusKothBtn'), openKothModal);
+    if ($('kothCloseBtn')) onTap($('kothCloseBtn'), () => $('kothModal')?.classList.remove('show'));
+    document.querySelectorAll('.koth-preset').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.blip();
+        const inp = $('kothRosterInput');
+        if (!inp) return;
+        if (btn.dataset.rows) {
+          inp.value = ['Row 1', 'Row 2', 'Row 3', 'Row 4', 'Row 5', 'Row 6'].join('\n');
+        } else {
+          const cnt = Math.max(3, Number(btn.dataset.count) || 6);
+          inp.value = Array.from({ length: cnt }, (_, i) => `Player ${i + 1}`).join('\n');
+        }
+      });
+    });
+    if ($('kothStartBtn')) onTap($('kothStartBtn'), () => {
+      const raw = ($('kothRosterInput')?.value || '').trim();
+      const names = raw.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean).slice(0, 32);
+      if (names.length < 2) {
+        QF.Audio.wrong();
+        showTipToast('⚠ Enter at least 2 challenger names to start King of the Hill!');
+        return;
+      }
+      QF.Audio.select();
+      kothState = {
+        active: true,
+        championName: names[0].toUpperCase(),
+        streak: 0,
+        bestHolder: names[0],
+        bestStreak: 0,
+        challengers: names.slice(1)
+      };
+      $('kothModal')?.classList.remove('show');
+      launchKothMatch(kothState.championName, kothState.challengers[0], true);
+    });
+
+    if ($('tSmartboardVsBtn')) onTap($('tSmartboardVsBtn'), () => { kothState = null; launchSmartboard(false); });
+    if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => { kothState = null; launchSmartboard(true); });
     if ($('tKeyboardToggleBtn')) onTap($('tKeyboardToggleBtn'), toggleKeyboardMode);
     if ($('kbHudBtn')) onTap($('kbHudBtn'), toggleKeyboardMode);
     if ($('kbLegendHideBtn')) onTap($('kbLegendHideBtn'), () => {
@@ -2193,6 +2423,7 @@ QF.UI = (() => {
   function renderLeaderboard(data) {
     if (!data) return;
     lbDataCache = data;
+    renderClassWarStrip(data);
     const totalEl = $('lbTotalMatches');
     if (totalEl) totalEl.textContent = `${data.totalMatches || 0} MATCHES`;
 
@@ -2276,37 +2507,117 @@ QF.UI = (() => {
     const aView = $('lbAnalyticsView');
     if (aView) {
       const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
-      const analytics = (data && data.analytics) || { all: [], byClass: {} };
+      const analytics = (data && data.analytics) || { all: [], byClass: {}, topMissed: [], topMissedByClass: {}, matrix: null };
       const items = filterCls === 'all'
         ? (analytics.all || [])
         : ((analytics.byClass && analytics.byClass[filterCls]) || []);
-      if (!items.length) {
+      const topMissed = filterCls === 'all'
+        ? (analytics.topMissed || [])
+        : ((analytics.topMissedByClass && analytics.topMissedByClass[filterCls]) || []);
+      const matrix = analytics.matrix;
+      const matrixCols = heatmapMatrixTrack === 'streaming'
+        ? ['J1 Class 1', 'J1 Class 2', 'J1 Class 3', 'J1 Class 4']
+        : ['Junior 1A', 'Junior 1B', 'Junior 1C', 'Junior 1D'];
+      const matrixRows = matrix ? (matrix[heatmapMatrixTrack] || []) : [];
+
+      if (!items.length && !topMissed.length) {
         aView.innerHTML = `<div class="lb-empty">No part accuracy data recorded for ${escapeHtml(filterCls === 'all' ? 'All Classes' : filterCls)} yet — have students complete an Exam Sprint or Battle!</div>`;
       } else {
         const weakest = items[0];
-        const weakName = ANALYTICS_PART_NAMES[weakest.part] || `Part ${weakest.part}`;
-        aView.innerHTML = `
-          <div class="lb-radar-focus">
-            <span>🎯 PRIORITY FOCUS (${escapeHtml(filterCls === 'all' ? 'ALL J1 CLASSES' : filterCls)}):</span>
-            <b>${escapeHtml(weakName)} — ${weakest.accuracy}% (${weakest.correct}/${weakest.total})</b>
-          </div>
-          <div class="lb-radar-list">
-            ${items.map(item => {
-              const tier = item.accuracy < 60 ? 'weak' : item.accuracy < 80 ? 'mid' : 'strong';
-              const title = ANALYTICS_PART_NAMES[item.part] || `Part ${item.part}`;
-              return `
-                <div class="lb-radar-row ${tier}">
-                  <div class="lbr-head">
-                    <span class="lbr-code">${escapeHtml(item.part)}</span>
-                    <span class="lbr-name">${escapeHtml(title)}</span>
-                    <span class="lbr-score">${item.accuracy}% <small>(${item.correct}/${item.total})</small></span>
-                  </div>
-                  <div class="lbr-bar"><i style="width:${item.accuracy}%"></i></div>
+        const weakName = weakest ? (ANALYTICS_PART_NAMES[weakest.part] || `Part ${weakest.part}`) : 'No weak part yet';
+        const matrixHtml = matrixRows.length ? `
+          <div class="hm-box">
+            <div class="hm-head">
+              <span>🗺️ CLASS ACCURACY HEATMAP</span>
+              <button type="button" id="hmTrackToggle" class="btn small alt">${heatmapMatrixTrack === 'streaming' ? 'STREAMING (C1–C4) ↻' : 'ORIGINAL (1A–1D) ↻'}</button>
+            </div>
+            <div class="hm-table">
+              <div class="hm-row hm-hdr">
+                <span>PART</span>
+                ${matrixCols.map(c => `<span>${escapeHtml(c.replace('Junior ', '').replace('J1 Class ', 'C'))}</span>`).join('')}
+              </div>
+              ${matrixRows.map(r => `
+                <div class="hm-row">
+                  <span class="hm-part" title="${escapeAttr(ANALYTICS_PART_NAMES[r.part] || r.part)}">${escapeHtml(r.part)}</span>
+                  ${matrixCols.map(c => {
+                    const v = r.cells && r.cells[c];
+                    const cls = v === null || v === undefined ? 'empty' : v < 60 ? 'weak' : v < 80 ? 'mid' : 'strong';
+                    return `<span class="hm-cell ${cls}">${v === null || v === undefined ? '—' : `${v}%`}</span>`;
+                  }).join('')}
                 </div>
-              `;
-            }).join('')}
+              `).join('')}
+            </div>
           </div>
+        ` : '';
+
+        const drillableQs = topMissed.map(q => q.rawQuestion).filter(Boolean);
+        const topMissedHtml = topMissed.length ? `
+          <div class="tm-box">
+            <div class="tm-head">
+              <span>🔥 TOP MISSED QUESTIONS (${escapeHtml(filterCls === 'all' ? 'ALL J1' : filterCls)})</span>
+              ${drillableQs.length ? `<button type="button" id="drillTopMissedBtn" class="btn small">📺 DRILL TOP ${drillableQs.length} IN CLASS →</button>` : ''}
+            </div>
+            <div class="tm-list">
+              ${topMissed.slice(0, 10).map((q, idx) => `
+                <div class="tm-item">
+                  <div class="tm-meta">
+                    <span class="tm-rank">#${idx + 1}</span>
+                    ${q.part ? `<span class="lbr-code">${escapeHtml(q.part)}</span>` : ''}
+                    ${q.pageTag ? `<span class="rm-page">${escapeHtml(q.pageTag)}</span>` : ''}
+                    <span class="tm-stat">✗ ${q.wrong}/${q.total} missed (${q.missRate}%)</span>
+                  </div>
+                  <div class="tm-prompt">${escapeHtml(q.prompt)}</div>
+                  ${q.correctText ? `<div class="tm-ans">✓ Answer: <b>${escapeHtml(q.correctText)}</b></div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : '';
+
+        aView.innerHTML = `
+          ${weakest ? `
+            <div class="lb-radar-focus">
+              <span>🎯 PRIORITY FOCUS (${escapeHtml(filterCls === 'all' ? 'ALL J1 CLASSES' : filterCls)}):</span>
+              <b>${escapeHtml(weakName)} — ${weakest.accuracy}% (${weakest.correct}/${weakest.total})</b>
+            </div>
+          ` : ''}
+          ${matrixHtml}
+          ${items.length ? `
+            <div class="lb-radar-list">
+              ${items.map(item => {
+                const tier = item.accuracy < 60 ? 'weak' : item.accuracy < 80 ? 'mid' : 'strong';
+                const title = ANALYTICS_PART_NAMES[item.part] || `Part ${item.part}`;
+                return `
+                  <div class="lb-radar-row ${tier}">
+                    <div class="lbr-head">
+                      <span class="lbr-code">${escapeHtml(item.part)}</span>
+                      <span class="lbr-name">${escapeHtml(title)}</span>
+                      <span class="lbr-score">${item.accuracy}% <small>(${item.correct}/${item.total})</small></span>
+                    </div>
+                    <div class="lbr-bar"><i style="width:${item.accuracy}%"></i></div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+          ${topMissedHtml}
         `;
+        const hmTog = aView.querySelector('#hmTrackToggle');
+        if (hmTog) {
+          onTap(hmTog, () => {
+            QF.Audio.blip();
+            heatmapMatrixTrack = heatmapMatrixTrack === 'original' ? 'streaming' : 'original';
+            renderLeaderboard(lbDataCache);
+          });
+        }
+        const drillBtn = aView.querySelector('#drillTopMissedBtn');
+        if (drillBtn && drillableQs.length) {
+          onTap(drillBtn, () => {
+            QF.Audio.select();
+            $('leaderboardModal')?.classList.remove('show');
+            QF.Battle.startMistakeRetry(drillableQs);
+          });
+        }
       }
     }
   }
@@ -2844,6 +3155,8 @@ QF.UI = (() => {
         pendingTeacherGuestMode = false;
         applyAccountToSettings(evt.account);
         renderHubHero();
+        if (QF.Net.requestLeaderboard) QF.Net.requestLeaderboard();
+        if (QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
         $('profileModal')?.classList.remove('show');
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
@@ -2939,8 +3252,11 @@ QF.UI = (() => {
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
         syncTeacherModalUI();
+      } else if (evt.t === 'world_boss_state') {
+        renderWorldBossCard(evt.data);
       } else if (evt.t === 'teacher_auth_ok') {
         syncTeacherModalUI();
+        renderWorldBossCard();
         if (pendingTeacherGuestMode) {
           pendingTeacherGuestMode = false;
           teacherGuestUnlocked = true;
@@ -3373,6 +3689,7 @@ QF.UI = (() => {
             <span class="arch-tag" data-arch="${fighter.archetype || 'balance'}" style="--ac:${arch.color}">${arch.icon} ${arch.label}</span>
             <span class="elem-tag" style="background:${fighter.color}">${fighter.element}</span>
             <span class="hp-tag">${trueHp} HP</span>
+            ${(() => { const m = getMasteryInfoForFighter(fighter.id); return m.xp > 0 ? `<span class="mastery-tag" style="--mc:${m.color}">${m.icon} ${m.label}</span>` : ''; })()}
           </div>
           <h3 style="color:${fighter.accent}">${fighter.name}</h3>
           <div class="ctitle">${fighter.title}${arch.desc ? ` • <span class="arch-role-note">${escapeHtml(arch.desc)}</span>` : ''}</div>
@@ -3441,6 +3758,7 @@ QF.UI = (() => {
       t.dataset.arch = archKey;
       t.innerHTML = `
         <span class="thumb-arch" title="${escapeAttr(fArch.label)}">${fArch.icon}</span>
+        ${(() => { const m = getMasteryInfoForFighter(f.id); return m.id !== 'none' ? `<span class="thumb-mastery" title="${escapeAttr(m.label + ' Mastery')}">${m.icon}</span>` : ''; })()}
         <span class="thumb-pic face-crop">${faceImgHtml(f)}</span>
         <span class="thumb-name">${escapeHtml(f.short)}</span>
       `;
@@ -3838,6 +4156,15 @@ QF.UI = (() => {
     const bossEl = $('bossHud');
     if (bossEl) {
       bossEl.style.display = (match && match.isBossRaid && match.boss) ? 'flex' : 'none';
+    }
+    const kbEl = $('kothBattleBadge');
+    if (kbEl) {
+      if (kothState && kothState.active && !match.isBossRaid && !match.isDrill) {
+        kbEl.style.display = 'inline-block';
+        kbEl.textContent = `👑 ${kothState.championName} · STREAK ${kothState.streak || 0}`;
+      } else {
+        kbEl.style.display = 'none';
+      }
     }
     match.sides.forEach((s, i) => {
       syncSideIdentity(match, i);
@@ -4808,6 +5135,8 @@ QF.UI = (() => {
 
   function showResultScreen(match, winnerIdx) {
     lastResultIsExamSprint = Boolean(match && match.isExamSprint);
+    if ($('kothResultBox')) $('kothResultBox').style.display = 'none';
+    if ($('kothNextBtn')) $('kothNextBtn').style.display = 'none';
     const loreEl = $('bossLoreCard');
     if (match.isDrill) {
       if (loreEl) loreEl.style.display = 'none';
@@ -4907,6 +5236,40 @@ QF.UI = (() => {
 
     if (loreEl) loreEl.style.display = 'none';
     const winner = match.sides[winnerIdx] || match.sides[0];
+    const loser = match.sides[1 - (winnerIdx === 1 ? 1 : 0)] || match.sides[1];
+    const kothBox = $('kothResultBox');
+    const kothNextBtn = $('kothNextBtn');
+    if (kothState && kothState.active && !match.isDrill && !match.isBossRaid) {
+      const champRetained = String(winner.name || '').toUpperCase() === String(kothState.championName || '').toUpperCase();
+      kothState.streak = champRetained ? (kothState.streak + 1) : 1;
+      kothState.championName = winner.name;
+      if (kothState.streak >= (kothState.bestStreak || 0)) {
+        kothState.bestStreak = kothState.streak;
+        kothState.bestHolder = winner.name;
+      }
+      if (kothState.challengers.length && kothState.challengers[0].toUpperCase() === match.sides[1].name.toUpperCase()) {
+        kothState.challengers.shift();
+      }
+      if (loser && loser.name) kothState.challengers.push(loser.name);
+      const nextChallenger = kothState.challengers[0] || 'Next Student';
+      if (kothBox) {
+        kothBox.style.display = 'block';
+        kothBox.innerHTML = `
+          <div class="krb-head">
+            <span>👑 <b>KING OF THE HILL:</b> ${escapeHtml(kothState.championName)} STAYS ON THRONE! (${kothState.streak} WIN STREAK)</span>
+            <small>Best Reign Today: <b>${escapeHtml(kothState.bestHolder)} (${kothState.bestStreak})</b></small>
+          </div>
+          <div class="krb-queue">Next Up: <b>${escapeHtml(nextChallenger)}</b> • Queue: ${kothState.challengers.map(n => escapeHtml(n)).join(' → ')}</div>
+        `;
+      }
+      if (kothNextBtn) {
+        kothNextBtn.style.display = '';
+        kothNextBtn.textContent = `👑 NEXT CHALLENGER: ${nextChallenger.toUpperCase()} →`;
+      }
+    } else {
+      if (kothBox) kothBox.style.display = 'none';
+      if (kothNextBtn) kothNextBtn.style.display = 'none';
+    }
     const accWin = winner.totalAnswered ? (winner.correctCount / winner.totalAnswered) * 100 : 0;
     const sumHp = sd => sd.roster.reduce((sum, slot) => sum + (slot.ko ? 0 : slot.hp), 0);
     const sumMax = sd => sd.roster.reduce((sum, slot) => sum + slot.maxHp, 0);
@@ -4982,10 +5345,39 @@ QF.UI = (() => {
       QF.Battle.startMatch();
     });
 
+    if ($('kothNextBtn')) {
+      onTap($('kothNextBtn'), () => {
+        if (!kothState || !kothState.active || !kothState.challengers.length) return;
+        QF.Audio.unlock(); QF.Audio.select();
+        QF.Battle.stopMatch();
+        QF.STATE.settings.smartboardMode = true;
+        QF.STATE.settings.phoneView = 'desktop';
+        QF.STATE.settings.playMode = '2p';
+        QF.STATE.settings.bossMode = false;
+        QF.STATE.settings.teamMode = '1v1';
+        QF.STATE.settings.winsRequired = 1;
+        QF.STATE.settings.roundTime = 60;
+        const m = QF.Battle.getMatch();
+        const prevWinner = m && (m.sides[m.finalWinnerIdx] || m.sides[0]);
+        if (prevWinner && prevWinner.fighter) QF.STATE.players[0].fighterId = prevWinner.fighter.id;
+        QF.STATE.players[0].name = String(kothState.championName || 'CHAMPION').toUpperCase().slice(0, 16);
+        QF.STATE.players[1].name = String(kothState.challengers[0] || 'CHALLENGER').toUpperCase().slice(0, 16);
+        const pool = (QF.FIGHTERS || []).filter(f => f.id !== QF.STATE.players[0].fighterId);
+        if (pool.length) QF.STATE.players[1].fighterId = pool[Math.floor(Math.random() * pool.length)].id;
+        QF.STATE.players[0].ready = false;
+        QF.STATE.players[1].ready = false;
+        syncClassroomControls();
+        syncViewportMode();
+        renderSelectScreen();
+        showScreen('select');
+      });
+    }
+
     onTap($('quitBtn'), () => {
       $('pauseMenu').classList.remove('show');
       if (QF.Audio.setPaused) QF.Audio.setPaused(false);
       QF.Battle.stopMatch();
+      kothState = null;
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
         QF.Net.leaveRoom();
         QF.STATE.settings.playMode = '2p';
@@ -5049,6 +5441,7 @@ QF.UI = (() => {
     onTap($('menuBtn'), () => {
       QF.Audio.blip();
       QF.Battle.stopMatch();
+      kothState = null;
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
         QF.Net.leaveRoom();
         QF.STATE.settings.playMode = '2p';
@@ -5261,6 +5654,12 @@ QF.UI = (() => {
       syncViewportMode();
       syncClassroomControls();
       showScreen('title');
+      if (QF.Net && QF.Net.requestLeaderboard) {
+        renderClassWarStrip(QF.Net.requestLeaderboard());
+      }
+      if (QF.Net && QF.Net.requestWorldBoss) {
+        renderWorldBossCard(QF.Net.requestWorldBoss());
+      }
       try { if (window.localStorage) window.localStorage.removeItem('qf_onboard_skipped'); } catch (_) {}
       let hasTok = false;
       try { hasTok = Boolean(window.localStorage && window.localStorage.getItem('qf_auth_token')); } catch (_) {}

@@ -1086,6 +1086,11 @@ QF.PROGRESSION = {
     { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
     { id: 'skin_speed_racer',     kind: 'skin', price: 1200, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
     { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
+    { id: 'skin_steven_boss',     kind: 'skin', price: 1600, icon: '🥿', name: 'CEO of Emotional Damage', fighterId: 'stevenhe',   rarity: 'LEGENDARY', desc: 'Steven He • Gold-dragon kingpin coat & crimson mystic slipper', color: '#ef4444', sprites: { idle: 'assets/skins/skin_steven_boss_idle.png', attack: 'assets/skins/skin_steven_boss_attack.png', skill: 'assets/skins/skin_steven_boss_skill.png' } },
+    { id: 'skin_taylor_goddess',  kind: 'skin', price: 1700, icon: '🎸', name: 'Starlight Eras Diva',     fighterId: 'taylor',     rarity: 'MYTHIC',    desc: 'Taylor Swift • Crystalline Valkyrie armor & holo-guitar', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_taylor_goddess_idle.png', attack: 'assets/skins/skin_taylor_goddess_attack.png', skill: 'assets/skins/skin_taylor_goddess_skill.png' } },
+    { id: 'skin_zhuge_cyber',     kind: 'skin', price: 1500, icon: '🌀', name: 'Cyber-Strategist Prime',  fighterId: 'zhugeliang', rarity: 'LEGENDARY', desc: 'Zhuge Liang • Jade-gold holographic hanfu & plasma fan', color: '#10b981', sprites: { idle: 'assets/skins/skin_zhuge_cyber_idle.png', attack: 'assets/skins/skin_zhuge_cyber_attack.png', skill: 'assets/skins/skin_zhuge_cyber_skill.png' } },
+    { id: 'skin_jensen_overlord', kind: 'skin', price: 1600, icon: '🦾', name: 'AI Titan Overlord',       fighterId: 'jensen',     rarity: 'MYTHIC',    desc: 'Jensen Huang • Neon emerald circuit coat & GPU blade wings', color: '#22c55e', sprites: { idle: 'assets/skins/skin_jensen_overlord_idle.png', attack: 'assets/skins/skin_jensen_overlord_attack.png', skill: 'assets/skins/skin_jensen_overlord_skill.png' } },
+    { id: 'skin_beethoven_phantom', kind: 'skin', price: 1300, icon: '🎼', name: 'Phantom Symphony Maestro', fighterId: 'beethoven', rarity: 'EPIC',     desc: 'Beethoven • Midnight conductor cape & spectral gold staves', color: '#f59e0b', sprites: { idle: 'assets/skins/skin_beethoven_phantom_idle.png', attack: 'assets/skins/skin_beethoven_phantom_attack.png', skill: 'assets/skins/skin_beethoven_phantom_skill.png' } },
     { id: 'pet_none',     kind: 'pet',   price: 0,    icon: '—',  name: 'No Companion',       rarity: 'COMMON',    role: 'SOLO STANCE',       gimmickIcon: '—',  gimmickName: 'NO COMPANION',      gimmickShort: 'Battle solo without a tactical sidekick.',                             gimmickMax: 0, tapParticles: ['⚔️'],                 cheerQuote: '',                 desc: 'Fight solo without a sidekick',     color: '#64748b' },
     { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   rarity: 'RARE',      role: 'TACTICAL SCANNER',  gimmickIcon: '🎯', gimmickName: 'TARGET SCANNER',    gimmickShort: 'Every 3rd Q: laser removes 1 wrong choice.',                           gimmickMax: 3, tapParticles: ['◎', '📡', '⚡', '✦'], cheerQuote: 'TARGET LOCKED!',   desc: 'Radar cone + auto-eliminates wrong answers', color: '#00e5ff', sprites: { idle: 'assets/pets/pet_drone_idle.png', cheer: 'assets/pets/pet_drone_cheer.png' } },
     { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   rarity: 'RARE',      role: 'FORTUNE GAMBLER',   gimmickIcon: '🪙', gimmickName: 'KOBAN JACKPOT',     gimmickShort: '3-Streak: random +5 HP / +15% ⚡ / +8 DMG (+15% Match Coins).',         gimmickMax: 3, tapParticles: ['🪙', '✨', '💰', '★'], cheerQuote: 'JACKPOT!!',       desc: 'Waves a gold Koban for random jackpots & coins', color: '#facc15', sprites: { idle: 'assets/pets/pet_cat_idle.png', cheer: 'assets/pets/pet_cat_cheer.png' } },
@@ -1110,9 +1115,33 @@ QF.PROGRESSION = {
     { id: 'perfect_sprint', icon: '💯', name: 'Perfect Sprint', desc: 'Score 90%+ in Test 2 Exam Sprint' },
     { id: 'boss_slayer',    icon: '👹', name: 'Boss Slayer',    desc: 'Defeat a 3D Raid Boss' },
     { id: 'combo_king',     icon: '🔥', name: 'Combo King',     desc: 'Hit an 8+ answer streak' },
-    { id: 'streak_3',       icon: '📅', name: '3-Day Scholar',  desc: 'Log in 3 days in a row' },
-    { id: 'streak_7',       icon: '👑', name: '7-Day Legend',   desc: 'Complete a 7-day login streak' }
+    { id: 'streak_3',       icon: '📅', name: '3-Day Scholar',   desc: 'Log in 3 days in a row' },
+    { id: 'streak_7',       icon: '👑', name: '7-Day Legend',    desc: 'Complete a 7-day login streak' },
+    { id: 'mistake_crusher',icon: '🎯', name: 'Mistake Crusher', desc: 'Clear 5+ saved mistakes in a Revenge Drill' },
+    { id: 'world_boss_hero',icon: '🌍', name: 'World Boss Hero', desc: 'Help defeat a Grade-Wide World Boss' }
   ],
+  MASTERY_TIERS: [
+    { id: 'mythic', minXp: 600, icon: '💎', label: 'MYTHIC', color: '#c084fc', bonusCoins: 150 },
+    { id: 'gold',   minXp: 300, icon: '🥇', label: 'GOLD',   color: '#facc15', bonusCoins: 80 },
+    { id: 'silver', minXp: 120, icon: '🥈', label: 'SILVER', color: '#e2e8f0', bonusCoins: 0 },
+    { id: 'bronze', minXp: 30,  icon: '🥉', label: 'BRONZE', color: '#f97316', bonusCoins: 0 }
+  ],
+  getMasteryInfo(xp) {
+    const n = Math.max(0, Number(xp) || 0);
+    const tiers = this.MASTERY_TIERS;
+    for (let i = 0; i < tiers.length; i++) {
+      if (n >= tiers[i].minXp) {
+        const nextTier = i > 0 ? tiers[i - 1] : null;
+        return {
+          ...tiers[i],
+          xp: n,
+          nextMinXp: nextTier ? nextTier.minXp : tiers[0].minXp,
+          nextLabel: nextTier ? nextTier.label : 'MAX'
+        };
+      }
+    }
+    return { id: 'none', minXp: 0, icon: '🌱', label: 'ROOKIE', color: '#94a3b8', bonusCoins: 0, xp: n, nextMinXp: 30, nextLabel: 'BRONZE' };
+  },
   xpForNextLevel(level) {
     return 120 + Math.max(0, (Number(level) || 1) - 1) * 80;
   }
@@ -1134,6 +1163,11 @@ QF.BOSSES = [
     color: '#f59e0b',
     glow: '#fde047',
     sprite: 'assets/bosses/tense_rex.png',
+    sprites: {
+      idle: 'assets/bosses/tense_rex.png',
+      attack: 'assets/bosses/tense_rex_attack.png',
+      ko: 'assets/bosses/tense_rex_ko.png'
+    },
     quotes: [
       'Always keep "did + base verb" — ROAR!',
       'Future plans? "Be going to" crushes errors!',
@@ -1157,6 +1191,11 @@ QF.BOSSES = [
     color: '#eab308',
     glow: '#22d3ee',
     sprite: 'assets/bosses/cleopatra.png',
+    sprites: {
+      idle: 'assets/bosses/cleopatra.png',
+      attack: 'assets/bosses/cleopatra_attack.png',
+      ko: 'assets/bosses/cleopatra_ko.png'
+    },
     quotes: [
       'I mastered nine languages — show me your English!',
       'The Library of Alexandria guards wisdom!',
@@ -1180,6 +1219,11 @@ QF.BOSSES = [
     color: '#38bdf8',
     glow: '#a78bfa',
     sprite: 'assets/bosses/tesla.png',
+    sprites: {
+      idle: 'assets/bosses/tesla.png',
+      attack: 'assets/bosses/tesla_attack.png',
+      ko: 'assets/bosses/tesla_ko.png'
+    },
     quotes: [
       'My Alternating Current lights the whole world!',
       'Can your brain outrun 60 Hz lightning?!',
@@ -1203,6 +1247,11 @@ QF.BOSSES = [
     color: '#8b5cf6',
     glow: '#f472b6',
     sprite: 'assets/bosses/equation_hydra.png',
+    sprites: {
+      idle: 'assets/bosses/equation_hydra.png',
+      attack: 'assets/bosses/equation_hydra_attack.png',
+      ko: 'assets/bosses/equation_hydra_ko.png'
+    },
     quotes: [
       'Three heads: Arithmetic, Algebra, Geometry!',
       'Pi never ends — 3.1415926535...!',
