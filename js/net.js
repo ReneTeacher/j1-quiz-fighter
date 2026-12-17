@@ -17,6 +17,17 @@ QF.Net = (() => {
   let authToken = '';
   let account = null;
   let lastMatchReward = null;
+  let reconnectToken = '';
+  let lastRoomCode = '';
+  let lastRole = null;
+  let reconnecting = false;
+  let reconnectAttempts = 0;
+  let reconnectTimer = null;
+  let heartbeatTimer = null;
+  let lastServerActivityAt = 0;
+  let lastRttMs = 0;
+  let lastRelayAt = 0;
+  let intentionalLeave = false;
   const LB_CACHE_KEY = 'qf_leaderboard_v1';
   const AUTH_TOKEN_KEY = 'qf_auth_token';
   const LOCAL_ACC_KEY = 'qf_local_account_v1';
@@ -234,8 +245,46 @@ QF.Net = (() => {
 
   function emit(evt) {
     listeners.forEach(fn => {
-      try { fn(evt); } catch (_) {}
+      try { fn(evt); } catch (err) {
+        if (typeof console !== 'undefined' && console.error) {
+          console.error('[QF.Net] listener error:', evt && evt.t, err);
+        }
+      }
     });
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  }
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    lastServerActivityAt = Date.now();
+    heartbeatTimer = setInterval(() => {
+      if (!ws || ws.readyState !== 1) return;
+      if (Date.now() - lastServerActivityAt > 14000) {
+        try { ws.close(); } catch (_) {}
+        return;
+      }
+      try {
+        ws.send(JSON.stringify({ t: 'ping', ts: Date.now() }));
+      } catch (_) {}
+    }, 5000);
+  }
+
+  function clearReconnectState() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    reconnectToken = '';
+    lastRoomCode = '';
+    lastRole = null;
+    reconnecting = false;
+    reconnectAttempts = 0;
   }
 
   function onEvent(fn) {
@@ -272,10 +321,15 @@ QF.Net = (() => {
     }
 
     ws.onopen = () => {
-      status = 'lobby';
+      const wasReconnecting = reconnecting && Boolean(lastRoomCode && reconnectToken);
+      status = wasReconnecting ? 'reconnecting' : 'lobby';
+      startHeartbeat();
       emit({ t: 'status', status, online: onlineCount });
       if (authToken && !pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume'))) {
         ws.send(JSON.stringify({ t: 'auth_resume', token: authToken }));
+      }
+      if (wasReconnecting) {
+        ws.send(JSON.stringify({ t: 'rejoin_room', code: lastRoomCode, reconnectToken }));
       }
       while (pendingQueue.length && ws && ws.readyState === 1) {
         ws.send(JSON.stringify(pendingQueue.shift()));
@@ -283,20 +337,35 @@ QF.Net = (() => {
     };
 
     ws.onmessage = e => {
+      lastServerActivityAt = Date.now();
       let msg;
       try { msg = JSON.parse(e.data); } catch (_) { return; }
       if (!msg || !msg.t) return;
 
       if (typeof msg.online === 'number') onlineCount = msg.online;
 
-      if (msg.t === 'welcome' || msg.t === 'stats' || msg.t === 'pong') {
-        emit({ t: 'stats', online: onlineCount });
+      if (msg.t === 'pong') {
+        if (typeof msg.ts === 'number' && msg.ts > 0) {
+          lastRttMs = Math.max(1, Math.min(9999, Date.now() - msg.ts));
+        }
+        emit({ t: 'stats', online: onlineCount, rtt: lastRttMs });
+        return;
+      }
+
+      if (msg.t === 'welcome' || msg.t === 'stats') {
+        emit({ t: 'stats', online: onlineCount, rtt: lastRttMs });
         return;
       }
 
       if (msg.t === 'room_created') {
+        intentionalLeave = false;
+        reconnecting = false;
+        reconnectAttempts = 0;
         role = 'host';
         roomCode = msg.code || '';
+        lastRole = 'host';
+        lastRoomCode = roomCode;
+        reconnectToken = msg.reconnectToken || reconnectToken;
         status = 'waiting';
         emit({ t: 'room_created', code: roomCode, side: 0, online: onlineCount });
         return;
@@ -410,8 +479,14 @@ QF.Net = (() => {
       }
 
       if (msg.t === 'room_ready') {
+        intentionalLeave = false;
+        reconnecting = false;
+        reconnectAttempts = 0;
         role = msg.side === 1 ? 'guest' : 'host';
         roomCode = msg.code || '';
+        lastRole = role;
+        lastRoomCode = roomCode;
+        reconnectToken = msg.reconnectToken || reconnectToken;
         status = 'matched';
         peerName = role === 'host' ? (msg.guestName || 'RIVAL') : (msg.hostName || 'RIVAL');
         emit({
@@ -428,8 +503,56 @@ QF.Net = (() => {
         return;
       }
 
+      if (msg.t === 'room_rejoined') {
+        intentionalLeave = false;
+        reconnecting = false;
+        reconnectAttempts = 0;
+        if (reconnectTimer) {
+          clearTimeout(reconnectTimer);
+          reconnectTimer = null;
+        }
+        role = msg.side === 1 ? 'guest' : 'host';
+        roomCode = msg.code || '';
+        lastRole = role;
+        lastRoomCode = roomCode;
+        reconnectToken = msg.reconnectToken || reconnectToken;
+        status = 'matched';
+        peerName = role === 'host' ? (msg.guestName || 'RIVAL') : (msg.hostName || 'RIVAL');
+        emit({
+          t: 'room_rejoined',
+          code: roomCode,
+          side: role === 'guest' ? 1 : 0,
+          hostName: msg.hostName || 'PLAYER 1',
+          guestName: msg.guestName || 'PLAYER 2',
+          teamMode: msg.teamMode || '1v1',
+          bossMode: Boolean(msg.bossMode),
+          bossIndex: Number(msg.bossIndex) || 0
+        });
+        return;
+      }
+
+      if (msg.t === 'rejoin_failed') {
+        clearReconnectState();
+        role = null;
+        roomCode = '';
+        status = 'lobby';
+        emit({ t: 'disconnected', wasMatched: true, message: msg.message || 'Match session expired.' });
+        return;
+      }
+
+      if (msg.t === 'peer_reconnecting') {
+        emit({ t: 'peer_reconnecting', code: msg.code, side: msg.side, graceMs: msg.graceMs || 20000 });
+        return;
+      }
+
+      if (msg.t === 'peer_reconnected') {
+        emit({ t: 'peer_reconnected', code: msg.code, side: msg.side });
+        return;
+      }
+
       if (msg.t === 'peer_left') {
-        const prevRole = role;
+        const prevRole = role || lastRole;
+        clearReconnectState();
         role = null;
         roomCode = '';
         status = 'lobby';
@@ -438,6 +561,7 @@ QF.Net = (() => {
       }
 
       if (msg.t === 'left') {
+        clearReconnectState();
         role = null;
         roomCode = '';
         status = 'lobby';
@@ -451,18 +575,34 @@ QF.Net = (() => {
       }
 
       if (msg.t === 'relay') {
+        lastRelayAt = Date.now();
         emit({ t: 'relay', from: msg.from, data: msg.data });
       }
     };
 
     ws.onclose = () => {
-      const wasMatched = status === 'matched';
+      stopHeartbeat();
+      const wasMatched = status === 'matched' || reconnecting;
       ws = null;
+      pendingQueue = [];
+      if (wasMatched && !intentionalLeave && lastRoomCode && reconnectToken && reconnectAttempts < 8) {
+        reconnecting = true;
+        status = 'reconnecting';
+        reconnectAttempts++;
+        const waitMs = Math.min(3000, 600 + (reconnectAttempts - 1) * 450);
+        emit({ t: 'reconnecting', code: lastRoomCode, role: role || lastRole, attempt: reconnectAttempts });
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          connect();
+        }, waitMs);
+        return;
+      }
+      clearReconnectState();
       role = null;
       roomCode = '';
       teacherToken = '';
       status = 'disconnected';
-      pendingQueue = [];
       emit({ t: 'disconnected', wasMatched });
     };
 
@@ -627,6 +767,8 @@ QF.Net = (() => {
   }
 
   function leaveRoom() {
+    intentionalLeave = true;
+    clearReconnectState();
     role = null;
     roomCode = '';
     if (ws && ws.readyState === 1) {
@@ -635,6 +777,30 @@ QF.Net = (() => {
     } else {
       status = 'disconnected';
     }
+  }
+
+  function handleForegroundRecovery() {
+    if (intentionalLeave) return;
+    const inMatch = status === 'matched' || reconnecting || Boolean(lastRoomCode && reconnectToken);
+    if (!inMatch) return;
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify({ t: 'ping', ts: Date.now() })); } catch (_) {}
+      if ((role || lastRole) === 'guest' && roomCode) {
+        sendRelay({ ev: 'req_snap' });
+      }
+    } else if (lastRoomCode && reconnectToken) {
+      reconnecting = true;
+      connect();
+    }
+  }
+
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') handleForegroundRecovery();
+    });
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('online', handleForegroundRecovery);
   }
 
   function sendRelay(data) {
@@ -933,14 +1099,17 @@ QF.Net = (() => {
 
   return {
     isServerAvailable,
-    isOnline: () => status === 'matched' && (role === 'host' || role === 'guest'),
-    isHost: () => status === 'matched' && role === 'host',
-    isGuest: () => status === 'matched' && role === 'guest',
-    getSide: () => (role === 'guest' ? 1 : 0),
+    isOnline: () => (status === 'matched' || reconnecting) && ((role || lastRole) === 'host' || (role || lastRole) === 'guest'),
+    isHost: () => (status === 'matched' || reconnecting) && (role || lastRole) === 'host',
+    isGuest: () => (status === 'matched' || reconnecting) && (role || lastRole) === 'guest',
+    getSide: () => ((role || lastRole) === 'guest' ? 1 : 0),
     getStatus: () => status,
-    getRoomCode: () => roomCode,
+    getRoomCode: () => roomCode || lastRoomCode,
     getOnlineCount: () => onlineCount,
     getPeerName: () => peerName,
+    getPingMs: () => lastRttMs,
+    isReconnecting: () => reconnecting,
+    getLastRelayAt: () => lastRelayAt,
     connect,
     createRoom,
     joinRoom,

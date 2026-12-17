@@ -6,9 +6,19 @@ QF.Battle = (() => {
   let roundTimerHandle = null;
   let clashResolveHandle = null;
   let qSeqCounter = 0;
+  let matchNetCounter = 0;
+  let snapSeqCounter = 0;
   let netSyncAcc = 0;
   let guestRenderedQSeq = -1;
   let guestRenderedFighter = '';
+  let guestMatchNetId = 0;
+  let guestLastSnapSeq = -1;
+  let guestLastSnapAt = 0;
+  let guestStaleReqAcc = 0;
+  let guestPendingAnsQSeq = -1;
+  let guestPendingAnsAt = 0;
+  let guestPendingDraftCard = '';
+  let guestResultShown = false;
 
   function isHostMode() {
     return Boolean(QF.Net && QF.Net.isHost && QF.Net.isHost());
@@ -418,9 +428,13 @@ QF.Battle = (() => {
     }
   }
 
-  function buildSnapshot() {
+  function buildSnapshot(opts = {}) {
     if (!match) return null;
+    const includeMissed = Boolean(opts.includeMissed || match.phase === 'matchOver');
     return {
+      matchId: match.matchNetId || 1,
+      snapSeq: ++snapSeqCounter,
+      sentAt: Date.now(),
       topicName: match.topicName,
       round: match.round,
       teamMode: match.teamMode,
@@ -461,14 +475,21 @@ QF.Battle = (() => {
       } : null,
       domainClash: match.domainClash,
       draft: match.draftState ? {
+        title: match.draftState.title,
+        options: match.draftState.options,
         timer: match.draftState.timer,
         maxTimer: match.draftState.maxTimer,
         picks: match.draftState.picks
       } : null,
       clash: match.clashState ? {
+        question: match.clashState.question,
         timer: match.clashState.timer,
         maxTimer: match.clashState.maxTimer,
         busted: match.clashState.busted
+      } : null,
+      result: match.phase === 'matchOver' ? {
+        winnerIdx: typeof match.finalWinnerIdx === 'number' ? match.finalWinnerIdx : -1,
+        bossVictory: Boolean(match.finalBossVictory)
       } : null,
       sides: match.sides.map((s, i) => ({
         side: i,
@@ -518,7 +539,7 @@ QF.Battle = (() => {
         cosmeticSkin: s.cosmeticSkin || 'skin_classic',
         cosmeticPet: s.cosmeticPet || 'pet_none',
         cosmeticFinisher: s.cosmeticFinisher || 'fin_classic',
-        missedQuestions: i === 1 ? (s.missedQuestions || []).slice(0, 20) : [],
+        missedQuestions: (includeMissed && i === 1) ? (s.missedQuestions || []).slice(0, 20) : [],
         question: i === 1 ? s.question : null,
         roster: s.roster.map(r => ({
           id: r.fighter.id,
@@ -530,10 +551,10 @@ QF.Battle = (() => {
     };
   }
 
-  function broadcastSnapshot(force = false) {
+  function broadcastSnapshot(force = false, opts = {}) {
     if (!isHostMode() || !match) return;
     if (force) netSyncAcc = 0;
-    const snap = buildSnapshot();
+    const snap = buildSnapshot(opts);
     if (snap) QF.Net.sendRelay({ ev: 'snap', snap });
   }
 
@@ -840,6 +861,7 @@ QF.Battle = (() => {
     const baseBossDmg = bossDef ? Math.round((bossDef.atkDmg || 12) * (bossDiff === 'heroic' ? 1.25 : 1.0)) : 12;
     const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : (isDrill ? 0 : cfg.roundTime);
     match = {
+      matchNetId: ++matchNetCounter,
       topicName: isBossRaid ? `RAID: ${bossDef.short}` : sel.name,
       deck,
       round: 1,
@@ -907,6 +929,7 @@ QF.Battle = (() => {
     QF.STATE.match = match;
     if (QF.AI && QF.AI.reset) QF.AI.reset();
     qSeqCounter = 0;
+    snapSeqCounter = 0;
     netSyncAcc = 0;
     QF.Effects.clear();
     if (QF.Renderer && QF.Renderer.preloadFighters) {
@@ -983,7 +1006,15 @@ QF.Battle = (() => {
 
   function pickPowerCard(sideIdx, cardId) {
     if (isGuestMode()) {
-      if (sideIdx === 1) QF.Net.sendAction('draft', { cardId });
+      if (sideIdx === 1) {
+        guestPendingDraftCard = cardId;
+        if (match && match.draftState && !match.draftState.picks[1]) {
+          match.draftState.picks[1] = cardId;
+          QF.Audio.select();
+          if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+        }
+        QF.Net.sendAction('draft', { cardId });
+      }
       return;
     }
     if (!match || match.phase !== 'draft' || !match.draftState || !match.draftState.active) return;
@@ -995,6 +1026,7 @@ QF.Battle = (() => {
     QF.Audio.select();
     if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(ds);
     emitFX({ k: 'draft_pick', picks: ds.picks.slice() });
+    broadcastSnapshot(true);
     if (ds.picks[0] && ds.picks[1]) {
       ds.active = false;
       setTimeout(() => finishPowerDraft(), 320);
@@ -2040,7 +2072,20 @@ QF.Battle = (() => {
 
   function submitAnswer(sideIdx, choiceIdx) {
     if (isGuestMode()) {
-      if (sideIdx === 1) QF.Net.sendAction('answer', { choiceIdx });
+      if (sideIdx === 1) {
+        if (!match || match.phase !== 'fight' || match.paused) return;
+        const s = match.sides[1];
+        if (!s || s.lockout > 0 || !s.question || s.hp <= 0) return;
+        if (choiceIdx < 0 || choiceIdx >= (s.question.choices || []).length) return;
+        if (Array.isArray(s.eliminatedChoices) && s.eliminatedChoices.includes(choiceIdx)) return;
+        const curSeq = s.qSeq || 0;
+        if (guestPendingAnsQSeq === curSeq && (performance.now() - guestPendingAnsAt) < 1200) return;
+        guestPendingAnsQSeq = curSeq;
+        guestPendingAnsAt = performance.now();
+        QF.Audio.blip();
+        if (QF.UI.markGuestPendingChoice) QF.UI.markGuestPendingChoice(1, choiceIdx);
+        QF.Net.sendAction('answer', { choiceIdx, qSeq: curSeq });
+      }
       return;
     }
     if (!match || match.phase !== 'fight' || match.paused) return;
@@ -2056,6 +2101,9 @@ QF.Battle = (() => {
 
     const correct = choiceIdx === s.question.answer;
     QF.UI.markAnswerFeedback(sideIdx, choiceIdx, s.question.answer, correct);
+    if (sideIdx === 1 && isHostMode()) {
+      emitFX({ k: 'answer_fb', sideIdx: 1, choiceIdx, correctIdx: s.question.answer, isCorrect: correct, qSeq: s.qSeq || 0 });
+    }
 
     if (correct) {
       recordPartAttempt(s, s.rawQuestion || s.question, true);
@@ -2449,6 +2497,7 @@ QF.Battle = (() => {
     if (match) {
       if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
       QF.UI.updateBattleHUD(match);
+      if (isHostMode()) broadcastSnapshot(true);
     }
   }
 
@@ -2523,6 +2572,7 @@ QF.Battle = (() => {
     s.feedbackTimer = 0.85;
     if (QF.UI.syncPanelMeta) QF.UI.syncPanelMeta(sideIdx, s);
     QF.UI.updateBattleHUD(match);
+    if (isHostMode()) broadcastSnapshot(true);
   }
 
   function handleWrongOrTimeout(sideIdx, isTimeout) {
@@ -3285,7 +3335,11 @@ QF.Battle = (() => {
     QF.UI.updateBattleHUD(match);
     submitMatchLeaderboard(0, victory, victory);
     const winIdx = victory ? 0 : -1;
-    emitFX({ k: 'result', winnerIdx: winIdx, bossVictory: Boolean(victory), snap: buildSnapshot() });
+    match.finalWinnerIdx = winIdx;
+    match.finalBossVictory = Boolean(victory);
+    const resultSnap = buildSnapshot({ includeMissed: true });
+    emitFX({ k: 'result', winnerIdx: winIdx, bossVictory: Boolean(victory), snap: resultSnap });
+    if (isHostMode()) QF.Net.sendRelay({ ev: 'snap', snap: resultSnap });
     clearTimeout(roundTimerHandle);
     roundTimerHandle = setTimeout(() => {
       if (!match) return;
@@ -3487,7 +3541,11 @@ QF.Battle = (() => {
     } else {
       submitMatchLeaderboard(0, winnerIdx === 0, false);
     }
-    emitFX({ k: 'result', winnerIdx, snap: buildSnapshot() });
+    match.finalWinnerIdx = winnerIdx;
+    match.finalBossVictory = false;
+    const resultSnap = buildSnapshot({ includeMissed: true });
+    emitFX({ k: 'result', winnerIdx, snap: resultSnap });
+    if (isHostMode()) QF.Net.sendRelay({ ev: 'snap', snap: resultSnap });
     QF.UI.showResultScreen(match, winnerIdx);
   }
 
@@ -3773,6 +3831,26 @@ QF.Battle = (() => {
     }
 
     if (isGuestMode()) {
+      if (match.phase !== 'matchOver') {
+        const staleMs = guestLastSnapAt ? (performance.now() - guestLastSnapAt) : 0;
+        if (QF.Net && QF.Net.isReconnecting && QF.Net.isReconnecting()) {
+          if (QF.UI.updateNetSyncBadge) QF.UI.updateNetSyncBadge('reconnecting', 0);
+        } else if (staleMs > 1500) {
+          if (QF.UI.updateNetSyncBadge) QF.UI.updateNetSyncBadge(staleMs > 4000 ? 'reconnecting' : 'syncing', 0);
+          guestStaleReqAcc += rawDt;
+          if (guestStaleReqAcc >= 1.2) {
+            guestStaleReqAcc = 0;
+            QF.Net.sendRelay({ ev: 'req_snap', lastSnapSeq: guestLastSnapSeq });
+          }
+        } else if (QF.UI.updateNetSyncBadge) {
+          QF.UI.updateNetSyncBadge('live', QF.Net && QF.Net.getPingMs ? QF.Net.getPingMs() : 0);
+        }
+        if (guestPendingAnsQSeq !== -1 && (performance.now() - guestPendingAnsAt) > 1500) {
+          guestPendingAnsQSeq = -1;
+          document.querySelectorAll('#panel2 .answers button.pending-pick').forEach(b => b.classList.remove('pending-pick'));
+          QF.Net.sendRelay({ ev: 'req_snap', lastSnapSeq: guestLastSnapSeq });
+        }
+      }
       return;
     }
 
@@ -3781,8 +3859,15 @@ QF.Battle = (() => {
     }
 
     if (isHostMode()) {
+      if (QF.UI.updateNetSyncBadge) {
+        if (QF.Net && QF.Net.isReconnecting && QF.Net.isReconnecting()) {
+          QF.UI.updateNetSyncBadge('reconnecting', 0);
+        } else {
+          QF.UI.updateNetSyncBadge('live', QF.Net && QF.Net.getPingMs ? QF.Net.getPingMs() : 0);
+        }
+      }
       netSyncAcc += rawDt;
-      if (netSyncAcc >= 0.12) {
+      if (netSyncAcc >= 0.15) {
         netSyncAcc = 0;
         broadcastSnapshot(false);
       }
@@ -4091,6 +4176,14 @@ QF.Battle = (() => {
     QF.STATE.match = null;
     guestRenderedQSeq = -1;
     guestRenderedFighter = '';
+    guestMatchNetId = 0;
+    guestLastSnapSeq = -1;
+    guestLastSnapAt = 0;
+    guestStaleReqAcc = 0;
+    guestPendingAnsQSeq = -1;
+    guestPendingAnsAt = 0;
+    guestPendingDraftCard = '';
+    guestResultShown = false;
     if (QF.Audio.setComboHype) QF.Audio.setComboHype(0);
     QF.Effects.clear();
     QF.UI.clearActionPops();
@@ -4103,8 +4196,14 @@ QF.Battle = (() => {
     if (!isHostMode() || !match || !msg) return;
     const p = msg.payload || {};
     const t = msg.actionType;
-    if (t === 'answer') submitAnswer(1, Number(p.choiceIdx));
-    else if (t === 'boss_forge') submitBossForge(1, Boolean(p.isCorrect));
+    if (t === 'answer') {
+      const s1 = match.sides && match.sides[1];
+      if (p.qSeq && s1 && s1.qSeq && Number(p.qSeq) !== s1.qSeq) {
+        broadcastSnapshot(true);
+        return;
+      }
+      submitAnswer(1, Number(p.choiceIdx));
+    } else if (t === 'boss_forge') submitBossForge(1, Boolean(p.isCorrect));
     else if (t === 'boss_heal') activateBossHeal(1);
     else if (t === 'skill') activateSkill(1);
     else if (t === 'super') activateSuper(1);
@@ -4114,6 +4213,25 @@ QF.Battle = (() => {
     else if (t === 'stance') cycleStance(1);
     else if (t === 'draft') pickPowerCard(1, p.cardId);
     else if (t === 'clash') submitClashAnswer(1, Number(p.choiceIdx));
+    broadcastSnapshot(true);
+  }
+
+  function handleSyncRequest() {
+    if (!isHostMode() || !match) return;
+    broadcastSnapshot(true, { includeMissed: match.phase === 'matchOver' });
+  }
+
+  function finishGuestResult(winnerIdx, bossVictory) {
+    if (!match || guestResultShown) return;
+    guestResultShown = true;
+    match.phase = 'matchOver';
+    const sz = QF.Renderer.getSize();
+    if (QF.Effects.spawnConfetti && (winnerIdx >= 0 || bossVictory)) QF.Effects.spawnConfetti(sz.w, sz.h, 72);
+    QF.Audio.win();
+    QF.UI.clearPanels();
+    const guestWon = match.isBossRaid ? Boolean(bossVictory) : (winnerIdx === 1);
+    submitMatchLeaderboard(1, guestWon, Boolean(match.isBossRaid && bossVictory));
+    QF.UI.showResultScreen(match, winnerIdx);
   }
 
   function makeGuestSide(ss) {
@@ -4186,6 +4304,7 @@ QF.Battle = (() => {
     const s1 = makeGuestSide(snap.sides[1]);
     const gBossDef = snap.boss ? ((QF.BOSSES || []).find(b => b.id === snap.boss.id) || QF.BOSSES[0]) : null;
     match = {
+      matchNetId: snap.matchId || 1,
       topicName: snap.topicName || 'ONLINE DUEL',
       round: snap.round || 1,
       teamMode: snap.teamMode || '1v1',
@@ -4229,17 +4348,29 @@ QF.Battle = (() => {
       match.actors[1].x = w * 0.34;
     }
     QF.STATE.match = match;
+    guestMatchNetId = match.matchNetId;
+    guestLastSnapSeq = -1;
+    guestLastSnapAt = performance.now();
+    guestResultShown = false;
     QF.UI.initBattleHUD(match);
     QF.UI.clearPanels();
+    if (QF.UI.updateNetSyncBadge) QF.UI.updateNetSyncBadge('live', QF.Net && QF.Net.getPingMs ? QF.Net.getPingMs() : 0);
     applyRemoteSnapshot(snap);
   }
 
   function applyRemoteSnapshot(snap) {
-    if (!snap) return;
-    if (!match) {
+    if (!snap || !Array.isArray(snap.sides) || snap.sides.length < 2) return;
+    if (!match || (snap.matchId && guestMatchNetId && snap.matchId !== guestMatchNetId)) {
       startGuestMatch(snap);
       return;
     }
+    if (typeof snap.snapSeq === 'number' && snap.snapSeq <= guestLastSnapSeq) {
+      return;
+    }
+    if (typeof snap.snapSeq === 'number') guestLastSnapSeq = snap.snapSeq;
+    guestLastSnapAt = performance.now();
+    guestStaleReqAcc = 0;
+    if (QF.UI.updateNetSyncBadge) QF.UI.updateNetSyncBadge('live', QF.Net && QF.Net.getPingMs ? QF.Net.getPingMs() : 0);
     match.round = snap.round;
     match.roundTimeMax = snap.roundTimeMax;
     match.roundTimeLeft = snap.roundTimeLeft;
@@ -4261,17 +4392,58 @@ QF.Battle = (() => {
     if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(match.arenaEvent);
     QF.UI.updateClock(match.roundTimeLeft, match.roundTimeMax);
 
-    if (snap.draft && match.draftState) {
-      match.draftState.timer = snap.draft.timer;
-      match.draftState.maxTimer = snap.draft.maxTimer;
-      match.draftState.picks = snap.draft.picks;
-      if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+    // Self-healing Draft Overlay sync
+    if (snap.phase === 'draft' && snap.draft) {
+      const mergedPicks = (snap.draft.picks || [null, null]).slice();
+      if (!mergedPicks[1] && guestPendingDraftCard) mergedPicks[1] = guestPendingDraftCard;
+      if (!match.draftState) {
+        match.draftState = {
+          active: true,
+          title: snap.draft.title || 'POWER DRAFT — PICK 1 UPGRADE!',
+          timer: snap.draft.timer,
+          maxTimer: snap.draft.maxTimer || 8,
+          options: snap.draft.options || [[], []],
+          picks: mergedPicks
+        };
+        QF.UI.clearPanels();
+        if (QF.UI.showDraftOverlay) QF.UI.showDraftOverlay(match.draftState, match);
+      } else {
+        match.draftState.timer = snap.draft.timer;
+        match.draftState.maxTimer = snap.draft.maxTimer;
+        match.draftState.picks = mergedPicks;
+        if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
+      }
+    } else if (match.draftState || document.getElementById('draftOverlay')?.classList.contains('show')) {
+      match.draftState = null;
+      guestPendingDraftCard = '';
+      if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
     }
-    if (snap.clash && match.clashState) {
-      match.clashState.timer = snap.clash.timer;
-      match.clashState.maxTimer = snap.clash.maxTimer;
-      match.clashState.busted = snap.clash.busted;
-      if (QF.UI.updateClashTimer) QF.UI.updateClashTimer(snap.clash.timer / (snap.clash.maxTimer || 12), snap.clash.timer);
+
+    // Self-healing Golden Clash Overlay sync
+    if (snap.phase === 'clash' && snap.clash) {
+      if (!match.clashState && snap.clash.question) {
+        match.clashState = {
+          active: true,
+          question: snap.clash.question,
+          timer: snap.clash.timer,
+          maxTimer: snap.clash.maxTimer || 12,
+          busted: (snap.clash.busted || [false, false]).slice(),
+          resolved: false
+        };
+        if (QF.UI.showClashOverlay) QF.UI.showClashOverlay(match.clashState, match);
+      } else if (match.clashState) {
+        match.clashState.timer = snap.clash.timer;
+        match.clashState.maxTimer = snap.clash.maxTimer;
+        match.clashState.busted = (snap.clash.busted || [false, false]).slice();
+        if (QF.UI.updateClashTimer) QF.UI.updateClashTimer(snap.clash.timer / (snap.clash.maxTimer || 12), snap.clash.timer);
+        if (QF.UI.markClashBusted) {
+          if (match.clashState.busted[0]) QF.UI.markClashBusted(0);
+          if (match.clashState.busted[1]) QF.UI.markClashBusted(1);
+        }
+      }
+    } else if (match.clashState || document.getElementById('clashOverlay')?.classList.contains('show')) {
+      match.clashState = null;
+      if (QF.UI.hideClashOverlay) QF.UI.hideClashOverlay();
     }
 
     snap.sides.forEach((rs, idx) => {
@@ -4346,15 +4518,22 @@ QF.Battle = (() => {
       if (idx === 1) {
         ms.qSeq = rs.qSeq || 0;
         ms.bossTask = rs.bossTask || null;
-        if (rs.question && (ms.qSeq !== guestRenderedQSeq || f.id !== guestRenderedFighter)) {
+        const p2 = document.getElementById('panel2');
+        const domNeedsRender = !p2 || p2.dataset.qseq !== String(ms.qSeq) || (!p2.querySelector('.answers') && !p2.querySelector('.forge-wrap'));
+        if (rs.question && (ms.qSeq !== guestRenderedQSeq || f.id !== guestRenderedFighter || domNeedsRender)) {
           ms.question = rs.question;
           guestRenderedQSeq = ms.qSeq;
           guestRenderedFighter = f.id;
+          guestPendingAnsQSeq = -1;
           QF.UI.renderQuestionPanel(ms);
+          if (p2) p2.dataset.qseq = String(ms.qSeq);
+        } else if (!rs.question && snap.phase === 'intro') {
+          guestRenderedQSeq = -1;
+          guestPendingAnsQSeq = -1;
         } else if (ms.question) {
           QF.UI.applyEliminatedChoices(1, ms.eliminatedChoices);
         }
-        const wasLocked = document.getElementById('panel2')?.classList.contains('locked');
+        const wasLocked = p2?.classList.contains('locked');
         if (ms.lockout > 0 && !wasLocked) QF.UI.setPanelLock(1, true, 'RECOVERING...');
         else if (ms.lockout <= 0 && wasLocked) QF.UI.setPanelLock(1, false);
         const isFrozen = ms.freezeTimer > 0 || Boolean(match.arenaEvent && match.arenaEvent.id === 'frozen_clock');
@@ -4365,6 +4544,9 @@ QF.Battle = (() => {
     });
 
     QF.UI.updateBattleHUD(match);
+    if (snap.phase === 'matchOver' && snap.result && !guestResultShown) {
+      finishGuestResult(snap.result.winnerIdx, Boolean(snap.result.bossVictory));
+    }
   }
 
   function handleRemoteFX(fx) {
@@ -4376,16 +4558,31 @@ QF.Battle = (() => {
         const lbl = QF.Stage3D.setWorld(fx.worldId);
         if (QF.UI.showStageToast) QF.UI.showStageToast(fx.label || lbl);
       }
+    } else if (fx.k === 'answer_fb') {
+      if (match.sides[1] && (!fx.qSeq || match.sides[1].qSeq === fx.qSeq)) {
+        guestPendingAnsQSeq = -1;
+        QF.UI.markAnswerFeedback(1, fx.choiceIdx, fx.correctIdx, Boolean(fx.isCorrect));
+        if (QF.UI.pulsePanel) QF.UI.pulsePanel(1, Boolean(fx.isCorrect), false);
+        if (fx.isCorrect) {
+          if (QF.Audio.correct) QF.Audio.correct((match.sides[1].streak || 0) + 1);
+        } else {
+          QF.Audio.wrong();
+        }
+      }
     } else if (fx.k === 'draft_show') {
       match.phase = 'draft';
+      guestPendingDraftCard = '';
       match.draftState = { active: true, title: fx.title, timer: fx.maxTimer || 8, maxTimer: fx.maxTimer || 8, options: fx.options, picks: [null, null] };
       QF.UI.clearPanels();
       if (QF.UI.showDraftOverlay) QF.UI.showDraftOverlay(match.draftState, match);
     } else if (fx.k === 'draft_pick' && match.draftState) {
-      match.draftState.picks = fx.picks || match.draftState.picks;
+      const mergedPicks = (fx.picks || match.draftState.picks || [null, null]).slice();
+      if (!mergedPicks[1] && guestPendingDraftCard) mergedPicks[1] = guestPendingDraftCard;
+      match.draftState.picks = mergedPicks;
       if (QF.UI.updateDraftOverlay) QF.UI.updateDraftOverlay(match.draftState);
     } else if (fx.k === 'draft_hide') {
       match.draftState = null;
+      guestPendingDraftCard = '';
       if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
     } else if (fx.k === 'round_intro') {
       guestRenderedQSeq = -1;
@@ -4542,15 +4739,7 @@ QF.Battle = (() => {
       runSkirmishMove(fx.kind || 'clash', fx.worldId || '');
     } else if (fx.k === 'result') {
       if (fx.snap) applyRemoteSnapshot(fx.snap);
-      if (match) {
-        match.phase = 'matchOver';
-        const sz = QF.Renderer.getSize();
-        if (QF.Effects.spawnConfetti && (fx.winnerIdx >= 0 || fx.bossVictory)) QF.Effects.spawnConfetti(sz.w, sz.h, 72);
-        QF.Audio.win();
-        const guestWon = match.isBossRaid ? Boolean(fx.bossVictory) : (fx.winnerIdx === 1);
-        submitMatchLeaderboard(1, guestWon, Boolean(match.isBossRaid && fx.bossVictory));
-        QF.UI.showResultScreen(match, fx.winnerIdx);
-      }
+      finishGuestResult(fx.winnerIdx, Boolean(fx.bossVictory));
     }
   }
 
@@ -4563,6 +4752,7 @@ QF.Battle = (() => {
     applyRemoteSnapshot,
     handleRemoteAction,
     handleRemoteFX,
+    handleSyncRequest,
     submitAnswer,
     submitBossForge,
     activateSkill,

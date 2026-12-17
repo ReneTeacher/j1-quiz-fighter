@@ -924,7 +924,7 @@ function wsFrame(opcode, payloadBuf) {
 }
 
 function sendJson(client, obj) {
-  if (!client || client.closed || !client.socket || client.socket.destroyed) return;
+  if (!client || client.closed || !client.socket || client.socket.destroyed || !client.socket.writable) return;
   try {
     const buf = Buffer.from(JSON.stringify(obj), 'utf8');
     client.socket.write(wsFrame(0x1, buf));
@@ -977,6 +977,24 @@ function removeFromQueue(client) {
   if (idx !== -1) quickQueue.splice(idx, 1);
 }
 
+function makeReconnectToken() {
+  return crypto.randomBytes(12).toString('hex');
+}
+
+function queuePendingRelay(room, targetSide, data) {
+  if (!room || !data) return;
+  if (!room.pendingFor) room.pendingFor = { 0: [], 1: [] };
+  const list = room.pendingFor[targetSide] || (room.pendingFor[targetSide] = []);
+  if (data.ev === 'snap') {
+    const filtered = list.filter(item => item && item.ev !== 'snap');
+    filtered.push(data);
+    room.pendingFor[targetSide] = filtered.slice(-16);
+    return;
+  }
+  list.push(data);
+  if (list.length > 16) room.pendingFor[targetSide] = list.slice(-16);
+}
+
 function detachFromRoom(client, notifyPeer = true) {
   removeFromQueue(client);
   const code = client.roomCode;
@@ -985,7 +1003,11 @@ function detachFromRoom(client, notifyPeer = true) {
   client.roomCode = null;
   client.side = null;
   if (!room) return;
-  const peer = room.host === client ? room.guest : room.host === null ? null : room.host;
+  if (room.disconnectTimer) {
+    clearTimeout(room.disconnectTimer);
+    room.disconnectTimer = null;
+  }
+  const peer = room.host === client ? room.guest : (room.guest === client ? room.host : null);
   if (room.host === client) room.host = null;
   if (room.guest === client) room.guest = null;
   if (peer && notifyPeer) {
@@ -995,6 +1017,61 @@ function detachFromRoom(client, notifyPeer = true) {
   }
   rooms.delete(code);
   broadcastOpenRooms();
+}
+
+function holdRoomSeat(client) {
+  removeFromQueue(client);
+  const code = client.roomCode;
+  if (!code) return;
+  const room = rooms.get(code);
+  const droppedSide = client.side;
+  if (!room) {
+    client.roomCode = null;
+    client.side = null;
+    return;
+  }
+  // Single-player waiting rooms have no active match yet — clean up immediately
+  if (!room.hostToken || !room.guestToken) {
+    detachFromRoom(client, true);
+    return;
+  }
+  client.roomCode = null;
+  client.side = null;
+  if (room.host === client) {
+    room.host = null;
+    room.hostDisconnectedAt = Date.now();
+  } else if (room.guest === client) {
+    room.guest = null;
+    room.guestDisconnectedAt = Date.now();
+  } else {
+    return;
+  }
+  const peer = room.host || room.guest;
+  if (!peer) {
+    if (room.disconnectTimer) {
+      clearTimeout(room.disconnectTimer);
+      room.disconnectTimer = null;
+    }
+    rooms.delete(code);
+    broadcastOpenRooms();
+    return;
+  }
+  sendJson(peer, { t: 'peer_reconnecting', code, side: droppedSide === 1 ? 1 : 0, graceMs: 20000 });
+  if (room.disconnectTimer) clearTimeout(room.disconnectTimer);
+  room.disconnectTimer = setTimeout(() => {
+    room.disconnectTimer = null;
+    const liveRoom = rooms.get(code);
+    if (!liveRoom) return;
+    if (liveRoom.host && liveRoom.guest) return;
+    const survivor = liveRoom.host || liveRoom.guest;
+    if (survivor) {
+      survivor.roomCode = null;
+      survivor.side = null;
+      sendJson(survivor, { t: 'peer_left', code });
+    }
+    rooms.delete(code);
+    broadcastOpenRooms();
+  }, 20000);
 }
 
 function cleanName(raw, fallback) {
@@ -1012,7 +1089,7 @@ function handleWsMessage(client, rawText) {
   if (!msg || typeof msg.t !== 'string') return;
 
   if (msg.t === 'ping') {
-    sendJson(client, { t: 'pong', online: clients.size });
+    sendJson(client, { t: 'pong', ts: Number(msg.ts) || 0, online: clients.size });
     return;
   }
 
@@ -1670,18 +1747,27 @@ function handleWsMessage(client, rawText) {
     client.bossMode = Boolean(msg.bossMode);
     client.bossIndex = clampInt(msg.bossIndex, 0, 3);
     const code = makeRoomCode();
+    const hostToken = makeReconnectToken();
     client.roomCode = code;
     client.side = 0;
     rooms.set(code, {
       code,
       host: client,
       guest: null,
+      hostToken,
+      guestToken: '',
+      hostName: client.playerName,
+      guestName: '',
+      hostDisconnectedAt: 0,
+      guestDisconnectedAt: 0,
+      disconnectTimer: null,
+      pendingFor: { 0: [], 1: [] },
       teamMode: client.bossMode ? '1v1' : client.teamMode,
       bossMode: client.bossMode,
       bossIndex: client.bossIndex,
       createdAt: Date.now()
     });
-    sendJson(client, { t: 'room_created', code, side: 0, bossMode: client.bossMode, bossIndex: client.bossIndex, online: clients.size });
+    sendJson(client, { t: 'room_created', code, side: 0, reconnectToken: hostToken, bossMode: client.bossMode, bossIndex: client.bossIndex, online: clients.size });
     broadcastOpenRooms();
     return;
   }
@@ -1693,7 +1779,7 @@ function handleWsMessage(client, rawText) {
       sendJson(client, { t: 'err', message: `Room ${code || '????'} not found.` });
       return;
     }
-    if (room.guest) {
+    if (room.guest || room.guestToken) {
       sendJson(client, { t: 'err', message: `Room ${code} is already full.` });
       return;
     }
@@ -1703,11 +1789,15 @@ function handleWsMessage(client, rawText) {
     client.roomCode = code;
     client.side = 1;
     room.guest = client;
+    room.guestName = client.playerName;
+    if (!room.hostToken) room.hostToken = makeReconnectToken();
+    room.guestToken = makeReconnectToken();
 
     sendJson(room.host, {
       t: 'room_ready',
       code,
       side: 0,
+      reconnectToken: room.hostToken,
       hostName: room.host.playerName,
       guestName: client.playerName,
       teamMode: room.teamMode,
@@ -1719,6 +1809,7 @@ function handleWsMessage(client, rawText) {
       t: 'room_ready',
       code,
       side: 1,
+      reconnectToken: room.guestToken,
       hostName: room.host.playerName,
       guestName: client.playerName,
       teamMode: room.teamMode,
@@ -1749,6 +1840,8 @@ function handleWsMessage(client, rawText) {
 
     const host = quickQueue.splice(matchIdx, 1)[0];
     const code = makeRoomCode();
+    const hostToken = makeReconnectToken();
+    const guestToken = makeReconnectToken();
     host.roomCode = code;
     host.side = 0;
     client.roomCode = code;
@@ -1757,6 +1850,14 @@ function handleWsMessage(client, rawText) {
       code,
       host,
       guest: client,
+      hostToken,
+      guestToken,
+      hostName: host.playerName,
+      guestName: client.playerName,
+      hostDisconnectedAt: 0,
+      guestDisconnectedAt: 0,
+      disconnectTimer: null,
+      pendingFor: { 0: [], 1: [] },
       teamMode: host.bossMode ? '1v1' : host.teamMode,
       bossMode: Boolean(host.bossMode),
       bossIndex: Number(host.bossIndex) || 0,
@@ -1767,6 +1868,7 @@ function handleWsMessage(client, rawText) {
       t: 'room_ready',
       code,
       side: 0,
+      reconnectToken: hostToken,
       hostName: host.playerName,
       guestName: client.playerName,
       teamMode: host.bossMode ? '1v1' : host.teamMode,
@@ -1778,6 +1880,7 @@ function handleWsMessage(client, rawText) {
       t: 'room_ready',
       code,
       side: 1,
+      reconnectToken: guestToken,
       hostName: host.playerName,
       guestName: client.playerName,
       teamMode: host.bossMode ? '1v1' : host.teamMode,
@@ -1785,6 +1888,64 @@ function handleWsMessage(client, rawText) {
       bossIndex: Number(host.bossIndex) || 0,
       quick: true
     });
+    return;
+  }
+
+  if (msg.t === 'rejoin_room') {
+    const code = String(msg.code || '').trim().toUpperCase();
+    const tok = String(msg.reconnectToken || '').trim();
+    const room = rooms.get(code);
+    if (!room || !tok) {
+      sendJson(client, { t: 'rejoin_failed', code, message: 'Match room expired.' });
+      return;
+    }
+    let side = -1;
+    if (tok === room.hostToken) side = 0;
+    else if (tok === room.guestToken) side = 1;
+    if (side === -1) {
+      sendJson(client, { t: 'rejoin_failed', code, message: 'Match session expired.' });
+      return;
+    }
+    if (room.disconnectTimer) {
+      clearTimeout(room.disconnectTimer);
+      room.disconnectTimer = null;
+    }
+    const existing = side === 0 ? room.host : room.guest;
+    if (existing && existing !== client) {
+      existing.roomCode = null;
+      existing.side = null;
+      try { existing.socket.end(wsFrame(0x8, Buffer.alloc(0))); } catch (_) {}
+    }
+    detachFromRoom(client, false);
+    client.roomCode = code;
+    client.side = side;
+    client.playerName = side === 0 ? (room.hostName || client.playerName || 'PLAYER 1') : (room.guestName || client.playerName || 'PLAYER 2');
+    if (side === 0) {
+      room.host = client;
+      room.hostDisconnectedAt = 0;
+    } else {
+      room.guest = client;
+      room.guestDisconnectedAt = 0;
+    }
+    sendJson(client, {
+      t: 'room_rejoined',
+      code,
+      side,
+      reconnectToken: tok,
+      hostName: room.hostName || (room.host ? room.host.playerName : 'PLAYER 1'),
+      guestName: room.guestName || (room.guest ? room.guest.playerName : 'PLAYER 2'),
+      teamMode: room.teamMode || '1v1',
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0
+    });
+    const peer = side === 0 ? room.guest : room.host;
+    if (peer) {
+      sendJson(peer, { t: 'peer_reconnected', code, side });
+    }
+    const queued = (room.pendingFor && room.pendingFor[side]) ? room.pendingFor[side].splice(0) : [];
+    for (const qData of queued) {
+      sendJson(client, { t: 'relay', from: 1 - side, data: qData });
+    }
     return;
   }
 
@@ -1797,9 +1958,12 @@ function handleWsMessage(client, rawText) {
   if (msg.t === 'relay') {
     const room = client.roomCode && rooms.get(client.roomCode);
     if (!room) return;
-    const peer = room.host === client ? room.guest : room.host;
+    const targetSide = room.host === client ? 1 : 0;
+    const peer = targetSide === 1 ? room.guest : room.host;
     if (peer) {
       sendJson(peer, { t: 'relay', from: client.side, data: msg.data });
+    } else {
+      queuePendingRelay(room, targetSide, msg.data);
     }
   }
 }
@@ -1811,6 +1975,8 @@ function attachWebSocket(req, socket, head) {
     return;
   }
   const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
+  try { socket.setNoDelay(true); } catch (_) {}
+  try { socket.allowHalfOpen = false; } catch (_) {}
   socket.write([
     'HTTP/1.1 101 Switching Protocols',
     'Upgrade: websocket',
@@ -1826,7 +1992,10 @@ function attachWebSocket(req, socket, head) {
     side: null,
     playerName: 'PLAYER',
     teamMode: '1v1',
-    buf: Buffer.alloc(0)
+    buf: Buffer.alloc(0),
+    fragOpcode: 0,
+    fragChunks: [],
+    fragSize: 0
   };
   clients.add(client);
   sendJson(client, { t: 'welcome', online: clients.size });
@@ -1847,8 +2016,11 @@ function attachWebSocket(req, socket, head) {
     if (client.closed) return;
     client.closed = true;
     clearInterval(pingInterval);
+    client.fragChunks = [];
+    client.fragOpcode = 0;
+    client.fragSize = 0;
     clients.delete(client);
-    detachFromRoom(client, true);
+    holdRoomSeat(client);
     broadcastStats();
   }
 
@@ -1857,6 +2029,7 @@ function attachWebSocket(req, socket, head) {
     while (client.buf.length >= 2) {
       const b0 = client.buf[0];
       const b1 = client.buf[1];
+      const fin = (b0 & 0x80) !== 0;
       const opcode = b0 & 0x0f;
       const masked = (b1 & 0x80) !== 0;
       let payloadLen = b1 & 0x7f;
@@ -1872,7 +2045,7 @@ function attachWebSocket(req, socket, head) {
         offset = 10;
       }
 
-      if (payloadLen > 262144) {
+      if (payloadLen > 524288) {
         socket.destroy();
         cleanup();
         return;
@@ -1883,7 +2056,8 @@ function attachWebSocket(req, socket, head) {
       const mask = masked ? client.buf.subarray(offset, offset + 4) : null;
       offset += maskLen;
       const payload = Buffer.from(client.buf.subarray(offset, offset + payloadLen));
-      client.buf = client.buf.subarray(offset + payloadLen);
+      const rem = offset + payloadLen;
+      client.buf = rem >= client.buf.length ? Buffer.alloc(0) : Buffer.from(client.buf.subarray(rem));
 
       if (masked && mask) {
         for (let i = 0; i < payload.length; i++) {
@@ -1901,8 +2075,35 @@ function attachWebSocket(req, socket, head) {
         continue;
       }
       if (opcode === 0xA) continue;
-      if (opcode === 0x1) {
-        handleWsMessage(client, payload.toString('utf8'));
+
+      if (opcode === 0x1 || opcode === 0x2) {
+        if (fin) {
+          client.fragOpcode = 0;
+          client.fragChunks = [];
+          client.fragSize = 0;
+          if (opcode === 0x1) handleWsMessage(client, payload.toString('utf8'));
+        } else {
+          client.fragOpcode = opcode;
+          client.fragChunks = [payload];
+          client.fragSize = payload.length;
+        }
+      } else if (opcode === 0x0) {
+        if (!client.fragOpcode) continue;
+        client.fragChunks.push(payload);
+        client.fragSize += payload.length;
+        if (client.fragSize > 524288) {
+          socket.destroy();
+          cleanup();
+          return;
+        }
+        if (fin) {
+          const full = Buffer.concat(client.fragChunks);
+          const op = client.fragOpcode;
+          client.fragOpcode = 0;
+          client.fragChunks = [];
+          client.fragSize = 0;
+          if (op === 0x1) handleWsMessage(client, full.toString('utf8'));
+        }
       }
     }
   });
@@ -1910,6 +2111,10 @@ function attachWebSocket(req, socket, head) {
   if (head && head.length) {
     socket.emit('data', head);
   }
+  socket.on('end', () => {
+    try { socket.end(); } catch (_) {}
+    cleanup();
+  });
   socket.on('close', cleanup);
   socket.on('error', cleanup);
 }

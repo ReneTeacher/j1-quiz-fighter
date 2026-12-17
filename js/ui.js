@@ -2426,6 +2426,33 @@ QF.UI = (() => {
     p.activeSlot = 0;
   }
 
+  let guestPickedInLobby = false;
+  let vsGuestFallbackTimer = null;
+  let vsGuestPollTimer = null;
+
+  function clearVsGuestFallback() {
+    clearTimeout(vsGuestFallbackTimer);
+    clearInterval(vsGuestPollTimer);
+    vsGuestFallbackTimer = null;
+    vsGuestPollTimer = null;
+  }
+
+  function updateNetSyncBadge(state, rttMs = 0) {
+    const el = $('netSyncBadge');
+    if (!el) return;
+    el.classList.remove('live', 'syncing', 'reconnecting');
+    if (state === 'reconnecting') {
+      el.classList.add('reconnecting');
+      el.textContent = '🔴 RECONNECTING...';
+    } else if (state === 'syncing') {
+      el.classList.add('syncing');
+      el.textContent = '🟡 SYNCING...';
+    } else {
+      el.classList.add('live');
+      el.textContent = rttMs > 0 ? `🟢 LIVE · ${rttMs}ms` : '🟢 LIVE';
+    }
+  }
+
   function clearQuickFallbackTimer() {
     clearTimeout(quickFallbackTimer);
     quickFallbackTimer = null;
@@ -2512,6 +2539,9 @@ QF.UI = (() => {
       }
       if (evt.t === 'stats') {
         if (badge) badge.textContent = `🟢 ${evt.online} ONLINE`;
+        if (typeof evt.rtt === 'number' && evt.rtt > 0 && QF.STATE.screen === 'battle' && QF.Net && QF.Net.isOnline && QF.Net.isOnline() && !(QF.Net.isReconnecting && QF.Net.isReconnecting())) {
+          updateNetSyncBadge('live', evt.rtt);
+        }
       } else if (evt.t === 'open_rooms') {
         renderOpenRooms(evt.rooms);
       } else if (evt.t === 'auth_ok') {
@@ -2696,6 +2726,8 @@ QF.UI = (() => {
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'none';
       } else if (evt.t === 'room_ready') {
         clearQuickFallbackTimer();
+        clearVsGuestFallback();
+        guestPickedInLobby = false;
         $('onlineModal')?.classList.remove('show');
         QF.STATE.settings.playMode = 'online';
         QF.STATE.settings.bossMode = Boolean(evt.bossMode);
@@ -2710,6 +2742,7 @@ QF.UI = (() => {
         syncViewportMode();
         renderSelectScreen();
         showScreen('select');
+        updateNetSyncBadge('live', QF.Net && QF.Net.getPingMs ? QF.Net.getPingMs() : 0);
         if (evt.side === 0) {
           QF.Net.sendRelay({
             ev: 'sync_lobby',
@@ -2724,7 +2757,44 @@ QF.UI = (() => {
             arenaEvents: QF.STATE.settings.arenaEvents
           });
         }
+      } else if (evt.t === 'reconnecting') {
+        updateNetSyncBadge('reconnecting', 0);
+        if (QF.STATE.screen === 'battle') showBanner('🟡 RECONNECTING TO MATCH...', 1800);
+      } else if (evt.t === 'room_rejoined') {
+        updateNetSyncBadge('syncing', 0);
+        QF.STATE.settings.playMode = 'online';
+        syncViewportMode();
+        if (evt.side === 1) {
+          QF.Net.sendRelay({ ev: 'req_snap' });
+        } else if (QF.STATE.screen === 'battle' && QF.Battle && QF.Battle.handleSyncRequest) {
+          QF.Battle.handleSyncRequest();
+        }
+      } else if (evt.t === 'peer_reconnecting') {
+        if (QF.STATE.screen === 'battle') showBanner('🟡 RIVAL RECONNECTING...', 2200);
+      } else if (evt.t === 'peer_reconnected') {
+        if (QF.STATE.screen === 'battle') showBanner('🟢 RIVAL RECONNECTED!', 1400);
+        if (QF.Net && QF.Net.isHost && QF.Net.isHost()) {
+          if (QF.STATE.screen === 'battle' || QF.STATE.screen === 'result') {
+            if (QF.Battle && QF.Battle.handleSyncRequest) QF.Battle.handleSyncRequest();
+          } else if (QF.STATE.screen === 'vsScreen') {
+            QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+          } else if (QF.STATE.screen === 'select') {
+            QF.Net.sendRelay({
+              ev: 'sync_lobby',
+              p0: QF.STATE.players[0],
+              p1: QF.STATE.players[1],
+              topicIndex: QF.STATE.settings.topicIndex,
+              selectedParts: QF.STATE.settings.selectedParts,
+              teamMode: QF.STATE.settings.teamMode,
+              bossMode: Boolean(QF.STATE.settings.bossMode),
+              bossIndex: Number(QF.STATE.settings.bossIndex) || 0,
+              powerDraft: QF.STATE.settings.powerDraft,
+              arenaEvents: QF.STATE.settings.arenaEvents
+            });
+          }
+        }
       } else if (evt.t === 'peer_left' || (evt.t === 'disconnected' && evt.wasMatched)) {
+        clearVsGuestFallback();
         if (QF.STATE.screen === 'select' || QF.STATE.screen === 'vsScreen' || QF.STATE.screen === 'battle' || QF.STATE.screen === 'result') {
           QF.Battle.stopMatch();
           QF.STATE.settings.playMode = 'solo';
@@ -2734,7 +2804,7 @@ QF.UI = (() => {
           const warn = $('onlineWarn');
           if (warn) {
             warn.style.display = 'block';
-            warn.textContent = 'Your opponent disconnected! Start another room or Quick Match.';
+            warn.textContent = evt.message || 'Your opponent disconnected! Start another room or Quick Match.';
           }
         }
       } else if (evt.t === 'relay' && evt.data) {
@@ -2837,7 +2907,7 @@ QF.UI = (() => {
       if (typeof data.powerDraft === 'boolean') QF.STATE.settings.powerDraft = data.powerDraft;
       if (typeof data.arenaEvents === 'boolean') QF.STATE.settings.arenaEvents = data.arenaEvents;
       if (data.p0) QF.STATE.players[0] = data.p0;
-      if (data.p1) QF.STATE.players[1] = data.p1;
+      if (data.p1 && !guestPickedInLobby) QF.STATE.players[1] = data.p1;
       renderBossPicker();
       syncViewportMode();
       renderSelectScreen();
@@ -2852,19 +2922,64 @@ QF.UI = (() => {
     } else if (data.ev === 'vs_intro' && QF.Net.isGuest()) {
       if (data.p0) QF.STATE.players[0] = data.p0;
       if (data.p1) QF.STATE.players[1] = data.p1;
+      QF.STATE.settings.playMode = 'online';
+      syncViewportMode();
       launchVSIntro(true);
+      clearVsGuestFallback();
+      vsGuestFallbackTimer = setTimeout(() => {
+        if (QF.STATE.screen === 'vsScreen' && QF.Net && QF.Net.isGuest && QF.Net.isGuest()) {
+          QF.Net.sendRelay({ ev: 'req_snap' });
+          vsGuestPollTimer = setInterval(() => {
+            if (QF.STATE.screen !== 'vsScreen' || !(QF.Net && QF.Net.isGuest && QF.Net.isGuest())) {
+              clearVsGuestFallback();
+              return;
+            }
+            QF.Net.sendRelay({ ev: 'req_snap' });
+          }, 1200);
+        }
+      }, 3200);
     } else if (data.ev === 'match_init' && QF.Net.isGuest()) {
       clearTimeout(vsTimeout);
+      clearVsGuestFallback();
+      QF.STATE.settings.playMode = 'online';
+      syncViewportMode();
       showScreen('battle');
       QF.Battle.startGuestMatch(data.snap);
     } else if (data.ev === 'snap' && QF.Net.isGuest()) {
-      if (QF.STATE.screen !== 'battle') showScreen('battle');
+      clearTimeout(vsTimeout);
+      clearVsGuestFallback();
+      if (QF.STATE.screen !== 'battle' && !(data.snap && data.snap.phase === 'matchOver' && QF.STATE.screen === 'result')) {
+        QF.STATE.settings.playMode = 'online';
+        syncViewportMode();
+        showScreen('battle');
+      }
       QF.Battle.applyRemoteSnapshot(data.snap);
     } else if (data.ev === 'fx' && QF.Net.isGuest()) {
       QF.Battle.handleRemoteFX(data.fx);
     } else if (data.ev === 'action' && QF.Net.isHost()) {
       QF.Battle.handleRemoteAction(data);
+    } else if (data.ev === 'req_snap' && QF.Net.isHost()) {
+      if (QF.STATE.screen === 'battle' || QF.STATE.screen === 'result') {
+        if (QF.Battle && QF.Battle.handleSyncRequest) QF.Battle.handleSyncRequest();
+      } else if (QF.STATE.screen === 'vsScreen') {
+        QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
+      } else if (QF.STATE.screen === 'select') {
+        QF.Net.sendRelay({
+          ev: 'sync_lobby',
+          p0: QF.STATE.players[0],
+          p1: QF.STATE.players[1],
+          topicIndex: QF.STATE.settings.topicIndex,
+          selectedParts: QF.STATE.settings.selectedParts,
+          teamMode: QF.STATE.settings.teamMode,
+          bossMode: Boolean(QF.STATE.settings.bossMode),
+          bossIndex: Number(QF.STATE.settings.bossIndex) || 0,
+          powerDraft: QF.STATE.settings.powerDraft,
+          arenaEvents: QF.STATE.settings.arenaEvents
+        });
+      }
     } else if (data.ev === 'reselect') {
+      clearVsGuestFallback();
+      guestPickedInLobby = false;
       QF.Battle.stopMatch();
       QF.STATE.players[0].ready = false;
       QF.STATE.players[1].ready = false;
@@ -3033,6 +3148,7 @@ QF.UI = (() => {
         renderSelectSide(0);
         renderSelectSide(1);
         if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+          if (QF.Net.isGuest && QF.Net.isGuest()) guestPickedInLobby = true;
           QF.Net.sendRelay({ ev: 'pick', side: sideIdx, player: QF.STATE.players[sideIdx] });
         }
       });
@@ -3053,6 +3169,7 @@ QF.UI = (() => {
         return;
       }
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+        if (QF.Net.isGuest && QF.Net.isGuest()) guestPickedInLobby = true;
         QF.Net.sendRelay({ ev: 'pick', side: sideIdx, player: QF.STATE.players[sideIdx] });
         if (QF.Net.isHost() && QF.STATE.players[0].ready && QF.STATE.players[1].ready) {
           QF.Net.sendRelay({ ev: 'vs_intro', p0: QF.STATE.players[0], p1: QF.STATE.players[1] });
@@ -3995,6 +4112,7 @@ QF.UI = (() => {
         return;
       }
       panel.classList.remove('locked');
+    panel.dataset.qseq = String(s.qSeq || 0);
       panel.innerHTML = `
         <div class="p-kanji">${s.fighter.seal}</div>
         <div class="panel-top">
@@ -4098,6 +4216,7 @@ QF.UI = (() => {
       `;
 
     panel.classList.remove('locked');
+    panel.dataset.qseq = String(s.qSeq || 0);
     const warnTxt = getSabotageBannerText(s);
     panel.innerHTML = `
       <div class="p-kanji">${s.fighter.seal}</div>
@@ -4196,11 +4315,20 @@ QF.UI = (() => {
     if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
   }
 
+  function markGuestPendingChoice(sideIdx, choiceIdx) {
+    const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
+    if (!panel) return;
+    panel.querySelectorAll('.answers button').forEach((btn, idx) => {
+      btn.classList.toggle('pending-pick', idx === choiceIdx);
+    });
+  }
+
   function markAnswerFeedback(sideIdx, chosenIdx, correctIdx, isCorrect) {
     const panel = $(sideIdx === 0 ? 'panel1' : 'panel2');
     const btns = panel.querySelectorAll('.answers button');
     let correctText = '';
     btns.forEach((btn, idx) => {
+      btn.classList.remove('pending-pick');
       if (idx === correctIdx) {
         const sp = btn.querySelector('span');
         if (sp) correctText = sp.textContent || '';
@@ -4264,6 +4392,7 @@ QF.UI = (() => {
     const panel = $(s.side === 0 ? 'panel1' : 'panel2');
     if (!panel) return;
     panel.classList.remove('locked');
+    panel.dataset.qseq = String(s.qSeq || 0);
     panel.innerHTML = `
       <div class="p-kanji">${s.fighter.seal}</div>
       <div class="panel-top">
@@ -4851,7 +4980,9 @@ QF.UI = (() => {
     renderQuestionPanel,
     applyEliminatedChoices,
     updateQuestionTimer,
+    markGuestPendingChoice,
     markAnswerFeedback,
+    updateNetSyncBadge,
     pulsePanel,
     setPanelLock,
     showCombo,

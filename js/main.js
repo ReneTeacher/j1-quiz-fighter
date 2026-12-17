@@ -31,12 +31,12 @@ window.QF = window.QF || {};
       const ds = m.draftState;
       const p1D = (p1Ans >= 0 && p1Ans <= 2) ? p1Ans : -1;
       const p2D = (p2Ans >= 0 && p2Ans <= 2) ? p2Ans : -1;
-      if (p1D >= 0 && ds.offers && ds.offers[p1Side] && ds.offers[p1Side][p1D]) {
+      if (p1D >= 0 && ds.options && ds.options[p1Side] && ds.options[p1Side][p1D]) {
         QF.Audio.unlock();
-        QF.Battle.pickPowerCard(p1Side, ds.offers[p1Side][p1D].id);
-      } else if (!isSingle && p2D >= 0 && ds.offers && ds.offers[1] && ds.offers[1][p2D]) {
+        QF.Battle.pickPowerCard(p1Side, ds.options[p1Side][p1D].id);
+      } else if (!isSingle && p2D >= 0 && ds.options && ds.options[1] && ds.options[1][p2D]) {
         QF.Audio.unlock();
-        QF.Battle.pickPowerCard(1, ds.offers[1][p2D].id);
+        QF.Battle.pickPowerCard(1, ds.options[1][p2D].id);
       }
       return;
     }
