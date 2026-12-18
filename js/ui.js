@@ -113,7 +113,8 @@ QF.UI = (() => {
     }
     const startBossBtn = $('startBossBtn');
     if (startBossBtn) {
-      startBossBtn.textContent = pm === 'online' ? 'OPEN CO-OP RAID LOBBY' : pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
+      if (typeof syncBossModeTabUI === 'function') syncBossModeTabUI();
+      else startBossBtn.textContent = pm === 'online' ? 'OPEN CO-OP RAID LOBBY' : pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
     }
     if (QF.STATE.screen === 'battle') syncArenaLayout(true);
   }
@@ -2021,10 +2022,56 @@ QF.UI = (() => {
     }
   }
 
+  let activeBossSubMode = 'story'; // 'story' | 'free'
+  let activeStoryChapter = 1;
+  let pendingStoryLaunch = false;
+  let activeStoryRun = null;
+
+  function getStoryProgress() {
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    if (teacherGuestUnlocked || (acc && acc.isTeacher)) {
+      return { maxUnlockedChapter: 4, clearedChapters: [1, 2, 3, 4], totalStoryClears: 4, isAllOpen: true };
+    }
+    const sp = (acc && acc.storyProgress && typeof acc.storyProgress === 'object') ? acc.storyProgress : {};
+    const legacyClears = Math.max(0, Number(acc && acc.stats && acc.stats.bossClears) || 0);
+    const cleared = Array.isArray(sp.clearedChapters) ? sp.clearedChapters.slice() : [];
+    const maxCh = Math.min(4, Math.max(1, Number(sp.maxUnlockedChapter) || 1, Math.min(4, 1 + legacyClears)));
+    return { maxUnlockedChapter: maxCh, clearedChapters: cleared, totalStoryClears: Number(sp.totalStoryClears) || cleared.length, isAllOpen: false };
+  }
+
+  function syncBossModeTabUI() {
+    const seg = $('bossModeTabSeg');
+    if (seg) {
+      seg.querySelectorAll('button[data-bmtab]').forEach(b => b.classList.toggle('on', b.dataset.bmtab === activeBossSubMode));
+    }
+    if ($('storyCampaignBox')) $('storyCampaignBox').style.display = activeBossSubMode === 'story' ? 'flex' : 'none';
+    if ($('freeRaidBox')) $('freeRaidBox').style.display = activeBossSubMode === 'free' ? 'block' : 'none';
+    const pm = (QF.STATE.settings && QF.STATE.settings.playMode) || '2p';
+    const startBossBtn = $('startBossBtn');
+    if (startBossBtn) {
+      if (pm === 'online') {
+        startBossBtn.textContent = '🌐 OPEN CO-OP RAID LOBBY';
+      } else if (activeBossSubMode === 'story') {
+        startBossBtn.textContent = `📖 EMBARK: CHAPTER ${activeStoryChapter} STORY RUN →`;
+      } else {
+        startBossBtn.textContent = pm === 'solo' ? 'START SOLO BOSS RAID' : 'START 2P CO-OP RAID';
+      }
+    }
+  }
+
   function renderBossPicker() {
     const row = $('bossPickerRow');
-    if (!row || !Array.isArray(QF.BOSSES)) return;
-    const curIdx = QF.STATE.settings.bossIndex || 0;
+    const roadmapEl = $('storyRoadmap');
+    const briefEl = $('storyBriefCard');
+    if (!Array.isArray(QF.BOSSES)) return;
+
+    const prog = getStoryProgress();
+    const chapters = Array.isArray(QF.STORY_CHAPTERS) ? QF.STORY_CHAPTERS : [];
+    if (activeStoryChapter < 1 || activeStoryChapter > Math.max(1, chapters.length)) activeStoryChapter = 1;
+    if (!prog.isAllOpen && activeStoryChapter > prog.maxUnlockedChapter) {
+      activeStoryChapter = prog.maxUnlockedChapter;
+    }
+
     const isSolo = QF.STATE.settings.playMode === 'solo';
     const isHeroic = QF.STATE.settings.bossDiff === 'heroic';
     const taskMeta = {
@@ -2033,33 +2080,121 @@ QF.UI = (() => {
       tesla: '⚡ PARRY • 🎯 STRIKE • 🔍 FIX',
       equation_hydra: '🛡️ PARRY • 🔍 FIX • 🧩 FORGE'
     };
-    row.innerHTML = QF.BOSSES.map((b, idx) => {
-      const baseHp = isSolo ? b.soloHp : b.coopHp;
-      const hp = Math.round(baseHp * (isHeroic ? 1.30 : 1.0));
-      return `
-        <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
-          <span class="bc-art"><img src="${QF.Characters.getThumbUrl(b.sprite)}" onerror="this.onerror=null;this.src='${b.sprite}'" loading="lazy" decoding="async" alt="${escapeAttr(b.short)}"></span>
-          <span class="bc-meta">
-            <b>${b.icon} ${escapeHtml(b.short)}</b>
-            <small>${escapeHtml(b.subject)} • ${hp} HP${isHeroic ? ' 🔥' : ''}</small>
-            <em class="bc-tasks">${taskMeta[b.id] || '⚡ MULTI-TASK'}</em>
-          </span>
-        </button>
+
+    // 1. Render 4-Chapter Story Roadmap + Active Chapter Briefing
+    if (roadmapEl && chapters.length) {
+      roadmapEl.innerHTML = chapters.map(ch => {
+        const isUnlocked = prog.isAllOpen || ch.chapter <= prog.maxUnlockedChapter;
+        const isCleared = prog.clearedChapters.includes(ch.chapter);
+        const isActive = ch.chapter === activeStoryChapter;
+        const stateTxt = !isUnlocked ? '🔒 LOCKED' : isCleared ? '✅ CLEARED' : '▶ ACTIVE';
+        return `
+          <button type="button" class="story-node ${isActive ? 'on' : ''} ${isCleared ? 'cleared' : ''} ${!isUnlocked ? 'locked' : ''}" data-ch="${ch.chapter}">
+            <span class="sn-act">${escapeHtml(ch.actLabel)}</span>
+            <span class="sn-icon">${isUnlocked ? ch.shardIcon : '❓'}</span>
+            <span class="sn-name">${isUnlocked ? escapeHtml(ch.title) : '??? MYSTERY'}</span>
+            <span class="sn-state">${stateTxt}</span>
+          </button>
+        `;
+      }).join('');
+
+      roadmapEl.querySelectorAll('.story-node[data-ch]').forEach(btn => {
+        onTap(btn, () => {
+          const chNum = Number(btn.dataset.ch) || 1;
+          const isUnlocked = prog.isAllOpen || chNum <= prog.maxUnlockedChapter;
+          QF.Audio.unlock();
+          if (!isUnlocked) {
+            QF.Audio.wrong();
+            showTipToast(`🔒 Defeat Chapter ${chNum - 1} Boss first to unlock Chapter ${chNum}!`);
+            return;
+          }
+          QF.Audio.blip();
+          activeStoryChapter = chNum;
+          const chObj = chapters.find(c => c.chapter === chNum);
+          if (chObj) QF.STATE.settings.bossIndex = chObj.bossIndex;
+          renderBossPicker();
+          syncBossModeTabUI();
+        });
+      });
+    }
+
+    if (briefEl && chapters.length) {
+      const ch = chapters.find(c => c.chapter === activeStoryChapter) || chapters[0];
+      const bossDef = QF.BOSSES[ch.bossIndex] || QF.BOSSES[0];
+      const isCleared = prog.clearedChapters.includes(ch.chapter);
+      const bossHp = Math.round((isSolo ? bossDef.soloHp : bossDef.coopHp) * (isHeroic ? 1.30 : 1.0));
+      const thumbUrl = QF.Characters.getThumbUrl(bossDef.sprite);
+      briefEl.style.setProperty('--sc', ch.color || '#38bdf8');
+      briefEl.innerHTML = `
+        <div class="sb-visual">
+          <img src="${escapeAttr(thumbUrl)}" onerror="this.onerror=null;this.src='${escapeAttr(bossDef.sprite)}'" alt="${escapeAttr(bossDef.short)}">
+        </div>
+        <div class="sb-body">
+          <div class="sb-tags">
+            <span class="sb-tag">${escapeHtml(ch.subtitle)}</span>
+            <span class="sb-tag shard">${ch.shardIcon} ${escapeHtml(ch.shardName)}${isCleared ? ' ✓' : ' (+80 🪙 FIRST CLEAR)'}</span>
+            ${ch.chapter === 1 ? `<span class="sb-tag" style="background:rgba(236,72,153,.2);border-color:#f472b6;color:#fbcfe8">🪄 UNLOCKS MR. BRYAN!</span>` : ''}
+          </div>
+          <h3>${escapeHtml(ch.actLabel)}: ${escapeHtml(ch.title)}</h3>
+          <p class="sb-motive">${escapeHtml(ch.motive)}</p>
+          <div class="sb-path-preview">
+            <span class="sb-step">1. ${ch.minion.icon} ${escapeHtml(ch.minion.short)}</span>
+            <span class="sb-step">2. ✨ Relic &amp; ⚔️/⛺ Fork</span>
+            <span class="sb-step">3. ${bossDef.icon} ${escapeHtml(bossDef.short)} (${bossHp} HP)</span>
+          </div>
+        </div>
       `;
-    }).join('');
-    const activeBoss = QF.BOSSES[curIdx] || QF.BOSSES[0];
+    }
+
+    // 2. Render Free Raid Picker (with locked future bosses masked as mystery silhouettes)
+    if (row) {
+      let curIdx = QF.STATE.settings.bossIndex || 0;
+      if (!prog.isAllOpen && (curIdx + 1) > prog.maxUnlockedChapter) {
+        curIdx = Math.max(0, prog.maxUnlockedChapter - 1);
+        QF.STATE.settings.bossIndex = curIdx;
+      }
+      row.innerHTML = QF.BOSSES.map((b, idx) => {
+        const chNum = idx + 1;
+        const isUnlocked = prog.isAllOpen || chNum <= prog.maxUnlockedChapter;
+        const baseHp = isSolo ? b.soloHp : b.coopHp;
+        const hp = Math.round(baseHp * (isHeroic ? 1.30 : 1.0));
+        return `
+          <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''} ${!isUnlocked ? 'locked' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
+            <span class="bc-art"><img src="${QF.Characters.getThumbUrl(b.sprite)}" onerror="this.onerror=null;this.src='${b.sprite}'" loading="lazy" decoding="async" alt="${escapeAttr(isUnlocked ? b.short : 'Locked Boss')}"></span>
+            <span class="bc-meta">
+              <b>${isUnlocked ? `${b.icon} ${escapeHtml(b.short)}` : `🔒 CHAPTER ${chNum} ???`}</b>
+              <small>${isUnlocked ? `${escapeHtml(b.subject)} • ${hp} HP${isHeroic ? ' 🔥' : ''}` : `Clear Chapter ${chNum - 1} in Story Campaign to unlock!`}</small>
+              <em class="bc-tasks">${isUnlocked ? (taskMeta[b.id] || '⚡ MULTI-TASK') : '🔒 STORY LOCKED'}</em>
+            </span>
+          </button>
+        `;
+      }).join('');
+      row.querySelectorAll('.boss-card').forEach(btn => {
+        onTap(btn, () => {
+          const idx = Number(btn.dataset.bidx) || 0;
+          const isUnlocked = prog.isAllOpen || (idx + 1) <= prog.maxUnlockedChapter;
+          QF.Audio.unlock();
+          if (!isUnlocked) {
+            QF.Audio.wrong();
+            showTipToast(`🔒 Clear Chapter ${idx} in Story Campaign first!`);
+            return;
+          }
+          QF.Audio.blip();
+          QF.STATE.settings.bossIndex = idx;
+          activeStoryChapter = idx + 1;
+          renderBossPicker();
+          syncBossModeTabUI();
+        });
+      });
+    }
+
+    const activeIdx = activeBossSubMode === 'story' ? Math.max(0, activeStoryChapter - 1) : (QF.STATE.settings.bossIndex || 0);
+    const activeBoss = QF.BOSSES[activeIdx] || QF.BOSSES[0];
     if (activeBoss && QF.Stage3D) {
       const lbl = QF.STATE.screen === 'modeBoss' ? QF.Stage3D.setWorld(activeBoss.id) : QF.Stage3D.getWorldLabel(activeBoss.id);
       if ($('bossWorldBadge')) $('bossWorldBadge').textContent = `${activeBoss.icon} ${lbl}`;
     }
-    row.querySelectorAll('.boss-card').forEach(btn => {
-      onTap(btn, () => {
-        QF.Audio.unlock();
-        QF.Audio.blip();
-        QF.STATE.settings.bossIndex = Number(btn.dataset.bidx) || 0;
-        renderBossPicker();
-      });
-    });
+    syncBossModeTabUI();
   }
 
   function initStudentAndBossControls() {
@@ -2602,10 +2737,38 @@ QF.UI = (() => {
         openRewardsModal('shop');
         return;
       }
-      if (target === 'modeVersus') QF.STATE.settings.bossMode = false;
-      else if (target === 'modeBoss') {
+      const seg = $('bossModeTabSeg');
+      if (seg && !seg.dataset.bound) {
+        seg.dataset.bound = '1';
+        seg.querySelectorAll('button[data-bmtab]').forEach(btn => {
+          onTap(btn, () => {
+            QF.Audio.unlock(); QF.Audio.blip();
+            activeBossSubMode = btn.dataset.bmtab === 'free' ? 'free' : 'story';
+            syncBossModeTabUI();
+            renderBossPicker();
+          });
+        });
+      }
+      if ($('storyRunQuitBtn') && !$('storyRunQuitBtn').dataset.bound) {
+        $('storyRunQuitBtn').dataset.bound = '1';
+        onTap($('storyRunQuitBtn'), () => {
+          QF.Audio.blip();
+          activeStoryRun = null;
+          pendingStoryLaunch = false;
+          QF.Battle.stopMatch();
+          $('storyRunModal')?.classList.remove('show');
+          renderBossPicker();
+          showScreen('modeBoss');
+        });
+      }
+      if (target === 'modeVersus') {
+        pendingStoryLaunch = false;
+        activeStoryRun = null;
+        QF.STATE.settings.bossMode = false;
+      } else if (target === 'modeBoss') {
         QF.STATE.settings.bossMode = true;
         renderBossPicker();
+        syncBossModeTabUI();
         if (QF.Net && QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
         renderWorldBossCard();
       }
@@ -3836,6 +3999,13 @@ QF.UI = (() => {
       }
       QF.Audio.select();
       const pm = QF.STATE.settings.playMode || '2p';
+      pendingStoryLaunch = Boolean(isBoss && activeBossSubMode === 'story' && pm !== 'online');
+      if (pendingStoryLaunch) {
+        const chObj = (QF.STORY_CHAPTERS || []).find(c => c.chapter === activeStoryChapter);
+        QF.STATE.settings.bossIndex = chObj ? chObj.bossIndex : Math.max(0, activeStoryChapter - 1);
+      } else {
+        activeStoryRun = null;
+      }
       if (pm === 'online') {
         openOnlineModal();
         return;
@@ -4052,6 +4222,7 @@ QF.UI = (() => {
         pendingTeacherGuestMode = false;
         applyAccountToSettings(evt.account);
         renderHubHero();
+        if (QF.STATE.screen === 'modeBoss') renderBossPicker();
         if (QF.Net.requestLeaderboard) QF.Net.requestLeaderboard();
         if (QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
         if (QF.Net.requestFriends) QF.Net.requestFriends();
@@ -4172,6 +4343,7 @@ QF.UI = (() => {
       } else if (evt.t === 'match_reward') {
         if (evt.account) applyAccountToSettings(evt.account);
         if (QF.STATE.screen === 'result') renderResultRewardsStrip();
+        if (QF.STATE.screen === 'modeBoss') renderBossPicker();
       } else if (evt.t === 'leaderboard') {
         renderLeaderboard(evt.data);
         syncTeacherModalUI();
@@ -4205,6 +4377,7 @@ QF.UI = (() => {
       } else if (evt.t === 'teacher_auth_ok') {
         syncTeacherModalUI();
         renderWorldBossCard();
+        if (QF.STATE.screen === 'modeBoss') renderBossPicker();
         if (pendingTeacherGuestMode) {
           pendingTeacherGuestMode = false;
           teacherGuestUnlocked = true;
@@ -5338,7 +5511,424 @@ QF.UI = (() => {
     if (QF.STATE.screen !== 'vsScreen') return;
     if (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) return;
     showScreen('battle');
+    if (pendingStoryLaunch) {
+      pendingStoryLaunch = false;
+      startNewStoryExpedition(activeStoryChapter);
+      return;
+    }
     QF.Battle.startMatch();
+  }
+
+  function getStoryChapterDef(chNum) {
+    const list = Array.isArray(QF.STORY_CHAPTERS) ? QF.STORY_CHAPTERS : [];
+    return list.find(c => c.chapter === chNum) || list[0] || null;
+  }
+
+  function draftStoryRelics(count = 3, onlyRarePlus = false) {
+    const pool = (QF.STORY_RELICS || []).filter(r => {
+      const owned = activeStoryRun && Array.isArray(activeStoryRun.relics) && activeStoryRun.relics.includes(r.id);
+      if (owned) return false;
+      if (onlyRarePlus) return r.rarity === 'RARE' || r.rarity === 'MYTHIC';
+      return true;
+    });
+    const arr = pool.slice();
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr.slice(0, count);
+  }
+
+  function buildStoryBattleOpts(nodeType) {
+    const run = activeStoryRun;
+    const ch = getStoryChapterDef(run ? run.chapterNum : 1);
+    const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || (QF.BOSSES && QF.BOSSES[0]);
+    const isMinion = nodeType === 'minion' || nodeType === 'elite';
+    const isElite = nodeType === 'elite';
+    const enemyDef = isMinion
+      ? { ...ch.minion, worldId: ch.worldId }
+      : { ...bossDef, worldId: ch.worldId };
+    return {
+      chapterNum: ch.chapter,
+      worldId: ch.worldId,
+      nodeIndex: nodeType === 'minion' ? 1 : (nodeType === 'elite' ? 2 : 3),
+      isMinion,
+      isElite,
+      isSolo: run ? Boolean(run.isSolo) : (QF.STATE.settings.playMode === 'solo'),
+      enemyDef,
+      startHp: (run && run.hp > 0) ? run.hp : 0,
+      maxHpBonus: run ? (run.maxHpBonus || 0) : 0,
+      startMeter: run ? (run.startMeter || 0) : 0,
+      churchillRelicUsed: run ? Boolean(run.churchillRelicUsed) : false,
+      relics: run && Array.isArray(run.relics) ? run.relics.slice() : []
+    };
+  }
+
+  function renderStoryRunMetaBar() {
+    const metaEl = $('storyRunMeta');
+    if (!metaEl || !activeStoryRun) return;
+    const ch = getStoryChapterDef(activeStoryRun.chapterNum);
+    const hp = Math.round(activeStoryRun.hp || QF.STATE.settings.hp || 100);
+    const maxHp = Math.round(activeStoryRun.maxHp || QF.STATE.settings.hp || 100);
+    const relics = (activeStoryRun.relics || []).map(rid => (QF.STORY_RELICS || []).find(r => r.id === rid)).filter(Boolean);
+    metaEl.innerHTML = `
+      <span><b>${escapeHtml(ch ? ch.actLabel : 'STORY')}</b> • ${escapeHtml(ch ? ch.title : '')}</span>
+      <span class="srm-hp">❤️ ${hp} / ${maxHp} HP</span>
+      <div class="srm-relics">
+        ${relics.length ? relics.map(r => `<span class="srm-rpill" style="--rc:${r.color}" title="${escapeAttr(r.desc)}">${r.icon} ${escapeHtml(r.name)}</span>`).join('') : '<span style="color:#94a3b8">No relics yet</span>'}
+      </div>
+    `;
+  }
+
+  function startNewStoryExpedition(chNum) {
+    const ch = getStoryChapterDef(chNum);
+    if (!ch) { QF.Battle.startMatch(); return; }
+    const baseHp = Math.round((QF.STATE.settings.hp || 100) * ((QF.FIGHTERS.find(f => f.id === QF.STATE.players[0].fighterId) || { hpMult: 1 }).hpMult || 1));
+    activeStoryRun = {
+      active: true,
+      chapterNum: ch.chapter,
+      nodeIndex: 1,
+      isSolo: QF.STATE.settings.playMode === 'solo',
+      hp: baseHp,
+      maxHp: baseHp,
+      maxHpBonus: 0,
+      startMeter: 0,
+      churchillRelicUsed: false,
+      relics: []
+    };
+    if (QF.Stage3D) QF.Stage3D.setWorld(ch.worldId);
+    openStoryIntroModal(ch);
+  }
+
+  function openStoryIntroModal(ch) {
+    const ov = $('storyRunModal');
+    const head = $('storyRunHead');
+    const body = $('storyRunBody');
+    if (!ov || !body) {
+      QF.Battle.startMatch({ storyRun: buildStoryBattleOpts('minion') });
+      return;
+    }
+    if (head) head.textContent = `📖 ${ch.actLabel}: ${ch.title}`;
+    renderStoryRunMetaBar();
+    body.innerHTML = `
+      <div class="sd-dialog-box">
+        <div class="sd-beats">
+          ${(ch.introDialog || []).map(d => `
+            <div class="sd-beat" style="--bc:${d.color || '#38bdf8'}">
+              <span class="sd-icon">${d.icon || '💬'}</span>
+              <div class="sd-txt">
+                <b>${escapeHtml(d.speaker)}</b>
+                <p>${escapeHtml(d.line)}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="sd-foot">
+          <button id="storyStartNode1Btn" class="btn big" type="button">⚔️ BATTLE NODE 1: ${escapeHtml(ch.minion.short)} →</button>
+        </div>
+      </div>
+    `;
+    onTap($('storyStartNode1Btn'), () => {
+      QF.Audio.unlock(); QF.Audio.select();
+      ov.classList.remove('show');
+      showScreen('battle');
+      QF.Battle.startMatch({ storyRun: buildStoryBattleOpts('minion') });
+    });
+    ov.classList.add('show');
+  }
+
+  function renderStoryPreBossStage() {
+    const ov = $('storyRunModal');
+    const body = $('storyRunBody');
+    if (!ov || !body || !activeStoryRun) return;
+    const ch = getStoryChapterDef(activeStoryRun.chapterNum);
+    const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || QF.BOSSES[0];
+    if ($('storyRunHead')) $('storyRunHead').textContent = `👹 ${ch.actLabel} FINALE — FACE THE BOSS!`;
+    renderStoryRunMetaBar();
+    const quotes = bossDef.quotes || ['Face me!'];
+    body.innerHTML = `
+      <div class="sd-dialog-box">
+        <div class="sd-beat" style="--bc:${bossDef.color}">
+          <span class="sd-icon">${bossDef.icon}</span>
+          <div class="sd-txt">
+            <b>${escapeHtml(bossDef.name)} (${escapeHtml(bossDef.subject)})</b>
+            <p>"${escapeHtml(quotes[0])}"</p>
+          </div>
+        </div>
+        <div class="sd-foot">
+          <button id="storyFaceBossBtn" class="btn big" type="button">👹 CHALLENGE ${escapeHtml(bossDef.short)}!</button>
+        </div>
+      </div>
+    `;
+    onTap($('storyFaceBossBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.select();
+      ov.classList.remove('show');
+      showScreen('battle');
+      QF.Battle.startMatch({ storyRun: buildStoryBattleOpts('boss') });
+    });
+    ov.classList.add('show');
+  }
+
+  function openCampfireMysteryStage() {
+    const ov = $('storyRunModal');
+    const body = $('storyRunBody');
+    if (!ov || !body || !activeStoryRun) return;
+    const ch = getStoryChapterDef(activeStoryRun.chapterNum);
+    const ev = ch.event || { title: 'MYSTERY CAMPFIRE', desc: 'Rest before the Chapter Boss.', bargainTitle: 'Mystery Bargain', bargainDesc: 'Trade -12 HP for a MYTHIC Relic!', bargainHpDelta: -12, bargainStartMeter: 40 };
+    if ($('storyRunHead')) $('storyRunHead').textContent = `⛺ NODE 2 — ${ev.title}`;
+    renderStoryRunMetaBar();
+    const healAmt = Math.max(18, Math.round((activeStoryRun.maxHp || 100) * 0.45));
+    body.innerHTML = `
+      <div class="sd-dialog-box">
+        <p style="margin:0;color:#dbeafe;font-size:13px">${escapeHtml(ev.desc)}</p>
+        <div class="camp-choices-grid">
+          <button type="button" class="branch-card camp" id="campRestBtn">
+            <b>⛺ CAMPFIRE REST</b>
+            <small>Recover +${healAmt} HP before the Boss Fight!</small>
+          </button>
+          <button type="button" class="branch-card elite" id="campBargainBtn">
+            <b>✨ ${escapeHtml(ev.bargainTitle)}</b>
+            <small>${escapeHtml(ev.bargainDesc)}</small>
+          </button>
+          <button type="button" class="branch-card" id="campStudyBtn">
+            <b>📚 STUDY &amp; CHARGE</b>
+            <small>Gain 1 extra Relic + start Boss battle with +30% ⚡ Chakra!</small>
+          </button>
+        </div>
+      </div>
+    `;
+    onTap($('campRestBtn'), () => {
+      QF.Audio.select();
+      activeStoryRun.hp = Math.min(activeStoryRun.maxHp, (activeStoryRun.hp || 50) + healAmt);
+      activeStoryRun.nodeIndex = 3;
+      renderStoryPreBossStage();
+    });
+    onTap($('campBargainBtn'), () => {
+      QF.Audio.select();
+      activeStoryRun.hp = Math.max(12, (activeStoryRun.hp || 50) + (ev.bargainHpDelta || -12));
+      activeStoryRun.startMeter = Math.max(activeStoryRun.startMeter || 0, ev.bargainStartMeter || 40);
+      const mythicPick = draftStoryRelics(1, true);
+      if (mythicPick[0]) activeStoryRun.relics.push(mythicPick[0].id);
+      activeStoryRun.nodeIndex = 3;
+      renderStoryPreBossStage();
+    });
+    onTap($('campStudyBtn'), () => {
+      QF.Audio.select();
+      activeStoryRun.startMeter = Math.max(activeStoryRun.startMeter || 0, 30);
+      const freePick = draftStoryRelics(1, false);
+      if (freePick[0]) activeStoryRun.relics.push(freePick[0].id);
+      activeStoryRun.nodeIndex = 3;
+      renderStoryPreBossStage();
+    });
+  }
+
+  function onStoryNodeComplete(matchObj, victory) {
+    const ov = $('storyRunModal');
+    const body = $('storyRunBody');
+    if (!activeStoryRun || !ov || !body) return;
+    const s0 = matchObj && matchObj.sides ? matchObj.sides[0] : null;
+    if (s0) {
+      activeStoryRun.hp = Math.max(1, Math.round(s0.hp));
+      activeStoryRun.maxHp = Math.max(activeStoryRun.maxHp || 100, Math.round(s0.maxHp));
+      activeStoryRun.churchillRelicUsed = Boolean(s0.churchillRelicUsed);
+    }
+    const ch = getStoryChapterDef(activeStoryRun.chapterNum);
+    if (!victory) {
+      if ($('storyRunHead')) $('storyRunHead').textContent = `💀 EXPEDITION FALLEN — ${ch.actLabel}`;
+      renderStoryRunMetaBar();
+      body.innerHTML = `
+        <div class="sd-dialog-box">
+          <div class="sd-beat" style="--bc:#ef4444">
+            <span class="sd-icon">🎸</span>
+            <div class="sd-txt">
+              <b>MR. RENE</b>
+              <p>Success is not final, failure is not fatal—pick yourself up and retry ${escapeHtml(ch.actLabel)}!</p>
+            </div>
+          </div>
+          <div class="sd-foot">
+            <button id="storyRetryBtn" class="btn big" type="button">🔄 RETRY CHAPTER ${ch.chapter}</button>
+            <button id="storyBackMapBtn" class="btn small alt" type="button">← CAMPAIGN</button>
+          </div>
+        </div>
+      `;
+      onTap($('storyRetryBtn'), () => { QF.Audio.select(); ov.classList.remove('show'); startNewStoryExpedition(ch.chapter); });
+      onTap($('storyBackMapBtn'), () => { QF.Audio.blip(); activeStoryRun = null; ov.classList.remove('show'); renderBossPicker(); showScreen('modeBoss'); });
+      ov.classList.add('show');
+      return;
+    }
+
+    const wasElite = Boolean(matchObj && matchObj.storyRun && matchObj.storyRun.isElite);
+    const relicOptions = draftStoryRelics(3, wasElite);
+    let pickedRelicId = '';
+    if ($('storyRunHead')) $('storyRunHead').textContent = wasElite ? `👑 ELITE CONQUERED! PICK A RARE RELIC` : `✨ NODE 1 CLEARED! DRAFT A RELIC & ROUTE`;
+    renderStoryRunMetaBar();
+    body.innerHTML = `
+      <div class="sd-dialog-box">
+        <b style="font-family:var(--font);font-size:12px;color:#fde047">1. CHOOSE 1 ROGUELIKE RELIC TO EQUIP FOR THIS RUN:</b>
+        <div class="relic-draft-grid" id="storyRelicGrid">
+          ${relicOptions.map(r => `
+            <button type="button" class="relic-card" data-rid="${escapeAttr(r.id)}" style="--rc:${r.color}">
+              <span class="rc-rar">${escapeHtml(r.rarity)}</span>
+              <span class="rc-ico">${r.icon}</span>
+              <b class="rc-name">${escapeHtml(r.name)}</b>
+              <small class="rc-desc">${escapeHtml(r.desc)}</small>
+            </button>
+          `).join('')}
+        </div>
+        ${wasElite ? `
+          <div class="sd-foot">
+            <button id="storyAfterEliteBtn" class="btn big disabled" type="button">👹 CONTINUE TO CHAPTER BOSS →</button>
+          </div>
+        ` : `
+          <b style="font-family:var(--font);font-size:12px;color:#a7fff6;margin-top:4px">2. PICK YOUR NODE 2 PATH (AFTER CHOOSING A RELIC):</b>
+          <div class="branch-grid">
+            <button type="button" class="branch-card elite disabled" id="storyBranchEliteBtn">
+              <b>⚔️ ELITE AMBUSH</b>
+              <small>Fight a stronger ${escapeHtml(ch.minion.short)} (${ch.minion.eliteHp} HP) to earn a 2nd RARE Relic before the Boss!</small>
+            </button>
+            <button type="button" class="branch-card camp disabled" id="storyBranchCampBtn">
+              <b>⛺ MYSTERY CAMPFIRE</b>
+              <small>Visit ${escapeHtml(ch.event.title)} to heal +45% HP, strike a mystery bargain, or charge +30% ⚡!</small>
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+    const grid = $('storyRelicGrid');
+    if (grid) {
+      grid.querySelectorAll('.relic-card[data-rid]').forEach(card => {
+        onTap(card, () => {
+          QF.Audio.select();
+          if (pickedRelicId) {
+            activeStoryRun.relics = activeStoryRun.relics.filter(x => x !== pickedRelicId);
+          }
+          pickedRelicId = card.dataset.rid;
+          if (!activeStoryRun.relics.includes(pickedRelicId)) activeStoryRun.relics.push(pickedRelicId);
+          grid.querySelectorAll('.relic-card').forEach(x => x.classList.toggle('picked', x === card));
+          renderStoryRunMetaBar();
+          ['storyAfterEliteBtn', 'storyBranchEliteBtn', 'storyBranchCampBtn'].forEach(id => {
+            if ($(id)) $(id).classList.remove('disabled');
+          });
+        });
+      });
+    }
+    if (wasElite && $('storyAfterEliteBtn')) {
+      onTap($('storyAfterEliteBtn'), () => {
+        if (!pickedRelicId) { showTipToast('✨ Pick 1 Relic first!'); return; }
+        QF.Audio.select();
+        activeStoryRun.nodeIndex = 3;
+        renderStoryPreBossStage();
+      });
+    } else {
+      if ($('storyBranchEliteBtn')) {
+        onTap($('storyBranchEliteBtn'), () => {
+          if (!pickedRelicId) { showTipToast('✨ Pick 1 Relic first!'); return; }
+          QF.Audio.select();
+          activeStoryRun.nodeIndex = 2;
+          ov.classList.remove('show');
+          showScreen('battle');
+          QF.Battle.startMatch({ storyRun: buildStoryBattleOpts('elite') });
+        });
+      }
+      if ($('storyBranchCampBtn')) {
+        onTap($('storyBranchCampBtn'), () => {
+          if (!pickedRelicId) { showTipToast('✨ Pick 1 Relic first!'); return; }
+          QF.Audio.select();
+          activeStoryRun.nodeIndex = 2;
+          openCampfireMysteryStage();
+        });
+      }
+    }
+    ov.classList.add('show');
+  }
+
+  function onStoryBossFinish(matchObj, victory) {
+    const ov = $('storyRunModal');
+    const body = $('storyRunBody');
+    const ch = getStoryChapterDef(activeStoryRun ? activeStoryRun.chapterNum : 1);
+    const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || QF.BOSSES[0];
+    if (!ov || !body) {
+      showResultScreen(matchObj, victory ? 0 : -1);
+      return;
+    }
+    if ($('storyRunHead')) {
+      $('storyRunHead').textContent = victory
+        ? `🏆 ${ch.actLabel} COMPLETE — ${ch.shardIcon} ${ch.shardName.toUpperCase()} RESTORED!`
+        : `💀 DEFEATED BY ${bossDef.short}`;
+    }
+    if (matchObj && matchObj.sides && matchObj.sides[0] && activeStoryRun) {
+      activeStoryRun.hp = Math.max(0, Math.round(matchObj.sides[0].hp));
+    }
+    renderStoryRunMetaBar();
+    if (victory) {
+      const nextCh = ch.chapter < 4 ? getStoryChapterDef(ch.chapter + 1) : null;
+      body.innerHTML = `
+        <div class="sd-dialog-box">
+          <div class="sd-beats">
+            ${(ch.epilogueDialog || []).map(d => `
+              <div class="sd-beat" style="--bc:${d.color || '#facc15'}">
+                <span class="sd-icon">${d.icon || '🏆'}</span>
+                <div class="sd-txt">
+                  <b>${escapeHtml(d.speaker)}</b>
+                  <p>${escapeHtml(d.line)}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+          ${bossDef.factTitle ? `
+            <div class="sd-beat" style="--bc:#0ac8b9">
+              <span class="sd-icon">📚</span>
+              <div class="sd-txt">
+                <b>${escapeHtml(bossDef.factTitle)}</b>
+                <p>${escapeHtml(bossDef.factBody)}</p>
+              </div>
+            </div>
+          ` : ''}
+          ${ch.chapter === 1 ? `<div style="padding:7px 11px;border-radius:9px;background:rgba(236,72,153,.18);border:1px solid #f472b6;color:#fbcfe8;font-size:12px;font-weight:700">🪄 MR. BRYAN BOSS RAID UNLOCK COMPLETE! Check Shop → HEROES to claim Mr. Bryan FREE!</div>` : ''}
+          <div class="sd-foot">
+            ${nextCh ? `<button id="storyNextChBtn" class="btn big" type="button">▶ ADVANCE TO CHAPTER ${nextCh.chapter}</button>` : ''}
+            <button id="storyFinishCampaignBtn" class="btn ${nextCh ? 'alt' : 'big'}" type="button">🏠 RETURN TO STORY MAP</button>
+          </div>
+        </div>
+      `;
+      if ($('storyNextChBtn')) {
+        onTap($('storyNextChBtn'), () => {
+          QF.Audio.select();
+          activeStoryRun = null;
+          ov.classList.remove('show');
+          activeStoryChapter = nextCh.chapter;
+          QF.STATE.settings.bossIndex = nextCh.bossIndex;
+          renderBossPicker();
+          showScreen('modeBoss');
+        });
+      }
+      onTap($('storyFinishCampaignBtn'), () => {
+        QF.Audio.select();
+        activeStoryRun = null;
+        ov.classList.remove('show');
+        renderBossPicker();
+        showScreen('modeBoss');
+      });
+    } else {
+      body.innerHTML = `
+        <div class="sd-dialog-box">
+          <div class="sd-beat" style="--bc:#ef4444">
+            <span class="sd-icon">🪄</span>
+            <div class="sd-txt">
+              <b>MR. BRYAN</b>
+              <p>${escapeHtml(bossDef.short)} hit hard—don’t give up! Use Parry (🛡️) on low countdowns and try again!</p>
+            </div>
+          </div>
+          <div class="sd-foot">
+            <button id="storyRetryChBtn" class="btn big" type="button">🔄 RETRY CHAPTER ${ch.chapter}</button>
+            <button id="storyExitLoseBtn" class="btn small alt" type="button">← CAMPAIGN</button>
+          </div>
+        </div>
+      `;
+      onTap($('storyRetryChBtn'), () => { QF.Audio.select(); ov.classList.remove('show'); startNewStoryExpedition(ch.chapter); });
+      onTap($('storyExitLoseBtn'), () => { QF.Audio.blip(); activeStoryRun = null; ov.classList.remove('show'); renderBossPicker(); showScreen('modeBoss'); });
+    }
+    ov.classList.add('show');
   }
 
   function launchVSIntro(isGuestMirror = false) {
@@ -5777,12 +6367,14 @@ QF.UI = (() => {
     const pass = QF.Battle.getPassiveStatus ? QF.Battle.getPassiveStatus(s) : { text: s.fighter.passiveName, active: false };
     const cards = (s.powerCards || []).map(cid => (QF.POWER_CARDS || []).find(c => c.id === cid)).filter(Boolean);
     const cardsHtml = cards.map(c => `<span class="pid-card" style="--cc:${c.color}" title="${escapeAttr(c.name + ': ' + c.desc)}">${c.icon} ${escapeHtml(c.short)}</span>`).join('');
+    const relics = (s.storyRelics || []).map(rid => (QF.STORY_RELICS || []).find(r => r.id === rid)).filter(Boolean);
+    const relicsHtml = relics.map(r => `<span class="pid-relic" style="--cc:${r.color}" title="${escapeAttr(r.name + ': ' + r.desc)}">${r.icon}</span>`).join('');
     return `
       <div class="panel-identity-bar">
         <span class="pid-arch" style="--ac:${arch.color}">${arch.icon} ${escapeHtml(arch.label)}</span>
         ${mu.text ? `<span class="pid-matchup ${mu.cls}">${mu.text}</span>` : ''}
         <span class="pid-passive ${pass.active ? 'lit' : ''}">${escapeHtml(pass.text)}</span>
-        ${cardsHtml ? `<span class="pid-cards">${cardsHtml}</span>` : ''}
+        ${cardsHtml || relicsHtml ? `<span class="pid-cards">${cardsHtml}${relicsHtml}</span>` : ''}
       </div>
     `;
   }
@@ -5824,14 +6416,17 @@ QF.UI = (() => {
       }
       const cards = (s.powerCards || []).map(cid => (QF.POWER_CARDS || []).find(c => c.id === cid)).filter(Boolean);
       const cardsHtml = cards.map(c => `<span class="pid-card" style="--cc:${c.color}" title="${escapeAttr(c.name + ': ' + c.desc)}">${c.icon} ${escapeHtml(c.short)}</span>`).join('');
+      const relics = (s.storyRelics || []).map(rid => (QF.STORY_RELICS || []).find(r => r.id === rid)).filter(Boolean);
+      const relicsHtml = relics.map(r => `<span class="pid-relic" style="--cc:${r.color}" title="${escapeAttr(r.name + ': ' + r.desc)}">${r.icon}</span>`).join('');
+      const combinedBadges = cardsHtml + relicsHtml;
       let cardsWrap = idBar.querySelector('.pid-cards');
-      if (cardsHtml) {
+      if (combinedBadges) {
         if (!cardsWrap) {
           cardsWrap = document.createElement('span');
           cardsWrap.className = 'pid-cards';
           idBar.appendChild(cardsWrap);
         }
-        cardsWrap.innerHTML = cardsHtml;
+        cardsWrap.innerHTML = combinedBadges;
       } else if (cardsWrap) {
         cardsWrap.remove();
       }
@@ -7224,6 +7819,8 @@ QF.UI = (() => {
     showCombo,
     showBanner,
     showStageToast,
-    showResultScreen
+    showResultScreen,
+    onStoryNodeComplete,
+    onStoryBossFinish
   };
 })();

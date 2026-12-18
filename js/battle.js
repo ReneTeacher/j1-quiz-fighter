@@ -605,6 +605,10 @@ QF.Battle = (() => {
     return Boolean(s && Array.isArray(s.powerCards) && s.powerCards.includes(cardId));
   }
 
+  function hasRelic(s, relicId) {
+    return Boolean(s && Array.isArray(s.storyRelics) && s.storyRelics.includes(relicId));
+  }
+
   function getPassiveStatus(s) {
     if (!s || !s.fighter) return { text: '', active: false };
     const fid = s.fighter.id;
@@ -833,9 +837,10 @@ QF.Battle = (() => {
 
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
-    const isBossRaid = !isDrill && !isTower && Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
-    const isBossSolo = isBossRaid && cfg.playMode === 'solo';
-    const bossDef = isBossRaid ? (QF.BOSSES[cfg.bossIndex] || QF.BOSSES[0]) : null;
+    const storyRun = (customOpts && customOpts.storyRun) ? customOpts.storyRun : null;
+    const isBossRaid = !isDrill && !isTower && Boolean((storyRun || cfg.bossMode) && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
+    const isBossSolo = isBossRaid && (storyRun ? Boolean(storyRun.isSolo) : cfg.playMode === 'solo');
+    const bossDef = isBossRaid ? ((storyRun && storyRun.enemyDef) || QF.BOSSES[cfg.bossIndex] || QF.BOSSES[0]) : null;
     const teamSize = (isBossRaid || isDrill || isTower) ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
     const isRelay = !isBossRaid && !isDrill && !isTower && teamSize > 1;
     const rosters = buildTeamRosters(p0, p1, teamSize, cfg.hp);
@@ -884,7 +889,9 @@ QF.Battle = (() => {
         betActive: false,
         stance: 'normal',
         powerCards: [],
+        storyRelics: (storyRun && Array.isArray(storyRun.relics)) ? storyRun.relics.slice() : [],
         secondWindUsed: false,
+        churchillRelicUsed: Boolean(storyRun && storyRun.churchillRelicUsed),
         counterActive: false,
         hintReady: false,
         awakenMeter: 0,
@@ -914,16 +921,40 @@ QF.Battle = (() => {
 
     const s0 = makeSide(0, p0, rosters[0]);
     const s1 = makeSide(1, isDrill ? { name: 'TRAINING TARGET', fighterId: p1.fighterId } : p1, rosters[1]);
+    if (storyRun) {
+      const cushionBonus = hasRelic(s0, 'relic_nap_cushion') ? 15 : 0;
+      const runMaxBonus = Math.max(0, Number(storyRun.maxHpBonus) || 0) + cushionBonus;
+      if (runMaxBonus > 0) {
+        s0.maxHp += runMaxBonus;
+        s0.hp += runMaxBonus;
+      }
+      if (Number.isFinite(storyRun.startHp) && storyRun.startHp > 0) {
+        const nodeHeal = hasRelic(s0, 'relic_nap_cushion') ? 8 : 0;
+        s0.hp = Math.max(1, Math.min(s0.maxHp, Math.round(storyRun.startHp + nodeHeal)));
+      }
+      if (s0.roster && s0.roster[0]) {
+        s0.roster[0].maxHp = s0.maxHp;
+        s0.roster[0].hp = s0.hp;
+      }
+      if (Number(storyRun.startMeter) > 0) {
+        s0.meter = Math.min(100, Number(storyRun.startMeter));
+      }
+      if (hasRelic(s0, 'relic_golden_scarab')) {
+        s0.shield = Math.max(s0.shield, 0.55);
+      }
+    }
 
     const bossDiff = cfg.bossDiff === 'heroic' ? 'heroic' : 'normal';
-    const baseBossHp = bossDef ? (isBossSolo ? bossDef.soloHp : bossDef.coopHp) : 0;
+    const baseBossHp = bossDef ? (isBossSolo ? (storyRun && storyRun.isElite && bossDef.eliteHp ? bossDef.eliteHp : bossDef.soloHp) : (storyRun && storyRun.isElite && bossDef.eliteHp ? Math.round(bossDef.eliteHp * 1.45) : bossDef.coopHp)) : 0;
     const bossHp = bossDef ? Math.round(baseBossHp * (bossDiff === 'heroic' ? 1.30 : 1.0)) : 0;
-    const baseBossInt = bossDef ? Math.round(((bossDef.attackInterval || 12) * (bossDiff === 'heroic' ? 0.88 : 1.0)) * 10) / 10 : 12;
+    const sleepyDelay = (hasRelic(s0, 'relic_sleepy_tea') || (isBossRaid && !isBossSolo && hasRelic(s1, 'relic_sleepy_tea'))) ? 2.5 : 0;
+    const baseBossInt = bossDef ? Math.round((((bossDef.attackInterval || 12) + sleepyDelay) * (bossDiff === 'heroic' ? 0.88 : 1.0)) * 10) / 10 : 12;
     const baseBossDmg = bossDef ? Math.round((bossDef.atkDmg || 12) * (bossDiff === 'heroic' ? 1.25 : 1.0)) : 12;
     const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : ((isDrill || isTower) ? 0 : cfg.roundTime);
     match = {
       matchNetId: ++matchNetCounter,
-      topicName: isBossRaid ? `RAID: ${bossDef.short}` : (isTower ? '🗼 Grammar Tower' : sel.name),
+      storyRun: storyRun ? { ...storyRun } : null,
+      topicName: isBossRaid ? (storyRun ? `CH.${storyRun.chapterNum}: ${bossDef.short}` : `RAID: ${bossDef.short}`) : (isTower ? '🗼 Grammar Tower' : sel.name),
       deck,
       round: 1,
       teamMode: (isBossRaid || isDrill || isTower) ? '1v1' : (cfg.teamMode || '1v1'),
@@ -1009,7 +1040,7 @@ QF.Battle = (() => {
     if (isHostMode()) {
       QF.Net.sendRelay({ ev: 'match_init', snap: buildSnapshot() });
     }
-    if (!isDrill && !isTower && cfg.powerDraft !== false) {
+    if (!isDrill && !isTower && !match.storyRun && cfg.powerDraft !== false) {
       startPowerDraft('OPENING POWER DRAFT — PICK 1 UPGRADE!', () => beginRound());
     } else if (isTower && cfg.powerDraft !== false) {
       startPowerDraft('🗼 TOWER FLOOR 1 — PICK STARTING RELIC!', () => beginRound());
@@ -1272,7 +1303,7 @@ QF.Battle = (() => {
     QF.UI.clearPanels();
     QF.UI.updateBattleHUD(match);
     if (match.isBossRaid && match.boss) {
-      shiftStageWorld(match.boss.def.id, true);
+      shiftStageWorld(match.boss.def.worldId || (match.storyRun && match.storyRun.worldId) || match.boss.def.id, true);
     } else if (match.sides[0]) {
       shiftStageWorld(match.sides[0].fighter.id, true);
     }
@@ -1283,7 +1314,9 @@ QF.Battle = (() => {
         : match.isTowerMode
           ? `🗼 FLOOR ${match.towerFloor}${match.towerFloor % 5 === 0 ? ' (BOSS!)' : ''} — ${match.sides[1].fighter.short}!`
           : match.isBossRaid
-            ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
+            ? (match.storyRun && match.storyRun.isMinion
+              ? `${match.boss.def.icon} CH.${match.storyRun.chapterNum} ${match.storyRun.isElite ? 'ELITE' : 'GUARDIAN'}: ${match.boss.def.short}!`
+              : `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`)
             : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     QF.UI.showBanner(introBanner, 1100);
     QF.Audio.roundStart();
@@ -1332,7 +1365,8 @@ QF.Battle = (() => {
     return match.qTimeMax
       + (s.speedBuffTimer > 0 ? 4 : 0)
       + (s.awakenTimer > 0 && s.fighter.id === 'elon' ? 5 : 0)
-      + (s.cosmeticPet === 'pet_owl' ? 2.5 : 0);
+      + (s.cosmeticPet === 'pet_owl' ? 2.5 : 0)
+      + (hasRelic(s, 'relic_hourglass') ? 3 : 0);
   }
 
   function triggerPetGimmickFx(sideIdx, kind, text, swoopDur = 0.72) {
@@ -1401,7 +1435,7 @@ QF.Battle = (() => {
     s.feedbackTimer = 0;
     applyHintIfReady(s);
     if (!s.bossTask || s.bossTask.type === 'classic') {
-      if (hasCard(s, 'proofreader') && s.question.choices.length >= 4) {
+      if ((hasCard(s, 'proofreader') || hasRelic(s, 'relic_alexandria_quill')) && s.question.choices.length >= 4) {
         applyDomainHint(s);
       }
       if (s.awakenTimer > 0 && (s.fighter.id === 'shakespeare' || s.fighter.id === 'stevejobs' || s.fighter.id === 'zhugeliang')) {
@@ -2396,7 +2430,7 @@ QF.Battle = (() => {
       const activeEv = match.arenaEvent;
       const stanceChakraMult = s.stance === 'guard' ? 1.25 : 1.0;
       const evChakraMult = (activeEv && activeEv.id === 'overdrive') ? 2.0 : 1.0;
-      const cardChakraMult = hasCard(s, 'storm_battery') ? 1.35 : 1.0;
+      const cardChakraMult = (hasCard(s, 'storm_battery') ? 1.35 : 1.0) * (hasRelic(s, 'relic_tesla_coil') ? 1.40 : 1.0);
       const betChakraMult = wasBet ? 2.0 : 1.0;
       const gain = Math.round((34 + Math.round(speedRatio * 12) + (s.speedBuffTimer > 0 ? 10 : 0)) * (f.chakraMult || 1) * awkGainMult * cardChakraMult * betChakraMult * (matchup.chakraBonus || 1) * stanceChakraMult * evChakraMult) + passiveChakraBonus;
 
@@ -2615,6 +2649,25 @@ QF.Battle = (() => {
 
       // Power Card Offensive Hooks
       if (hasCard(s, 'glass_blade')) totalDmg += 7;
+      if (hasRelic(s, 'relic_vampire_ink') && s.hp > 0) {
+        const inkHeal = Math.min(4, s.maxHp - s.hp);
+        if (inkHeal > 0) {
+          s.hp = Math.min(s.maxHp, s.hp + inkHeal);
+          syncActiveToRoster(s);
+        }
+      }
+      if (hasRelic(s, 'relic_hourglass') && elapsed < 5) {
+        totalDmg += 5;
+      }
+      if (hasRelic(s, 'relic_iron_chalk') && s.hitsLanded > 0 && s.hitsLanded % 3 === 0) {
+        totalDmg += 14;
+        pierceShield = true;
+        isCrit = true;
+        QF.Effects.spawnPopup(actor.x, m.popupY - 30, '📏 IRON CHALK +14!', '#38bdf8', 0.98);
+      }
+      if (hasRelic(s, 'relic_clockwork_fang') && (isHeavy || isCrit)) {
+        totalDmg = Math.round(totalDmg * 1.35);
+      }
       if (hasCard(s, 'sniper') && elapsed >= 5 && !isSuper) {
         totalDmg += 6;
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎯 SNIPER FOCUS +6 DMG!', '#818cf8');
@@ -2635,7 +2688,7 @@ QF.Battle = (() => {
         }
       }
       if (wasBet) {
-        const mult = hasCard(s, 'high_roller') ? 2.5 : 2.0;
+        const mult = (hasCard(s, 'high_roller') || hasRelic(s, 'relic_fractal_prism')) ? 2.5 : 2.0;
         totalDmg = Math.round(totalDmg * mult);
         isCrit = true;
         QF.Effects.spawnBurst(actor.x, m.hitY, '#ffd23f', '#ff4a1c', 18, 420, 'star');
@@ -2775,6 +2828,11 @@ QF.Battle = (() => {
         totalDmg = Math.round(totalDmg * 1.25);
         isCrit = true;
         bossBreakExtra += 22;
+        if (hasRelic(s, 'relic_parry_aegis')) {
+          totalDmg += 16;
+          s.hp = Math.min(s.maxHp, s.hp + 6);
+          syncActiveToRoster(s);
+        }
         QF.Effects.spawnRing(actor.x, m.hitY, '#38bdf8', 170, 8);
         QF.Effects.spawnPopup(actor.x, m.popupY - 46, '⚡ INTERRUPT! +4.5s & 1.25×!', '#38bdf8', 1.05);
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ BOSS STRIKE INTERRUPTED (+4.5s & +22% BREAK)!', '#38bdf8');
@@ -2783,9 +2841,9 @@ QF.Battle = (() => {
         if (s.bossTask.type === 'parry') {
           if (s.bossTask.isStrikeParry && match.boss.attackTimer <= 5.5) {
             match.boss.attackTimer = match.boss.attackInterval + 2.0;
-            totalDmg += 16;
+            totalDmg += 16 + (hasRelic(s, 'relic_parry_aegis') ? 16 : 0);
             bossBreakExtra += 24;
-            const pHeal = Math.min(5, s.maxHp - s.hp);
+            const pHeal = Math.min(5 + (hasRelic(s, 'relic_parry_aegis') ? 6 : 0), s.maxHp - s.hp);
             s.hp = Math.min(s.maxHp, s.hp + pHeal);
             syncActiveToRoster(s);
             QF.Effects.spawnRing(actor.x, m.hitY, '#4ade80', 165, 8);
@@ -2996,11 +3054,11 @@ QF.Battle = (() => {
       extraPenalty += 6;
     }
     if (wasBet) {
-      const betPen = hasCard(s, 'high_roller') ? 5 : 10;
+      const betPen = hasRelic(s, 'relic_fractal_prism') ? 0 : (hasCard(s, 'high_roller') ? 5 : 10);
       extraPenalty += betPen;
       extraLock += 0.45;
-      QF.Effects.spawnPopup(actor.x, m.popupY - 22, `GAMBLE BUST -${betPen}!`, '#f87171', 1.0);
-      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `💀 ALL-IN BUST! -${betPen} HP!`, '#f87171');
+      QF.Effects.spawnPopup(actor.x, m.popupY - 22, betPen > 0 ? `GAMBLE BUST -${betPen}!` : '💎 PRISM GUARD 0 DMG!', betPen > 0 ? '#f87171' : '#c084fc', 1.0);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, betPen > 0 ? `💀 ALL-IN BUST! -${betPen} HP!` : '💎 FRACTAL PRISM: ZERO RECOIL!', betPen > 0 ? '#f87171' : '#c084fc');
     }
     if (hasCard(s, 'glass_blade')) {
       extraPenalty += 6;
@@ -3281,7 +3339,9 @@ QF.Battle = (() => {
     if (!match || !match.isBossRaid || !match.boss || match.boss.hp <= 0) return;
     const boss = match.boss;
     if (boss.stunTimer > 0) return;
-    boss.breakMeter = Math.min(100, boss.breakMeter + amount);
+    const bSide = match.sides[sideIdx];
+    const scaledAmt = Math.round(amount * (hasRelic(bSide, 'relic_tesla_coil') ? 1.2 : 1.0));
+    boss.breakMeter = Math.min(100, boss.breakMeter + scaledAmt);
     if (boss.breakMeter >= 100) {
       boss.breakMeter = 0;
       boss.stunTimer = 7.0;
@@ -3338,6 +3398,21 @@ QF.Battle = (() => {
   function handleBossPlayerDown(sideIdx) {
     if (!match || !match.isBossRaid || match.phase !== 'fight') return;
     const s = match.sides[sideIdx];
+    if (hasRelic(s, 'relic_churchill_v') && !s.churchillRelicUsed) {
+      s.churchillRelicUsed = true;
+      if (match.storyRun) match.storyRun.churchillRelicUsed = true;
+      s.hp = Math.min(s.maxHp, 25);
+      s.meter = 100;
+      match.actors[sideIdx].superReady = true;
+      syncActiveToRoster(s);
+      const actor = match.actors[sideIdx];
+      const m = QF.Renderer.getArenaMetrics();
+      if (QF.Audio.awakenTransform) QF.Audio.awakenTransform(s.fighter.id);
+      QF.Effects.spawnRing(actor.x, m.hitY, '#a855f7', 175, 8);
+      QF.Effects.spawnPopup(actor.x, m.popupY - 28, '✌️ COURAGE MEDALLION! 25 HP + 100% ⚡', '#c084fc', 1.05);
+      QF.UI.updateBattleHUD(match);
+      return;
+    }
     if (hasCard(s, 'second_wind') && !s.secondWindUsed) {
       s.secondWindUsed = true;
       s.hp = Math.min(s.maxHp, 15);
@@ -3632,6 +3707,7 @@ QF.Battle = (() => {
         won: Boolean(won),
         bossCleared: Boolean(bossCleared),
         isBossRaid: Boolean(match.isBossRaid),
+        storyChapter: (match.storyRun && !match.storyRun.isMinion) ? (Number(match.storyRun.chapterNum) || 0) : 0,
         isExamSprint: Boolean(match.isExamSprint),
         isMistakeRetry: Boolean(match.isMistakeRetry),
         isTowerMode: Boolean(match.isTowerMode),
@@ -3731,6 +3807,21 @@ QF.Battle = (() => {
     }
     QF.UI.clearPanels();
     QF.UI.updateBattleHUD(match);
+    if (match.storyRun && match.storyRun.isMinion) {
+      if (!victory) {
+        submitMatchLeaderboard(0, false, false);
+      }
+      const winIdx = victory ? 0 : -1;
+      match.finalWinnerIdx = winIdx;
+      match.finalBossVictory = Boolean(victory);
+      clearTimeout(roundTimerHandle);
+      roundTimerHandle = setTimeout(() => {
+        if (!match) return;
+        if (QF.UI && QF.UI.onStoryNodeComplete) QF.UI.onStoryNodeComplete(match, victory);
+        else QF.UI.showResultScreen(match, winIdx);
+      }, victory ? 950 : 700);
+      return;
+    }
     submitMatchLeaderboard(0, victory, victory);
     const winIdx = victory ? 0 : -1;
     match.finalWinnerIdx = winIdx;
@@ -3741,7 +3832,11 @@ QF.Battle = (() => {
     clearTimeout(roundTimerHandle);
     roundTimerHandle = setTimeout(() => {
       if (!match) return;
-      QF.UI.showResultScreen(match, winIdx);
+      if (match.storyRun && !match.storyRun.isMinion && QF.UI && QF.UI.onStoryBossFinish) {
+        QF.UI.onStoryBossFinish(match, victory);
+      } else {
+        QF.UI.showResultScreen(match, winIdx);
+      }
     }, victory ? 1200 : 750);
   }
 

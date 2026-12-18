@@ -1179,7 +1179,7 @@ QF.Renderer = (() => {
     const breathWave = boss.stunTimer > 0 ? 0 : (Math.sin(time * 2.7) * 0.015 + Math.sin(time * 5.4) * 0.006);
     const idleBob = boss.stunTimer > 0 ? 0 : Math.sin(time * 3.1) * 1.4;
     const sy = floorY + (boss.yOffset || 0) + idleBob - (recoilK > 0 ? Math.sin(recoilK * Math.PI) * 12 : 0);
-    const bossH = Math.min(availableH * 0.98, spriteHeight * 1.24);
+    const bossH = Math.min(availableH * 0.98, spriteHeight * (def.isMinion ? 0.98 : 1.24));
     const gw = bossH * 0.42;
     const gh = bossH * 0.09;
 

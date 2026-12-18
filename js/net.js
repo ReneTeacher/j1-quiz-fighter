@@ -1517,7 +1517,19 @@ QF.Net = (() => {
       if (account.stats) {
         account.stats.matches = (account.stats.matches || 0) + 1;
         if (summary.won) account.stats.wins = (account.stats.wins || 0) + 1;
-        if (summary.bossCleared) account.stats.bossClears = (account.stats.bossClears || 0) + 1;
+        if (summary.bossCleared) {
+          account.stats.bossClears = (account.stats.bossClears || 0) + 1;
+          const ch = Number(summary.storyChapter) || 0;
+          if (ch >= 1 && ch <= 4) {
+            if (!account.storyProgress || typeof account.storyProgress !== 'object') {
+              account.storyProgress = { maxUnlockedChapter: 1, clearedChapters: [], totalStoryClears: 0 };
+            }
+            if (!Array.isArray(account.storyProgress.clearedChapters)) account.storyProgress.clearedChapters = [];
+            if (!account.storyProgress.clearedChapters.includes(ch)) account.storyProgress.clearedChapters.push(ch);
+            account.storyProgress.maxUnlockedChapter = Math.min(4, Math.max(Number(account.storyProgress.maxUnlockedChapter) || 1, ch + 1));
+            account.storyProgress.totalStoryClears = (Number(account.storyProgress.totalStoryClears) || 0) + 1;
+          }
+        }
         account.stats.correct = (account.stats.correct || 0) + (Number(summary.correct) || 0);
       }
       if (summary.fighterId) {

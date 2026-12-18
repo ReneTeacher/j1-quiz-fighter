@@ -309,8 +309,18 @@
 
         <div id="worldBossCard" class="world-boss-card"></div>
 
-        <div class="sub-section">
-          <label class="sub-lbl">1. SELECT RAID BOSS (UPDATES LIVE 3D LAIR)</label>
+        <div class="seg compact boss-submode-seg" id="bossModeTabSeg">
+          <button type="button" class="on" data-bmtab="story">📖 STORY CAMPAIGN (ROGUELIKE)</button>
+          <button type="button" data-bmtab="free">⚡ FREE RAID (DIRECT BOSS)</button>
+        </div>
+
+        <div id="storyCampaignBox" class="story-campaign-box">
+          <div id="storyRoadmap" class="story-roadmap"></div>
+          <div id="storyBriefCard" class="story-brief-card"></div>
+        </div>
+
+        <div id="freeRaidBox" class="sub-section" style="display:none">
+          <label class="sub-lbl">1. SELECT UNLOCKED RAID BOSS (UPDATES LIVE 3D LAIR)</label>
           <div id="bossPickerRow" class="boss-picker visual-grid"></div>
         </div>
 
@@ -1216,6 +1226,17 @@ Player 6</textarea>
           </div>
           <div id="friendFindList" class="ff-results-list"></div>
         </div>
+      </div>
+    </div>
+    <!-- Roguelike Story Mode Expedition & Comic Dialogue Overlay -->
+    <div id="storyRunModal" class="overlay">
+      <div class="kb-card story-run-card">
+        <div class="kb-head">
+          <span id="storyRunHead">📖 STORY EXPEDITION</span>
+          <button id="storyRunQuitBtn" class="btn small alt" type="button">✕ EXIT RUN</button>
+        </div>
+        <div id="storyRunMeta" class="story-run-meta"></div>
+        <div id="storyRunBody" class="story-run-body"></div>
       </div>
     </div>
   </div>

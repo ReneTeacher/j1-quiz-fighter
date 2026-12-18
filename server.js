@@ -1419,6 +1419,7 @@ function buildTeacherAccountsPayload() {
 function serializeAccount(user) {
   if (!user) return null;
   const today = ensureDailyState(user);
+  ensureUserStory(user);
   const isTeacher = user.role === 'teacher';
   if (isTeacher) {
     const allIds = SHOP_ITEMS.map(x => x.id);
@@ -1461,6 +1462,7 @@ function serializeAccount(user) {
     mistakeCount: Array.isArray(user.mistakes) ? user.mistakes.length : 0,
     mastery: (user.mastery && typeof user.mastery === 'object') ? user.mastery : {},
     heroQuizzes: (user.heroQuizzes && typeof user.heroQuizzes === 'object') ? user.heroQuizzes : {},
+    storyProgress: ensureUserStory(user).storyProgress,
     stats: user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
   };
 }
@@ -1726,6 +1728,37 @@ function ensureUserSocial(user) {
   if (!Array.isArray(user.friends)) user.friends = [];
   if (!Array.isArray(user.friendRequestsIn)) user.friendRequestsIn = [];
   if (!Array.isArray(user.friendRequestsOut)) user.friendRequestsOut = [];
+  return user;
+}
+
+function ensureUserStory(user) {
+  if (!user || typeof user !== 'object') return user;
+  if (user.role === 'teacher') {
+    user.storyProgress = {
+      maxUnlockedChapter: 4,
+      clearedChapters: [1, 2, 3, 4],
+      totalStoryClears: Math.max(4, Number(user.storyProgress && user.storyProgress.totalStoryClears) || 4)
+    };
+    return user;
+  }
+  const legacyClears = Math.max(0, Number(user.stats && user.stats.bossClears) || 0);
+  const cur = (user.storyProgress && typeof user.storyProgress === 'object') ? user.storyProgress : {};
+  let cleared = Array.isArray(cur.clearedChapters)
+    ? Array.from(new Set(cur.clearedChapters.map(n => clampInt(n, 1, 4)).filter(n => n >= 1 && n <= 4))).sort((a, b) => a - b)
+    : [];
+  // Zero-loss migration: credit existing Boss Raid clears once when storyProgress has not been initialized yet
+  const isLegacyUnmigrated = !(user.storyProgress && typeof user.storyProgress === 'object' && Array.isArray(user.storyProgress.clearedChapters));
+  if (isLegacyUnmigrated && cleared.length === 0 && legacyClears > 0) {
+    const creditCount = Math.min(4, legacyClears);
+    for (let ch = 1; ch <= creditCount; ch++) cleared.push(ch);
+  }
+  const highestCleared = cleared.length ? Math.max(...cleared) : 0;
+  const maxUnlocked = Math.min(4, Math.max(1, Number(cur.maxUnlockedChapter) || 1, highestCleared + 1));
+  user.storyProgress = {
+    maxUnlockedChapter: maxUnlocked,
+    clearedChapters: cleared,
+    totalStoryClears: Math.max(cleared.length, Number(cur.totalStoryClears) || 0)
+  };
   return user;
 }
 
@@ -2263,6 +2296,7 @@ function handleWsMessage(client, rawText) {
         bestCombo: Math.max(Number(user.stats && user.stats.bestCombo) || 0, Number(vu.stats && vu.stats.bestCombo) || 0)
       };
       ensureDailyState(user);
+      ensureUserStory(user);
     } else {
       sendJson(client, { t: 'auth_invalid' });
       return;
@@ -2738,6 +2772,34 @@ function handleWsMessage(client, rawText) {
     }
 
     user.coins = (user.coins || 0) + earnCoins;
+
+    // Story Campaign Progression + First-Clear Bonus
+    ensureUserStory(user);
+    let storyFirstClear = 0;
+    let storyBonusCoins = 0;
+    let storyBonusXp = 0;
+    if (bossCleared) {
+      let chNum = clampInt(sm.storyChapter || 0, 0, 4);
+      if (chNum === 0 && sm.bossId) {
+        const bIdx = WORLD_BOSS_ORDER.indexOf(String(sm.bossId).trim());
+        if (bIdx >= 0) chNum = bIdx + 1;
+      }
+      if (chNum >= 1 && chNum <= 4) {
+        const sp = user.storyProgress;
+        if (!sp.clearedChapters.includes(chNum)) {
+          sp.clearedChapters.push(chNum);
+          sp.clearedChapters.sort((a, b) => a - b);
+          storyFirstClear = chNum;
+          storyBonusCoins = 80;
+          storyBonusXp = 60;
+          user.coins += storyBonusCoins;
+          earnXp += storyBonusXp;
+        }
+        sp.totalStoryClears = (Number(sp.totalStoryClears) || 0) + 1;
+        sp.maxUnlockedChapter = Math.min(4, Math.max(Number(sp.maxUnlockedChapter) || 1, chNum + 1));
+      }
+    }
+
     const xpRes = applyAccountXp(user, earnXp);
 
     // Fighter Mastery progression
@@ -2791,9 +2853,11 @@ function handleWsMessage(client, rawText) {
     sendJson(client, {
       t: 'match_reward',
       delta: {
-        coins: earnCoins + xpRes.bonusCoins + ((masteryDelta && masteryDelta.tierUpBonusCoins) || 0),
+        coins: earnCoins + storyBonusCoins + xpRes.bonusCoins + ((masteryDelta && masteryDelta.tierUpBonusCoins) || 0),
         luckyCatBonus,
         revengeBonusCoins,
+        storyFirstClear,
+        storyBonusCoins,
         revengeCleared,
         passGain,
         levelBonusCoins: xpRes.bonusCoins,

@@ -1474,6 +1474,222 @@ QF.BOSSES = [
   }
 ];
 
+QF.STORY_RELICS = [
+  { id: 'relic_hourglass',       icon: '⏳', name: 'Hourglass of Tenses',     rarity: 'COMMON', color: '#f59e0b', desc: '+3s answer clock & fast hits (<5s) deal +5 DMG' },
+  { id: 'relic_nap_cushion',     icon: '🛋️', name: "Mr. Bryan's Cushion",     rarity: 'COMMON', color: '#f472b6', desc: '+15 Max HP & heal +8 HP entering every node' },
+  { id: 'relic_iron_chalk',      icon: '📏', name: "Mr. Rene's Iron Chalk",   rarity: 'RARE',   color: '#38bdf8', desc: 'Every 3rd correct hit blasts +14 pierce DMG' },
+  { id: 'relic_alexandria_quill',icon: '🪶', name: 'Alexandria Quill',        rarity: 'RARE',   color: '#eab308', desc: 'Auto-removes 1 wrong choice on 4-option Qs' },
+  { id: 'relic_tesla_coil',      icon: '⚡', name: 'Mini Tesla Coil',         rarity: 'RARE',   color: '#00e5ff', desc: '+40% Chakra & Awaken gain + +20% Boss Break' },
+  { id: 'relic_golden_scarab',   icon: '🪲', name: 'Golden Scarab',           rarity: 'COMMON', color: '#facc15', desc: 'Start every battle with 55% Guard & +15% Coins' },
+  { id: 'relic_vampire_ink',     icon: '🩸', name: 'Crimson Inkwell',         rarity: 'COMMON', color: '#ef4444', desc: 'Heal +4 HP on every correct answer' },
+  { id: 'relic_clockwork_fang',  icon: '🦖', name: 'Clockwork Fang',          rarity: 'RARE',   color: '#fb923c', desc: 'Critical & Heavy strikes deal 1.35× DMG' },
+  { id: 'relic_parry_aegis',     icon: '🛡️', name: 'Aegis of Focus',          rarity: 'RARE',   color: '#4ade80', desc: 'Perfect Parry & Interrupt deal +16 DMG & +6 HP' },
+  { id: 'relic_churchill_v',     icon: '✌️', name: 'Courage Medallion',       rarity: 'MYTHIC', color: '#a855f7', desc: 'Survive lethal KO once per run at 25 HP + 100% ⚡' },
+  { id: 'relic_fractal_prism',   icon: '💎', name: 'Fractal Prism',           rarity: 'MYTHIC', color: '#c084fc', desc: '2× ALL-IN deals 2.5× DMG & misses deal 0 self-DMG' },
+  { id: 'relic_sleepy_tea',      icon: '🍵', name: 'Oolong Milk Tea',         rarity: 'COMMON', color: '#34d399', desc: 'Delays every monster & boss strike by +2.5s' }
+];
+
+QF.STORY_CHAPTERS = [
+  {
+    chapter: 1,
+    actLabel: 'CHAPTER 1',
+    title: 'THE BROKEN CLOCK',
+    subtitle: 'Prehistoric Tense Rift',
+    shardName: 'Hourglass Shard',
+    shardIcon: '⏳',
+    bossIndex: 0,
+    bossId: 'tense_rex',
+    worldId: 'tense_rex',
+    color: '#ef4444',
+    glow: '#f97316',
+    motive: 'A time glitch froze the school bell and scattered every English tense! Reclaim the Hourglass Shard from Tyrannosaurus Tense.',
+    minion: {
+      id: 'minion_raptor',
+      icon: '🦖',
+      name: 'CLOCKWORK RAPTOR',
+      short: 'CLOCK RAPTOR',
+      subject: 'CHAPTER 1 GUARDIAN • PREHISTORIC RIFT',
+      isMinion: true,
+      soloHp: 95,
+      coopHp: 145,
+      eliteHp: 135,
+      attackInterval: 13.5,
+      atkDmg: 8,
+      special: 'roar',
+      color: '#f59e0b',
+      glow: '#f97316',
+      sprite: 'assets/bosses/minion_raptor.png',
+      sprites: { idle: 'assets/bosses/minion_raptor.png', attack: 'assets/bosses/minion_raptor.png', ko: 'assets/bosses/minion_raptor.png' },
+      quotes: ['TICK-TOCK! Past or Present?!', 'My gears lock every lazy verb!', 'Chomp through the broken clock!']
+    },
+    introDialog: [
+      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Discipline first! Someone shattered the Great Tome of Knowledge and froze the school bell!' },
+      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Ugh, Mr. Bryan wanna sleep... let’s clear this Prehistoric Rift fast! Good ga!' },
+      { speaker: 'TYRANNOSAURUS TENSE', icon: '🦖', color: '#ef4444', line: 'ROAR!! Time belongs to the past now! Defeat my Clockwork Raptor first if you dare!' }
+    ],
+    epilogueDialog: [
+      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Yau sau!! We recovered the Hourglass Shard! Now past & present verbs flow smoothly again!' },
+      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Wait—the next rift just opened in Ancient Alexandria! Stay sharp, J1 Fighters!' }
+    ],
+    event: {
+      title: 'VOLCANIC TIME CAMPFIRE',
+      desc: 'Beside warm prehistoric embers, Mr. Bryan spots a glowing supply crate.',
+      bargainTitle: "Mr. Bryan's Power Nap",
+      bargainDesc: 'Rest briefly (+30 HP) & gain +18% Max HP? No—trade -12 HP for a guaranteed MYTHIC Relic!',
+      bargainHpDelta: -12,
+      bargainStartMeter: 40
+    }
+  },
+  {
+    chapter: 2,
+    actLabel: 'CHAPTER 2',
+    title: 'SANDS OF NINE TONGUES',
+    subtitle: 'Ancient Alexandria',
+    shardName: 'Alexandria Shard',
+    shardIcon: '📜',
+    bossIndex: 1,
+    bossId: 'cleopatra',
+    worldId: 'cleopatra',
+    color: '#eab308',
+    glow: '#22d3ee',
+    motive: 'Desert winds are erasing the Great Library of Alexandria. Outsmart Cleopatra’s Papyrus Sphinx to restore the Alexandria Shard.',
+    minion: {
+      id: 'minion_sphinx',
+      icon: '🦁',
+      name: 'PAPYRUS SPHINX',
+      short: 'SPHINX GUARD',
+      subject: 'CHAPTER 2 GUARDIAN • NILE LIBRARY',
+      isMinion: true,
+      soloHp: 110,
+      coopHp: 165,
+      eliteHp: 150,
+      attackInterval: 12.8,
+      atkDmg: 9,
+      special: 'shield_fog',
+      color: '#eab308',
+      glow: '#22d3ee',
+      sprite: 'assets/bosses/minion_sphinx.png',
+      sprites: { idle: 'assets/bosses/minion_sphinx.png', attack: 'assets/bosses/minion_sphinx.png', ko: 'assets/bosses/minion_sphinx.png' },
+      quotes: ['Solve the riddle of the Nile scrolls!', 'The golden sands hide every careless tense!', 'Show the wisdom of nine languages!']
+    },
+    introDialog: [
+      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Every grammar scroll in Alexandria is scattering into the desert storm!' },
+      { speaker: 'CLEOPATRA VII', icon: '👑', color: '#eab308', line: 'I mastered nine languages. Only scholars who pass my Papyrus Sphinx may challenge the throne!' }
+    ],
+    epilogueDialog: [
+      { speaker: 'CLEOPATRA VII', icon: '👑', color: '#eab308', line: 'Impressive mastery! Take the Alexandria Shard—lightning storms await ahead.' },
+      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Yau nei yau ngo!! Two shards down, two more to go!' }
+    ],
+    event: {
+      title: 'OASIS SCRIPTORIUM',
+      desc: 'An ancient scribe offers quiet shelter by the moonlit Nile.',
+      bargainTitle: 'Ink of Discipline Bargain',
+      bargainDesc: 'Pay 15 HP into the bronze basin to forge a MYTHIC Relic + start the Boss fight with 50% ⚡!',
+      bargainHpDelta: -15,
+      bargainStartMeter: 50
+    }
+  },
+  {
+    chapter: 3,
+    actLabel: 'CHAPTER 3',
+    title: '60 HZ TEMPEST',
+    subtitle: 'Wardenclyffe Lightning Tower',
+    shardName: 'Volt Shard',
+    shardIcon: '⚡',
+    bossIndex: 2,
+    bossId: 'tesla',
+    worldId: 'tesla',
+    color: '#38bdf8',
+    glow: '#a78bfa',
+    motive: 'Nikola Tesla’s tower is supercharging the time rift! Break past his Arc Automaton and harness the Volt Shard.',
+    minion: {
+      id: 'minion_automaton',
+      icon: '🤖',
+      name: 'ARC AUTOMATON',
+      short: 'ARC BOT',
+      subject: 'CHAPTER 3 GUARDIAN • LIGHTNING TOWER',
+      isMinion: true,
+      soloHp: 120,
+      coopHp: 180,
+      eliteHp: 165,
+      attackInterval: 12.0,
+      atkDmg: 10,
+      special: 'overclock',
+      color: '#38bdf8',
+      glow: '#a78bfa',
+      sprite: 'assets/bosses/minion_automaton.png',
+      sprites: { idle: 'assets/bosses/minion_automaton.png', attack: 'assets/bosses/minion_automaton.png', ko: 'assets/bosses/minion_automaton.png' },
+      quotes: ['60 Hz overdrive initialized!', 'Copper coils detect hesitation!', 'Prove your circuit speed!']
+    },
+    introDialog: [
+      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'WHOA—the whole sky is crackling with static! That’s Tesla’s tower!' },
+      { speaker: 'NIKOLA TESLA', icon: '⚡', color: '#38bdf8', line: 'Alternating Current waits for no one! Outrun my Arc Automaton first!' }
+    ],
+    epilogueDialog: [
+      { speaker: 'NIKOLA TESLA', icon: '⚡', color: '#38bdf8', line: 'Brilliant velocity! The Volt Shard stabilizes—only the Void Equation remains!' },
+      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Keep your courage! Final chapter dead ahead!' }
+    ],
+    event: {
+      title: 'COIL WORKSHOP BENCH',
+      desc: 'Sparks dance gently around a copper workbench between storms.',
+      bargainTitle: 'High-Voltage Charge',
+      bargainDesc: 'Tap the live coil (-14 HP) to grab a MYTHIC Relic + start the Boss battle at 60% ⚡!',
+      bargainHpDelta: -14,
+      bargainStartMeter: 60
+    }
+  },
+  {
+    chapter: 4,
+    actLabel: 'CHAPTER 4 • FINALE',
+    title: 'THE INFINITE PARADOX',
+    subtitle: 'Hyper-Geometry Void',
+    shardName: 'Infinity Shard',
+    shardIcon: '📐',
+    bossIndex: 3,
+    bossId: 'equation_hydra',
+    worldId: 'equation_hydra',
+    color: '#8b5cf6',
+    glow: '#f472b6',
+    motive: 'At the center of the timeline vortex, The Equation Hydra guards the final shard. Shatter the paradox and save the J1 Term!',
+    minion: {
+      id: 'minion_fractal',
+      icon: '💠',
+      name: 'FRACTAL IMP',
+      short: 'FRACTAL IMP',
+      subject: 'CHAPTER 4 GUARDIAN • HYPER-VOID',
+      isMinion: true,
+      soloHp: 135,
+      coopHp: 200,
+      eliteHp: 185,
+      attackInterval: 11.4,
+      atkDmg: 11,
+      special: 'hydra_beam',
+      color: '#a855f7',
+      glow: '#f472b6',
+      sprite: 'assets/bosses/minion_fractal.png',
+      sprites: { idle: 'assets/bosses/minion_fractal.png', attack: 'assets/bosses/minion_fractal.png', ko: 'assets/bosses/minion_fractal.png' },
+      quotes: ['Triangles within infinity!', 'Can words outbalance pure Pi?!', 'Watch the void fold!']
+    },
+    introDialog: [
+      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Success is not final, failure is not fatal—it is the courage to continue that counts!' },
+      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Adult Nen ready! Everyone together—Yau nei yau ngo!! Let’s finish Chapter 4!' },
+      { speaker: 'THE EQUATION HYDRA', icon: '📐', color: '#a855f7', line: 'INFINITE LOOP ENGAGED! Conquer the Fractal Imp and prove your mastery!' }
+    ],
+    epilogueDialog: [
+      { speaker: 'THE EQUATION HYDRA', icon: '📐', color: '#a855f7', line: 'Equation balanced! The Great Tome of Knowledge shines whole across time!' },
+      { speaker: 'MR. RENE & MR. BRYAN', icon: '🏆', color: '#fde047', line: 'CHRONO-SYLLABUS RESTORED!! All 4 Era Shards unlocked—you conquered Story Raid!' }
+    ],
+    event: {
+      title: 'STARLIGHT SANCTUM ALTAR',
+      desc: 'Before the Hydra’s throne, the shards hum with restorative energy.',
+      bargainTitle: 'Final Paradox Gamble',
+      bargainDesc: 'Sacrifice 15 HP into the Infinity Prism for a MYTHIC Relic + 75% ⚡ against the Hydra!',
+      bargainHpDelta: -15,
+      bargainStartMeter: 75
+    }
+  }
+];
+
 QF.getTeamSize = function (settings) {
   const mode = (settings && settings.teamMode) || (QF.STATE && QF.STATE.settings && QF.STATE.settings.teamMode) || '1v1';
   if (mode === '3v3') return 3;

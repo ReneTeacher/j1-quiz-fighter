@@ -61,6 +61,8 @@ QF.Characters = (() => {
     const u = String(url || '');
     const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra)\.png$/i.exec(u);
     if (bossM) return 'assets/thumbs/boss_' + bossM[1].toLowerCase() + '.webp';
+    const minM = /^assets\/bosses\/(minion_[a-z0-9_]+)\.png$/i.exec(u);
+    if (minM) return 'assets/thumbs/' + minM[1].toLowerCase() + '.webp';
     if (!THUMB_RE.test(u)) return u;
     return 'assets/thumbs/' + u.split('/').pop().replace(/\.png$/i, '.webp');
   }
