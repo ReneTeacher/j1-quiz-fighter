@@ -147,24 +147,28 @@ window.QF = window.QF || {};
 
   let lastTime = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);
     dismissBootSplash();
     const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
-    const match = QF.Battle.getMatch();
-    if (QF.STATE.screen === 'battle' && match) {
-      QF.Battle.update(rawDt);
-    } else if (QF.STATE.screen === 'result') {
-      const { w, h } = QF.Renderer.getSize();
-      const stage = QF.STAGES[QF.STATE.settings.stageIndex] || QF.STAGES[0];
-      QF.Effects.update(rawDt, w, h, stage.id);
-    }
+    try {
+      const match = QF.Battle.getMatch();
+      if (QF.STATE.screen === 'battle' && match) {
+        QF.Battle.update(rawDt);
+      } else if (QF.STATE.screen === 'result') {
+        const { w, h } = QF.Renderer.getSize();
+        const stage = QF.STAGES[QF.STATE.settings.stageIndex] || QF.STAGES[0];
+        QF.Effects.update(rawDt, w, h, stage.id);
+      }
 
-    if (QF.Stage3D && QF.Stage3D.render) {
-      QF.Stage3D.render(now / 1000, rawDt, QF.STATE.screen === 'battle' ? match : null);
+      if (QF.Stage3D && QF.Stage3D.render) {
+        QF.Stage3D.render(now / 1000, rawDt, QF.STATE.screen === 'battle' ? match : null);
+      }
+      QF.Renderer.render(QF.STATE.screen === 'battle' ? match : null, now / 1000);
+    } catch (err) {
+      if (window.console && console.error) console.error('[QF frame]', err);
     }
-    QF.Renderer.render(QF.STATE.screen === 'battle' ? match : null, now / 1000);
-    requestAnimationFrame(frame);
   }
 
   requestAnimationFrame(frame);

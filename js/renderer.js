@@ -164,6 +164,9 @@ QF.Renderer = (() => {
         }
       }
     }
+    ['assets/worlds/world_elon.jpg', 'assets/worlds/world_brucelee.jpg', 'assets/worlds/world_einstein.jpg', 'assets/worlds/world_tense_rex.jpg'].forEach(u => {
+      stagePhaseCache[u] = loadImage(u);
+    });
     for (const [key, spec] of Object.entries(VFX_SPEC)) {
       vfxCache[key] = loadImage(spec.src);
     }
@@ -335,17 +338,22 @@ QF.Renderer = (() => {
     ctx.stroke();
   }
 
-  function drawStageLayer(img, w, h, camX, t, inBattle, alpha = 1, driftDir = 1) {
+  function drawStageLayer(img, w, h, camX, t, inBattle, alpha = 1, driftDir = 1, worldCam = null) {
     if (!isImageReady(img) || alpha <= 0.005) return false;
     const iw = img.naturalWidth;
     const ih = img.naturalHeight;
-    const breathe = 1.04 + Math.sin(t * 0.25) * 0.015;
+    const punch = worldCam ? (worldCam.camPunch || 0) : 0;
+    const yaw = worldCam ? (worldCam.camYaw || 0) : 0;
+    const shake = worldCam ? (worldCam.camShake || 0) : 0;
+    const breathe = 1.045 + Math.sin(t * 0.25) * 0.015 + punch * 0.065;
     const scale = Math.max(w / iw, h / ih) * breathe;
     const dw = iw * scale;
     const dh = ih * scale;
     const sway = Math.sin(t * 0.18) * 14 * driftDir;
-    const dx = (w - dw) * 0.5 - camX * 0.12 + sway;
-    const dy = inBattle ? (h - dh) * 0.14 : (h - dh) * 0.42;
+    const jitterX = shake > 0.01 ? (Math.random() - 0.5) * shake * 12 : 0;
+    const jitterY = shake > 0.01 ? (Math.random() - 0.5) * shake * 8 : 0;
+    const dx = (w - dw) * 0.5 - camX * 0.12 - yaw * 18 + sway + jitterX;
+    const dy = (inBattle ? (h - dh) * 0.14 : (h - dh) * 0.44) + jitterY;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(img, dx, dy, dw, dh);
@@ -375,22 +383,38 @@ QF.Renderer = (() => {
     const rawBlend = frac > fadeStart ? Math.max(0, Math.min(1, (frac - fadeStart) / (1 - fadeStart))) : 0;
     const blend = rawBlend * rawBlend * (3 - 2 * rawBlend);
 
-    const img0 = phases[idx0] ? (stagePhaseCache[phases[idx0]] || loadImage(phases[idx0])) : stageCache[stage.id];
-    const img1 = phases[idx1] ? (stagePhaseCache[phases[idx1]] || loadImage(phases[idx1])) : null;
+    const classic0 = phases[idx0] ? (stagePhaseCache[phases[idx0]] || loadImage(phases[idx0])) : stageCache[stage.id];
+    const classic1 = phases[idx1] ? (stagePhaseCache[phases[idx1]] || loadImage(phases[idx1])) : null;
 
-    if (drawStageLayer(img0, w, h, camX, t, inBattle, 1, 1)) {
-      if (blend > 0.01 && img1 && img1 !== img0) {
-        drawStageLayer(img1, w, h, camX, t, inBattle, blend, -1);
+    const worldSt = (QF.Stage3D && QF.Stage3D.getWorldState) ? QF.Stage3D.getWorldState() : null;
+    const worldImg = worldSt && worldSt.img ? (stagePhaseCache[worldSt.img] || loadImage(worldSt.img)) : null;
+    const prevWorldImg = worldSt && worldSt.prevImg ? (stagePhaseCache[worldSt.prevImg] || loadImage(worldSt.prevImg)) : null;
+
+    let drewWorld = false;
+    if (worldImg && isImageReady(worldImg)) {
+      if (worldSt.blendT < 0.99 && prevWorldImg && prevWorldImg !== worldImg && isImageReady(prevWorldImg)) {
+        drawStageLayer(prevWorldImg, w, h, camX, t, inBattle, 1, -1, worldSt);
+        drewWorld = drawStageLayer(worldImg, w, h, camX, t, inBattle, worldSt.blendT, 1, worldSt);
+      } else {
+        drewWorld = drawStageLayer(worldImg, w, h, camX, t, inBattle, 1, 1, worldSt);
       }
+    } else if (drawStageLayer(classic0, w, h, camX, t, inBattle, 1, 1, worldSt)) {
+      drewWorld = true;
+      if (blend > 0.01 && classic1 && classic1 !== classic0) {
+        drawStageLayer(classic1, w, h, camX, t, inBattle, blend, -1, worldSt);
+      }
+    }
 
+    if (drewWorld) {
       // Subtle living drifting atmospheric light beams
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      const beamCol = (worldSt && worldSt.glow) || (idx0 >= 1 ? 'rgba(96, 165, 250, 0.07)' : 'rgba(255, 210, 120, 0.075)');
       for (let i = 0; i < 3; i++) {
         const bx = w * (0.22 + i * 0.28) + Math.sin(t * 0.3 + i * 1.7) * 45;
         const beamH = inBattle ? (arenaTop || h * 0.54) : h * 0.78;
         const g = ctx.createLinearGradient(bx, 0, bx + 90, beamH);
-        g.addColorStop(0, idx0 >= 1 ? 'rgba(96, 165, 250, 0.07)' : 'rgba(255, 210, 120, 0.075)');
+        g.addColorStop(0, beamCol);
         g.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = g;
         ctx.beginPath();
@@ -403,9 +427,10 @@ QF.Renderer = (() => {
       }
       ctx.restore();
 
-      // Atmospheric storm lightning glint & soft rain streaks during evolved storm/midnight phases
-      if (idx0 >= 1 || blend > 0.45) {
-        const stormIntensity = idx0 >= 1 ? 1 : blend;
+      // Atmospheric lightning pulse & rain streaks for storm worlds/phases
+      const isStormWorld = Boolean(worldSt && (worldSt.ambient === 'rain' || worldSt.ambient === 'lightning')) || idx0 >= 1 || blend > 0.45;
+      if (isStormWorld) {
+        const stormIntensity = (worldSt && (worldSt.ambient === 'rain' || worldSt.ambient === 'lightning')) ? 0.85 : (idx0 >= 1 ? 1 : blend);
         const pulse = Math.pow(Math.max(0, Math.sin(t * 2.3) * Math.sin(t * 7.9)), 12);
         if (pulse > 0.15) {
           ctx.save();
@@ -414,7 +439,7 @@ QF.Renderer = (() => {
           ctx.restore();
         }
         ctx.save();
-        ctx.strokeStyle = stage.id === 'cyber'
+        ctx.strokeStyle = (worldSt && worldSt.ambient === 'lightning') || stage.id === 'cyber'
           ? `rgba(56, 214, 255, ${(0.18 * stormIntensity).toFixed(3)})`
           : `rgba(203, 213, 225, ${(0.14 * stormIntensity).toFixed(3)})`;
         ctx.lineWidth = 1.4;
@@ -433,23 +458,23 @@ QF.Renderer = (() => {
       if (inBattle) {
         const scrimH = arenaTop || h * 0.54;
         const topScrim = ctx.createLinearGradient(0, 0, 0, scrimH);
-        topScrim.addColorStop(0, 'rgba(5, 8, 18, 0.54)');
-        topScrim.addColorStop(0.85, 'rgba(5, 8, 18, 0.40)');
+        topScrim.addColorStop(0, 'rgba(5, 8, 18, 0.52)');
+        topScrim.addColorStop(0.85, 'rgba(5, 8, 18, 0.36)');
         topScrim.addColorStop(1, 'rgba(5, 8, 18, 0)');
         ctx.fillStyle = topScrim;
         ctx.fillRect(0, 0, w, scrimH);
 
         const floorGlow = ctx.createLinearGradient(0, floorY - 70, 0, h);
         floorGlow.addColorStop(0, 'rgba(18, 10, 26, 0)');
-        floorGlow.addColorStop(0.55, stage.id === 'dojo' && idx0 === 0 ? 'rgba(255, 138, 40, 0.14)' : 'rgba(56, 189, 248, 0.12)');
+        floorGlow.addColorStop(0.55, (worldSt && worldSt.glow) || 'rgba(56, 189, 248, 0.12)');
         floorGlow.addColorStop(1, 'rgba(6, 6, 16, 0.72)');
         ctx.fillStyle = floorGlow;
         ctx.fillRect(0, floorY - 70, w, h - floorY + 70);
       } else {
         const fade = ctx.createLinearGradient(0, floorY - 30, 0, h);
         fade.addColorStop(0, 'rgba(10, 6, 18, 0)');
-        fade.addColorStop(0.25, 'rgba(10, 6, 18, 0.35)');
-        fade.addColorStop(1, 'rgba(6, 6, 16, 0.85)');
+        fade.addColorStop(0.25, 'rgba(10, 6, 18, 0.32)');
+        fade.addColorStop(1, 'rgba(6, 6, 16, 0.84)');
         ctx.fillStyle = fade;
         ctx.fillRect(0, floorY - 30, w, h - floorY + 30);
       }

@@ -289,6 +289,9 @@ QF.UI = (() => {
       document.body.classList.remove('boss-raid', 'boss-solo');
       $('emoteTray')?.classList.remove('show');
       if (QF.Audio && QF.Audio.stopSpeech) QF.Audio.stopSpeech();
+      if (!(QF.Battle && QF.Battle.getMatch && QF.Battle.getMatch()) && QF.Effects && QF.Effects.clear) {
+        QF.Effects.clear();
+      }
     }
     const nav = $('bottomNav');
     if (nav) {
@@ -945,6 +948,9 @@ QF.UI = (() => {
 
     const tBar = $('teacherClassBar');
     if (tBar) tBar.style.display = isTeacherPrivileged() ? 'flex' : 'none';
+    if (isTeacherPrivileged() && $('blitzJoinBanner')) {
+      $('blitzJoinBanner').style.display = 'none';
+    }
     const kbMain = $('tKeyboardToggleBtn');
     if (kbMain) {
       kbMain.textContent = `⌨️ KEYBOARD: ${kbOn ? 'ON' : 'OFF'}`;
@@ -5316,7 +5322,7 @@ QF.UI = (() => {
       }
       panel.classList.remove('locked');
     panel.dataset.qseq = String(s.qSeq || 0);
-    panel.dataset.speakText = String(bodyText || '');
+    panel.dataset.speakText = '';
       panel.innerHTML = `
         <div class="p-kanji">${s.fighter.seal}</div>
         <div class="panel-top">
@@ -5631,7 +5637,7 @@ QF.UI = (() => {
     if (!panel) return;
     panel.classList.remove('locked');
     panel.dataset.qseq = String(s.qSeq || 0);
-    panel.dataset.speakText = String(bodyText || '');
+    panel.dataset.speakText = '';
     panel.innerHTML = `
       <div class="p-kanji">${s.fighter.seal}</div>
       <div class="panel-top">
