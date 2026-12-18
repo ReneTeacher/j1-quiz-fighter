@@ -884,6 +884,7 @@ Player 6</textarea>
               <button id="tQuickLbBtn" class="btn small" type="button">🏆 HALL OF FAME &amp; CSV</button>
               <button id="tQuickRadarBtn" class="btn small alt" type="button">📊 WEAKNESS RADAR</button>
               <button id="tQuickAccBtn" class="btn small alt" type="button">👥 MANAGE STUDENT ACCOUNTS</button>
+              <button id="tQuickCopyDemoBtn" class="btn small alt" type="button">🔗 COPY FRIEND DEMO LINK</button>
               <button class="btn small alt t-quick-smartboard" type="button">📺 2P SMARTBOARD</button>
               <button class="btn small alt t-quick-kb" type="button">⌨️ KEYBOARD: OFF</button>
             </div>
@@ -917,6 +918,7 @@ Player 6</textarea>
           <div id="accModeTabs" class="seg compact acc-tabs">
             <button type="button" class="on" data-accmode="register">✨ SIGN UP</button>
             <button type="button" data-accmode="login">🔐 LOG IN</button>
+            <button type="button" data-accmode="guest">🎭 VISITOR</button>
             <button type="button" data-accmode="teacher">👨‍🏫 TEACHER</button>
           </div>
 
@@ -944,6 +946,19 @@ Player 6</textarea>
             </div>
             <button id="teacherLoginSubmitBtn" class="btn big teacher-submit-btn" type="button">👨‍🏫 LOG IN AS TEACHER</button>
             <button id="teacherGuestSubmitBtn" class="btn alt teacher-guest-btn" type="button">📺 CLASSROOM GUEST MODE (TEACHER ONLY)</button>
+          </div>
+
+          <div id="accGuestDemoFields" class="acc-guest-demo-fields" style="display:none">
+            <div class="acc-guest-hint">🎭 <b>Friend / Visitor Demo Sandbox:</b> Play all 21 fighters, Story Chapters, Skins &amp; Pets with <b>zero impact</b> on J1 student rankings, Hall of Fame, World Boss, or student accounts!</div>
+            <div class="pf-row">
+              <label for="guestDemoNameInput">DISPLAY NICKNAME (OPTIONAL)</label>
+              <input id="guestDemoNameInput" type="text" maxlength="20" placeholder="e.g. FriendAlex (leave blank for Guest)">
+            </div>
+            <div class="pf-row">
+              <label for="guestDemoCodeInput">VISITOR PASSCODE (ASK MR. RENE)</label>
+              <input id="guestDemoCodeInput" type="password" maxlength="24" placeholder="Enter Visitor Demo Code..." autocomplete="off">
+            </div>
+            <button id="guestDemoSubmitBtn" class="btn big guest-demo-submit-btn" type="button">🎭 ENTER VISITOR DEMO</button>
           </div>
 
           <div id="accRegisterFields" class="acc-reg-fields">

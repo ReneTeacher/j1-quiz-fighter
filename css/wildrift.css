@@ -3641,3 +3641,42 @@ body.in-battle .fight-invite-banner { display: none !important; }
     grid-template-columns: 1fr;
   }
 }
+
+/* =====================================================
+   VISITOR / FRIEND DEMO SANDBOX MODE
+   ===================================================== */
+.profile-chip.guest-demo {
+  border-color: rgba(45, 212, 191, 0.72);
+  background: linear-gradient(135deg, rgba(13, 66, 62, 0.92), rgba(8, 22, 42, 0.95));
+}
+.acc-logged-bar.is-guest-demo {
+  border-color: rgba(45, 212, 191, 0.62);
+  background: linear-gradient(145deg, rgba(11, 56, 54, 0.72), rgba(8, 20, 42, 0.92));
+}
+.acc-guest-demo-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.acc-guest-hint {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(13, 66, 62, 0.42);
+  border: 1px solid rgba(45, 212, 191, 0.42);
+  color: #ccfbf1;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.guest-demo-submit-btn {
+  background: linear-gradient(135deg, #14b8a6, #0d9488) !important;
+  color: #042f2e !important;
+  border-color: #5eead4 !important;
+}
+#accModeTabs.seg.compact {
+  flex-wrap: wrap;
+}
+#accModeTabs.seg.compact button {
+  flex: 1 1 auto;
+  font-size: 11px;
+  padding: 6px 8px;
+}

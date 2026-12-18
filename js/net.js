@@ -45,8 +45,11 @@ QF.Net = (() => {
     }
   } catch (_) {}
 
-  function persistAuthToken(tok) {
+  let teacherGuestDemoCode = 'J1DEMO';
+
+  function persistAuthToken(tok, ephemeral = false) {
     authToken = String(tok || '');
+    if (ephemeral) return;
     try {
       if (typeof localStorage !== 'undefined') {
         if (authToken) localStorage.setItem(AUTH_TOKEN_KEY, authToken);
@@ -57,6 +60,7 @@ QF.Net = (() => {
 
   function saveLocalAccount(acc) {
     account = acc || null;
+    if (acc && acc.isGuest) return;
     try {
       if (typeof localStorage !== 'undefined') {
         if (acc) localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(acc));
@@ -450,7 +454,7 @@ QF.Net = (() => {
       vaultRestoreAttempted = false;
       startHeartbeat();
       emit({ t: 'status', status, online: onlineCount });
-      const hasPendingAuth = pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume' || m.t === 'auth_restore_vault' || m.t === 'auth_restore_legacy'));
+      const hasPendingAuth = pendingQueue.some(m => m && (m.t === 'auth_login' || m.t === 'auth_register' || m.t === 'auth_resume' || m.t === 'auth_restore_vault' || m.t === 'auth_restore_legacy' || m.t === 'auth_guest_demo'));
       if (authToken && !hasPendingAuth) {
         ws.send(JSON.stringify({ t: 'auth_resume', token: authToken }));
       } else if (!authToken && !hasPendingAuth) {
@@ -541,14 +545,16 @@ QF.Net = (() => {
 
       if (msg.t === 'auth_ok') {
         vaultRestoreAttempted = false;
-        if (msg.token) persistAuthToken(msg.token);
+        const isGuestAcc = Boolean(msg.account && msg.account.isGuest);
         if (msg.account) saveLocalAccount(msg.account);
-        if (msg.vault) saveAccountVault(msg.vault);
+        if (msg.token) persistAuthToken(msg.token, isGuestAcc);
+        if (msg.vault && !isGuestAcc) saveAccountVault(msg.vault);
         if (msg.teacherToken) teacherToken = String(msg.teacherToken);
+        if (msg.guestDemoCode) teacherGuestDemoCode = String(msg.guestDemoCode);
         if (msg.storage) serverStorageMode = String(msg.storage);
-        emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed), restored: Boolean(msg.restored) });
+        emit({ t: 'auth_ok', account, isNew: Boolean(msg.isNew), resumed: Boolean(msg.resumed), restored: Boolean(msg.restored), isGuestDemo: Boolean(msg.isGuestDemo || isGuestAcc) });
         if (msg.teacherToken) {
-          emit({ t: 'teacher_auth_ok', token: teacherToken, storage: serverStorageMode });
+          emit({ t: 'teacher_auth_ok', token: teacherToken, guestDemoCode: teacherGuestDemoCode, storage: serverStorageMode });
         }
         return;
       }
@@ -558,9 +564,15 @@ QF.Net = (() => {
       }
       if (msg.t === 'auth_logged_out') {
         const hadTeacherAcc = Boolean((account && account.isTeacher) || msg.teacherCleared);
-        persistAuthToken('');
-        saveLocalAccount(null);
-        clearAccountVault();
+        const wasGuestAcc = Boolean(account && account.isGuest);
+        if (wasGuestAcc) {
+          authToken = '';
+          account = null;
+        } else {
+          persistAuthToken('');
+          saveLocalAccount(null);
+          clearAccountVault();
+        }
         if (hadTeacherAcc) {
           teacherToken = '';
           emit({ t: 'teacher_logged_out' });
@@ -635,8 +647,9 @@ QF.Net = (() => {
 
       if (msg.t === 'teacher_auth_ok') {
         teacherToken = String(msg.token || '');
+        if (msg.guestDemoCode) teacherGuestDemoCode = String(msg.guestDemoCode);
         if (msg.storage) serverStorageMode = String(msg.storage);
-        emit({ t: 'teacher_auth_ok', token: teacherToken, storage: serverStorageMode });
+        emit({ t: 'teacher_auth_ok', token: teacherToken, guestDemoCode: teacherGuestDemoCode, storage: serverStorageMode });
         return;
       }
       if (msg.t === 'teacher_auth_err') {
@@ -1068,6 +1081,61 @@ QF.Net = (() => {
     return String(params.get('room') || '').trim().toUpperCase().slice(0, 6);
   }
 
+  function parseDemoFromQuery() {
+    if (typeof window === 'undefined' || !window.location || !window.location.search) return '';
+    const params = new URLSearchParams(window.location.search);
+    return String(params.get('demo') || params.get('guest') || '').trim().slice(0, 24);
+  }
+
+  function loginGuestDemo(nickname, code) {
+    const cleanCode = String(code || '').trim();
+    const cleanNick = String(nickname || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (isServerAvailable()) {
+      rawSend({ t: 'auth_guest_demo', nickname: cleanNick, code: cleanCode });
+      return;
+    }
+    if (!cleanCode || cleanCode.toLowerCase() !== teacherGuestDemoCode.toLowerCase()) {
+      emit({ t: 'auth_err', message: 'Invalid Visitor Demo code. Ask Mr. Rene for the Friend Demo link!' });
+      return;
+    }
+    const shopItems = (window.QF && window.QF.PROGRESSION && Array.isArray(window.QF.PROGRESSION.SHOP_ITEMS))
+      ? window.QF.PROGRESSION.SHOP_ITEMS.map(x => x.id)
+      : ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic', 'frame_hextech'];
+    const guestAcc = {
+      username: cleanNick || ('Guest_' + String(Math.floor(1000 + Math.random() * 9000))),
+      role: 'guest',
+      isTeacher: false,
+      isGuest: true,
+      classNo: '',
+      className: 'Visitor Demo',
+      streamClass: 'Sandbox',
+      level: 10,
+      xp: 0,
+      xpNext: 840,
+      coins: 2500,
+      loginStreak: 1,
+      ownedItems: shopItems,
+      equippedAura: 'aura_none',
+      equippedTitle: 'title_rookie',
+      equippedSkin: 'skin_classic',
+      equippedSkins: {},
+      equippedPet: 'pet_none',
+      equippedFinisher: 'fin_classic',
+      equippedFrame: 'frame_hextech',
+      titleName: 'Visitor Demo',
+      badges: [],
+      mistakes: [],
+      mistakeCount: 0,
+      mastery: {},
+      heroQuizzes: {},
+      storyProgress: { maxUnlockedChapter: 4, clearedChapters: [], totalStoryClears: 0 },
+      stats: { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 }
+    };
+    saveLocalAccount(guestAcc);
+    persistAuthToken('offline_guest_tok', true);
+    emit({ t: 'auth_ok', account: guestAcc, isNew: true, isGuestDemo: true });
+  }
+
   function registerAccount(payload) {
     const p = payload || {};
     if (isServerAvailable()) {
@@ -1192,12 +1260,18 @@ QF.Net = (() => {
 
   function logoutAccount() {
     const wasTeacherAcc = Boolean(account && account.isTeacher);
+    const wasGuestAcc = Boolean(account && account.isGuest);
     if (isServerAvailable() && ws && ws.readyState === 1) {
       ws.send(JSON.stringify({ t: 'auth_logout', token: authToken }));
     }
-    persistAuthToken('');
-    saveLocalAccount(null);
-    clearAccountVault();
+    if (wasGuestAcc) {
+      authToken = '';
+      account = null;
+    } else {
+      persistAuthToken('');
+      saveLocalAccount(null);
+      clearAccountVault();
+    }
     if (wasTeacherAcc) {
       teacherToken = '';
       emit({ t: 'teacher_logged_out' });
@@ -1664,6 +1738,7 @@ QF.Net = (() => {
     registerAccount,
     loginAccount,
     loginTeacherAccount,
+    loginGuestDemo,
     logoutAccount,
     restoreLegacyAccount,
     getSavedLegacyAccount,
@@ -1692,6 +1767,8 @@ QF.Net = (() => {
     teacherResetWorldBoss,
     isTeacher: () => Boolean(teacherToken),
     isTeacherAccount: () => Boolean(account && account.isTeacher),
+    isGuestAccount: () => Boolean(account && account.isGuest),
+    getGuestDemoCode: () => teacherGuestDemoCode || 'J1DEMO',
     getTeacherToken: () => teacherToken,
     getStorageMode: () => serverStorageMode,
     teacherLogin,
@@ -1714,6 +1791,7 @@ QF.Net = (() => {
     teacherResolveRedemption,
     getInviteUrl,
     parseRoomFromQuery,
+    parseDemoFromQuery,
     getFriendsState: () => friendsState,
     getPlayerSearchResults: () => playerSearchResults.slice(),
     getLastOpponent: () => ({ key: lastOpponentKey, name: lastOpponentName }),

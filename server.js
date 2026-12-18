@@ -32,12 +32,15 @@ function getStorageMode() {
 }
 const TEACHER_USER = (process.env.TEACHER_USER || 'Teacher').trim() || 'Teacher';
 const TEACHER_PIN = (process.env.TEACHER_PIN || 'J1TEACHER').trim();
+const GUEST_DEMO_CODE = String(process.env.GUEST_DEMO_CODE || 'J1DEMO').trim();
+const GUEST_SESSION_TTL_MS = 12 * 3600 * 1000;
 const VAULT_SECRET = crypto.createHash('sha256').update('qf-vault-v1:' + (process.env.VAULT_SECRET || TEACHER_PIN)).digest();
 const TEACHER_KEY = '__teacher__';
 const RESERVED_TEACHER_NAMES = new Set(['teacher', 'admin', 'reneteacher', 'mrleong', 'msleong', 'moderator', TEACHER_USER.toLowerCase()]);
 const TEACHER_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const ACCOUNT_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const teacherTokens = new Map();
+const guestSessions = new Map();
 
 const DAILY_REWARDS = [
   { day: 1, coins: 30,  xp: 35,  label: 'Day 1 Welcome' },
@@ -1438,7 +1441,8 @@ function serializeAccount(user) {
   const today = ensureDailyState(user);
   ensureUserStory(user);
   const isTeacher = user.role === 'teacher';
-  if (isTeacher) {
+  const isGuest = user.role === 'guest';
+  if (isTeacher || isGuest) {
     const allIds = SHOP_ITEMS.map(x => x.id);
     allIds.forEach(id => {
       if (!user.ownedItems.includes(id)) user.ownedItems.push(id);
@@ -1447,11 +1451,13 @@ function serializeAccount(user) {
   const titleObj = SHOP_ITEMS.find(x => x.id === user.equippedTitle);
   return {
     username: user.username,
-    role: isTeacher ? 'teacher' : 'student',
+    role: isTeacher ? 'teacher' : (isGuest ? 'guest' : 'student'),
     isTeacher,
-    classNo: isTeacher ? '' : (user.classNo || ''),
-    className: user.className || 'Junior 1A',
-    streamClass: user.streamClass || 'J1 Class 1',
+    isGuest,
+    guestDemoCode: isTeacher ? GUEST_DEMO_CODE : undefined,
+    classNo: (isTeacher || isGuest) ? '' : (user.classNo || ''),
+    className: isGuest ? 'Visitor Demo' : (user.className || 'Junior 1A'),
+    streamClass: isGuest ? 'Sandbox' : (user.streamClass || 'J1 Class 1'),
     level: user.level || 1,
     xp: user.xp || 0,
     xpNext: xpNeededForLevel(user.level || 1),
@@ -1462,8 +1468,8 @@ function serializeAccount(user) {
     dailyCoinCap: DAILY_MATCH_COIN_CAP,
     dailyPassXpEarned: Math.max(0, Number(user.dailyPassXpEarned) || 0),
     dailyPassCap: DAILY_PASS_XP_CAP,
-    dailyClaimedDate: isTeacher ? today : (user.dailyClaimedDate || ''),
-    canClaimDaily: isTeacher ? false : (user.dailyClaimedDate !== today),
+    dailyClaimedDate: (isTeacher || isGuest) ? today : (user.dailyClaimedDate || ''),
+    canClaimDaily: (isTeacher || isGuest) ? false : (user.dailyClaimedDate !== today),
     today,
     missions: user.missions,
     ownedItems: user.ownedItems.slice(),
@@ -1477,7 +1483,7 @@ function serializeAccount(user) {
     passWeek: user.passWeek || getSchoolWeekStr(),
     passXp: Math.max(0, Number(user.passXp) || 0),
     passClaimed: Array.isArray(user.passClaimed) ? user.passClaimed.slice() : [],
-    titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
+    titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : isGuest ? 'Visitor Demo' : 'Grammar Rookie'),
     badges: user.badges.slice(),
     mistakes: Array.isArray(user.mistakes) ? user.mistakes.slice(0, 40) : [],
     mistakeCount: Array.isArray(user.mistakes) ? user.mistakes.length : 0,
@@ -1697,7 +1703,7 @@ function canonicalVaultPayload(u, ts, version = 2) {
 }
 
 function buildAccountVault(user) {
-  if (!user || user.role === 'teacher') return null;
+  if (!user || user.role === 'teacher' || user.role === 'guest') return null;
   const payload = canonicalVaultPayload(user, Date.now(), 2);
   const sig = crypto.createHmac('sha256', VAULT_SECRET).update(JSON.stringify(payload)).digest('hex');
   return { ...payload, sig };
@@ -1729,19 +1735,76 @@ function issueAccountSession(userKey) {
   return token;
 }
 
+function pruneGuestSessions() {
+  const now = Date.now();
+  for (const [tok, sess] of guestSessions.entries()) {
+    if (!sess || (sess.exp || 0) <= now) guestSessions.delete(tok);
+  }
+}
+
+function createGuestUser(rawNickname) {
+  const cleaned = cleanName(rawNickname, '');
+  const lower = cleaned.toLowerCase();
+  const safeName = (!cleaned || isTeacherUsername(lower) || isUnsafeName(cleaned))
+    ? 'Guest_' + String(Math.floor(1000 + Math.random() * 9000))
+    : cleaned;
+  const user = {
+    username: safeName,
+    role: 'guest',
+    isGuest: true,
+    classNo: '',
+    className: 'Visitor Demo',
+    streamClass: 'Sandbox',
+    level: 10,
+    xp: 0,
+    coins: 2500,
+    loginStreak: 1,
+    ownedItems: SHOP_ITEMS.map(x => x.id),
+    equippedAura: 'aura_none',
+    equippedTitle: 'title_rookie',
+    equippedSkin: 'skin_classic',
+    equippedSkins: {},
+    equippedPet: 'pet_none',
+    equippedFinisher: 'fin_classic',
+    equippedFrame: 'frame_hextech',
+    badges: [],
+    mistakes: [],
+    mastery: {},
+    heroQuizzes: {},
+    storyProgress: { maxUnlockedChapter: 4, clearedChapters: [], totalStoryClears: 0 },
+    stats: { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 }
+  };
+  ensureDailyState(user);
+  return user;
+}
+
 function getAuthenticatedUser(msg, client) {
   const tok = String((msg && msg.token) || (client && client.accountToken) || '').trim();
   if (!tok) return null;
   pruneAccountSessions();
   const sess = accountsState.sessions[tok];
-  if (!sess || !sess.userKey) return null;
-  const user = accountsState.users[sess.userKey];
-  if (!user) return null;
-  if (client) {
-    client.accountToken = tok;
-    client.accountKey = sess.userKey;
+  if (sess && sess.userKey) {
+    const user = accountsState.users[sess.userKey];
+    if (user) {
+      if (client) {
+        client.accountToken = tok;
+        client.accountKey = sess.userKey;
+        client.isGuest = false;
+      }
+      return user;
+    }
   }
-  return user;
+  pruneGuestSessions();
+  const gs = guestSessions.get(tok);
+  if (gs && gs.user) {
+    if (client) {
+      client.accountToken = tok;
+      client.accountKey = gs.key;
+      client.isGuest = true;
+    }
+    return gs.user;
+  }
+  return null;
 }
 
 function ensureUserSocial(user) {
@@ -1759,6 +1822,18 @@ function ensureUserStory(user) {
       maxUnlockedChapter: 4,
       clearedChapters: [1, 2, 3, 4],
       totalStoryClears: Math.max(4, Number(user.storyProgress && user.storyProgress.totalStoryClears) || 4)
+    };
+    return user;
+  }
+  if (user.role === 'guest') {
+    const curG = (user.storyProgress && typeof user.storyProgress === 'object') ? user.storyProgress : {};
+    const clearedG = Array.isArray(curG.clearedChapters)
+      ? Array.from(new Set(curG.clearedChapters.map(n => clampInt(n, 1, 4)).filter(n => n >= 1 && n <= 4))).sort((a, b) => a - b)
+      : [];
+    user.storyProgress = {
+      maxUnlockedChapter: 4,
+      clearedChapters: clearedG,
+      totalStoryClears: Math.max(clearedG.length, Number(curG.totalStoryClears) || 0)
     };
     return user;
   }
@@ -2206,9 +2281,10 @@ function handleWsMessage(client, rawText) {
       const token = issueAccountSession(TEACHER_KEY);
       client.accountToken = token;
       client.accountKey = TEACHER_KEY;
+      client.isGuest = false;
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
-      sendJson(client, { t: 'auth_ok', token, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), isNew: false });
+      sendJson(client, { t: 'auth_ok', token, teacherToken, guestDemoCode: GUEST_DEMO_CODE, storage: getStorageMode(), account: serializeAccount(tUser), isNew: false });
       notifyFriendsPresence(TEACHER_KEY);
       return;
     }
@@ -2228,9 +2304,39 @@ function handleWsMessage(client, rawText) {
     const token = issueAccountSession(userKey);
     client.accountToken = token;
     client.accountKey = userKey;
+    client.isGuest = false;
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: false });
     notifyFriendsPresence(userKey);
+    return;
+  }
+
+  if (msg.t === 'auth_guest_demo') {
+    const now = Date.now();
+    if ((client.accLockUntil || 0) > now) {
+      sendJson(client, { t: 'auth_err', message: 'Too many demo tries — wait 20 seconds.' });
+      return;
+    }
+    const inputCode = String(msg.code || '').trim();
+    if (!GUEST_DEMO_CODE || inputCode.toLowerCase() !== GUEST_DEMO_CODE.toLowerCase()) {
+      client.accFails = (client.accFails || 0) + 1;
+      if (client.accFails >= 5) {
+        client.accLockUntil = now + 20000;
+        client.accFails = 0;
+      }
+      sendJson(client, { t: 'auth_err', message: 'Invalid Visitor Demo code. Ask Mr. Rene for the Friend Demo link!' });
+      return;
+    }
+    client.accFails = 0;
+    pruneGuestSessions();
+    const gUser = createGuestUser(msg.nickname);
+    const gTok = 'guest_' + crypto.randomBytes(18).toString('hex');
+    const gKey = '__guest_' + crypto.randomBytes(8).toString('hex') + '__';
+    guestSessions.set(gTok, { key: gKey, user: gUser, exp: Date.now() + GUEST_SESSION_TTL_MS });
+    client.accountToken = gTok;
+    client.accountKey = gKey;
+    client.isGuest = true;
+    sendJson(client, { t: 'auth_ok', token: gTok, account: serializeAccount(gUser), vault: null, isNew: true, isGuestDemo: true });
     return;
   }
 
@@ -2244,8 +2350,12 @@ function handleWsMessage(client, rawText) {
       const tUser = ensureTeacherAccount();
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
-      sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), resumed: true });
+      sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, guestDemoCode: GUEST_DEMO_CODE, storage: getStorageMode(), account: serializeAccount(tUser), resumed: true });
       notifyFriendsPresence(TEACHER_KEY);
+      return;
+    }
+    if (user.role === 'guest') {
+      sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), vault: null, resumed: true, isGuestDemo: true });
       return;
     }
     ensureDailyState(user);
@@ -2432,6 +2542,8 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'auth_logout') {
     const tok = String(msg.token || client.accountToken || '').trim();
+    const wasGuest = Boolean(client.isGuest || (tok && guestSessions.has(tok)));
+    if (tok && guestSessions.has(tok)) guestSessions.delete(tok);
     if (tok && accountsState.sessions[tok]) delete accountsState.sessions[tok];
     let teacherCleared = false;
     if (client.teacherToken || client.isTeacher) {
@@ -2443,9 +2555,10 @@ function handleWsMessage(client, rawText) {
     const prevKey = client.accountKey;
     client.accountToken = null;
     client.accountKey = null;
-    saveAccounts();
+    client.isGuest = false;
+    if (!wasGuest) saveAccounts();
     sendJson(client, { t: 'auth_logged_out', teacherCleared });
-    if (prevKey) notifyFriendsPresence(prevKey);
+    if (prevKey && !wasGuest) notifyFriendsPresence(prevKey);
     return;
   }
 
@@ -2453,6 +2566,10 @@ function handleWsMessage(client, rawText) {
     const user = getAuthenticatedUser(msg, client);
     if (!user) {
       sendJson(client, { t: 'err', message: 'Please log in first.' });
+      return;
+    }
+    if (user.role === 'guest') {
+      sendJson(client, { t: 'err', message: 'Visitor Demo accounts use an isolated sandbox profile!' });
       return;
     }
     const classNo = sanitizeClassNo(msg.classNo);
@@ -2493,7 +2610,7 @@ function handleWsMessage(client, rawText) {
       lastScore: score,
       updatedAt: Date.now()
     };
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, {
       t: 'hero_quiz_result',
       heroId,
@@ -2547,7 +2664,7 @@ function handleWsMessage(client, rawText) {
     }
     user.ownedItems.push(def.itemId);
     const xpRes = applyAccountXp(user, 50);
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, {
       t: 'reward_claimed',
       kind: 'hero_unlock',
@@ -2564,6 +2681,10 @@ function handleWsMessage(client, rawText) {
     const user = getAuthenticatedUser(msg, client);
     if (!user) {
       sendJson(client, { t: 'err', message: 'Log in to claim daily rewards!' });
+      return;
+    }
+    if (user.role === 'guest') {
+      sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: null, message: 'Visitor Demo starts with all showcase items unlocked!' });
       return;
     }
     const today = ensureDailyState(user);
@@ -2604,7 +2725,7 @@ function handleWsMessage(client, rawText) {
     st.claimed = true;
     user.coins = (user.coins || 0) + def.coins;
     const xpRes = applyAccountXp(user, def.xp);
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, {
       t: 'reward_claimed',
       kind: 'mission',
@@ -2627,7 +2748,7 @@ function handleWsMessage(client, rawText) {
     const item = SHOP_ITEMS.find(x => x.id === itemId);
     if (!item) return;
     if (item.teacherOnly && user.role !== 'teacher') return;
-    if (item.kind === 'hero' && msg.t === 'buy_item' && !user.ownedItems.includes(itemId) && user.role !== 'teacher') {
+    if (item.kind === 'hero' && msg.t === 'buy_item' && !user.ownedItems.includes(itemId) && user.role !== 'teacher' && user.role !== 'guest') {
       sendJson(client, { t: 'err', message: 'Complete the hero tasks in Shop → HEROES to unlock FREE!' });
       return;
     }
@@ -2659,7 +2780,7 @@ function handleWsMessage(client, rawText) {
       else if (item.kind === 'finisher') user.equippedFinisher = itemId;
       else if (item.kind === 'frame') user.equippedFrame = itemId;
     }
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
     return;
   }
@@ -2667,7 +2788,7 @@ function handleWsMessage(client, rawText) {
   if (msg.t === 'get_vouchers') {
     ensureVouchersState();
     const user = getAuthenticatedUser(msg, client);
-    const myRedemptions = (user && client.accountKey) ? getStudentRedemptions(client.accountKey) : [];
+    const myRedemptions = (user && user.role !== 'guest' && client.accountKey) ? getStudentRedemptions(client.accountKey) : [];
     sendJson(client, { t: 'vouchers_state', vouchers: accountsState.vouchers, myRedemptions });
     return;
   }
@@ -2675,8 +2796,8 @@ function handleWsMessage(client, rawText) {
   if (msg.t === 'redeem_voucher') {
     ensureVouchersState();
     const user = getAuthenticatedUser(msg, client);
-    if (!user || user.role === 'teacher' || client.accountKey === TEACHER_KEY) {
-      sendJson(client, { t: 'err', message: 'Log in with a student account to redeem classroom perks!' });
+    if (!user || user.role === 'teacher' || user.role === 'guest' || client.accountKey === TEACHER_KEY) {
+      sendJson(client, { t: 'err', message: user && user.role === 'guest' ? 'Visitor Demo accounts cannot redeem classroom perks!' : 'Log in with a student account to redeem classroom perks!' });
       return;
     }
     const vId = String(msg.voucherId || '').trim();
@@ -2860,7 +2981,7 @@ function handleWsMessage(client, rawText) {
 
     // School-Wide World Boss damage contribution
     let worldBossHit = null;
-    if (isBossRaid && Number(sm.bossDamageDealt) > 0 && user.role !== 'teacher') {
+    if (isBossRaid && Number(sm.bossDamageDealt) > 0 && user.role !== 'teacher' && user.role !== 'guest') {
       worldBossHit = damageWorldBoss(user, client.accountKey || '', Math.round(Number(sm.bossDamageDealt) * 10));
     }
 
@@ -2901,7 +3022,7 @@ function handleWsMessage(client, rawText) {
     if (maxCombo >= 8) grantBadge('combo_king');
     if (Boolean(sm.isMistakeRetry) && revengeCleared >= 5) grantBadge('mistake_crusher');
 
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, {
       t: 'match_reward',
       delta: {
@@ -2978,7 +3099,7 @@ function handleWsMessage(client, rawText) {
       if (!user.ownedItems.includes(tierDef.frameId)) user.ownedItems.push(tierDef.frameId);
       user.equippedFrame = tierDef.frameId;
     }
-    saveAccounts();
+    if (user.role !== 'guest') saveAccounts();
     sendJson(client, {
       t: 'reward_claimed',
       kind: 'pass',
@@ -3282,7 +3403,7 @@ function handleWsMessage(client, rawText) {
   }
 
   if (msg.t === 'submit_score') {
-    if (client.accountKey === TEACHER_KEY) return;
+    if (client.accountKey === TEACHER_KEY || client.isGuest) return;
     recordScore(msg.entry);
     broadcastLeaderboard();
     return;
@@ -3364,7 +3485,7 @@ function handleWsMessage(client, rawText) {
       client.isTeacher = true;
       client.teacherToken = issueTeacherToken();
       client.authFails = 0;
-      sendJson(client, { t: 'teacher_auth_ok', token: client.teacherToken, storage: getStorageMode() });
+      sendJson(client, { t: 'teacher_auth_ok', token: client.teacherToken, guestDemoCode: GUEST_DEMO_CODE, storage: getStorageMode() });
     } else {
       client.authFails = (client.authFails || 0) + 1;
       if (client.authFails >= 5) {
@@ -3537,7 +3658,7 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'claim_world_boss_reward') {
     const user = getAuthenticatedUser(msg, client);
-    if (!user || user.role === 'teacher' || !client.accountKey) {
+    if (!user || user.role === 'teacher' || user.role === 'guest' || !client.accountKey) {
       sendJson(client, { t: 'err', message: 'Log in as a student to claim World Boss chest!' });
       return;
     }
@@ -3585,7 +3706,7 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'get_friends') {
     const user = getAuthenticatedUser(msg, client);
-    if (!user) {
+    if (!user || user.role === 'guest') {
       sendJson(client, { t: 'friends_state', data: { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 } });
       return;
     }
@@ -3596,7 +3717,7 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'search_players') {
     const user = getAuthenticatedUser(msg, client);
-    if (!user) {
+    if (!user || user.role === 'guest') {
       sendJson(client, { t: 'player_search_results', players: [] });
       return;
     }
@@ -3638,8 +3759,8 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'friend_request') {
     const user = getAuthenticatedUser(msg, client);
-    if (!user) {
-      sendJson(client, { t: 'err', message: 'Log in to add friends!' });
+    if (!user || user.role === 'guest') {
+      sendJson(client, { t: 'err', message: user && user.role === 'guest' ? 'Friend list is for J1 student accounts — use a 4-letter Online Room code to duel friends!' : 'Log in to add friends!' });
       return;
     }
     const myKey = client.accountKey;
@@ -3765,8 +3886,8 @@ function handleWsMessage(client, rawText) {
 
   if (msg.t === 'invite_friend') {
     const user = getAuthenticatedUser(msg, client);
-    if (!user) {
-      sendJson(client, { t: 'err', message: 'Log in to invite friends!' });
+    if (!user || user.role === 'guest') {
+      sendJson(client, { t: 'err', message: user && user.role === 'guest' ? 'Visitor Demo uses 4-letter Online Room codes to duel!' : 'Log in to invite friends!' });
       return;
     }
     pruneActiveInvites();
