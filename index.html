@@ -95,9 +95,18 @@
               <div id="hubWorldTag" class="hub-world-tag">🌍 3D ARENA: MARS ORBITAL LAUNCHPAD</div>
               <div class="wr-pedestal-ring" aria-hidden="true"></div>
               <img id="hubHeroImg" class="hub-hero-img" src="assets/characters/elon_idle.png" alt="Featured Fighter">
+              <canvas id="hubHeroPuppetCanvas" class="hub-hero-puppet" style="display:none" aria-hidden="true"></canvas>
               <div id="hubPetFloat" class="hub-pet-float" style="display:none">
                 <img id="hubPetImg" alt="Equipped Companion Pet">
                 <span id="hubPetTag">COMPANION</span>
+              </div>
+              <div id="hubPuppetBar" class="hub-puppet-bar" style="display:none">
+                <span class="hpb-tag">🎭 60FPS RIG</span>
+                <button type="button" class="on" data-ppose="idle">IDLE</button>
+                <button type="button" data-ppose="attack">ATK</button>
+                <button type="button" data-ppose="skill">SKILL</button>
+                <button type="button" data-ppose="guard">GUARD</button>
+                <button type="button" data-ppose="victory">WIN</button>
               </div>
               <div class="hub-hero-info">
                 <span id="hubHeroBadge" class="hub-hero-badge">⚖️ BALANCE</span>
@@ -1144,6 +1153,7 @@ Player 6</textarea>
   <script src="js/audio.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/stage3d.js"></script>
+  <script src="js/puppet_rig.js"></script>
   <script src="js/renderer.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/net.js"></script>

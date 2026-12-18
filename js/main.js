@@ -166,6 +166,9 @@ window.QF = window.QF || {};
         QF.Stage3D.render(now / 1000, rawDt, QF.STATE.screen === 'battle' ? match : null);
       }
       QF.Renderer.render(QF.STATE.screen === 'battle' ? match : null, now / 1000);
+      if (QF.PuppetRig && QF.PuppetRig.renderHubPreview && QF.STATE.screen === 'title') {
+        QF.PuppetRig.renderHubPreview(now / 1000, rawDt);
+      }
     } catch (err) {
       if (window.console && console.error) console.error('[QF frame]', err);
     }

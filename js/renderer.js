@@ -1257,6 +1257,13 @@ QF.Renderer = (() => {
     }
 
     const skinId = (sideState && sideState.cosmeticSkin) || '';
+    if (QF.PuppetRig && QF.PuppetRig.hasRig && QF.PuppetRig.hasRig(fighter.id)) {
+      QF.PuppetRig.preloadRig(fighter.id);
+    }
+    const useRig = Boolean(
+      QF.PuppetRig && QF.PuppetRig.shouldUseRig &&
+      QF.PuppetRig.shouldUseRig(fighter.id, pose, Boolean(actor.awakened), skinId)
+    );
     const img = getPoseImage(fighter, pose, Boolean(actor.awakened), skinId);
 
     // Smooth dual-harmonic Live-2D idle breathing
@@ -1366,7 +1373,7 @@ QF.Renderer = (() => {
     ctx.fill();
     ctx.restore();
 
-    if (!img) return;
+    if (!useRig && !img) return;
 
     const aspect = (img.naturalWidth || 360) / (img.naturalHeight || 400);
     const skinItem = (QF.Characters && QF.Characters.getSkinDef) ? QF.Characters.getSkinDef(skinId) : null;
@@ -1591,32 +1598,52 @@ QF.Renderer = (() => {
     const arrivalPop = blend < 1 ? (1 + (1 - blend) * 0.045) : 1;
 
     ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(actor.rot || 0);
-    if (totalSkew) ctx.transform(1, 0, -totalSkew, 1, 0, 0);
-    const stretchY = (1 + idleBob * 0.024 + (actor.scaleYOffset || 0)) * arrivalPop;
-    const stretchX = (1 - idleBob * 0.016 + (actor.scaleXOffset || 0)) * arrivalPop;
-    ctx.scale(facing * stretchX, stretchY);
+    const hasShadow = (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0) || skinItem);
+    const shadowCol = (skinItem && skinItem.color) ? skinItem.color : fighter.glow;
+    const shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
 
-    if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0) || skinItem) {
-      ctx.shadowColor = (skinItem && skinItem.color) ? skinItem.color : fighter.glow;
-      ctx.shadowBlur = (actor.state === 'super' || actor.awakened) ? 26 : (sideState && sideState.shield > 0 ? 18 : 16);
-    }
-    if (blend < 1 && prevImg) ctx.globalAlpha = Math.min(1, 0.35 + blend * 0.65);
-    ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
+    if (useRig) {
+      QF.PuppetRig.draw(ctx, fighter.id, actor, {
+        x: sx,
+        y: sy,
+        height: spriteHeight * 1.04,
+        facing,
+        pose,
+        state: actor.state,
+        time,
+        dt: frameDt,
+        rot: actor.rot || 0,
+        shadowColor: hasShadow ? shadowCol : '',
+        shadowBlur
+      });
+    } else {
+      ctx.translate(sx, sy);
+      ctx.rotate(actor.rot || 0);
+      if (totalSkew) ctx.transform(1, 0, -totalSkew, 1, 0, 0);
+      const stretchY = (1 + idleBob * 0.024 + (actor.scaleYOffset || 0)) * arrivalPop;
+      const stretchX = (1 - idleBob * 0.016 + (actor.scaleXOffset || 0)) * arrivalPop;
+      ctx.scale(facing * stretchX, stretchY);
 
-    // Kinetic slash-smear highlight on high-velocity dash / super frames
-    if ((actor.state === 'attack' || actor.state === 'super') && actor.animPhase === 'dash' && actor.animTimer < 0.28) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.24;
-      ctx.drawImage(img, -drawW * 0.5 + 14, -drawH, drawW, drawH);
-      ctx.restore();
-    }
+      if (hasShadow) {
+        ctx.shadowColor = shadowCol;
+        ctx.shadowBlur = shadowBlur;
+      }
+      if (blend < 1 && prevImg) ctx.globalAlpha = Math.min(1, 0.35 + blend * 0.65);
+      ctx.drawImage(img, -drawW * 0.5, -drawH, drawW, drawH);
 
-    if (actor.flash > 0 || actor.transformTimer > 0) {
-      const flashAlpha = Math.max(actor.flash, actor.transformTimer > 0 ? Math.min(0.85, actor.transformTimer) : 0);
-      drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, flashAlpha));
+      // Kinetic slash-smear highlight on high-velocity dash / super frames
+      if ((actor.state === 'attack' || actor.state === 'super') && actor.animPhase === 'dash' && actor.animTimer < 0.28) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.24;
+        ctx.drawImage(img, -drawW * 0.5 + 14, -drawH, drawW, drawH);
+        ctx.restore();
+      }
+
+      if (actor.flash > 0 || actor.transformTimer > 0) {
+        const flashAlpha = Math.max(actor.flash, actor.transformTimer > 0 ? Math.min(0.85, actor.transformTimer) : 0);
+        drawSilhouetteFlash(img, drawW, drawH, Math.min(0.9, flashAlpha));
+      }
     }
     ctx.restore();
 
