@@ -2209,7 +2209,7 @@ QF.UI = (() => {
       const bossHp = Math.round((isSolo ? bossDef.soloHp : bossDef.coopHp) * (isHeroic ? 1.30 : 1.0));
       const thumbUrl = QF.Characters.getThumbUrl(bossDef.sprite);
       briefEl.style.setProperty('--sc', ch.color || '#38bdf8');
-      briefEl.style.setProperty('--sb-bg', `url('assets/worlds/world_${ch.worldId}.jpg')`);
+      briefEl.style.setProperty('--sb-bg', `url('assets/worlds/world_${ch.worldId}.webp')`);
       briefEl.innerHTML = `
         <div class="sb-visual">
           <img src="${escapeAttr(thumbUrl)}" onerror="this.onerror=null;this.src='${escapeAttr(bossDef.sprite)}'" alt="${escapeAttr(bossDef.short)}">
@@ -5697,10 +5697,10 @@ QF.UI = (() => {
     const p = pose || 'idle';
     if (actorKey === 'hero') {
       const hero = getActiveHeroFighter();
-      return `assets/characters/${hero.id}_${p}.png`;
+      return `assets/characters/${hero.id}_${p}.webp`;
     }
     if (actorKey === 'mrrene' || actorKey === 'mrbryan') {
-      return `assets/characters/${actorKey}_${p}.png`;
+      return `assets/characters/${actorKey}_${p}.webp`;
     }
     if (actorKey === 'minion' && ch && ch.minion) {
       return (ch.minion.sprites && ch.minion.sprites[p]) || ch.minion.sprite;
@@ -5709,16 +5709,16 @@ QF.UI = (() => {
       return (bossDef.sprites && bossDef.sprites[p]) || bossDef.sprite;
     }
     if (actorKey === 'cleopatra' || actorKey === 'tesla' || actorKey === 'tense_rex' || actorKey === 'equation_hydra') {
-      return `assets/bosses/${actorKey}.png`;
+      return `assets/bosses/${actorKey}.webp`;
     }
-    return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.png';
+    return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.webp';
   }
 
   function resolveStoryActorFallback(actorKey, bossDef, ch) {
-    if (actorKey === 'hero') return `assets/characters/${getActiveHeroFighter().id}_idle.png`;
-    if (actorKey === 'mrrene' || actorKey === 'mrbryan') return `assets/characters/${actorKey}_idle.png`;
+    if (actorKey === 'hero') return `assets/characters/${getActiveHeroFighter().id}_idle.webp`;
+    if (actorKey === 'mrrene' || actorKey === 'mrbryan') return `assets/characters/${actorKey}_idle.webp`;
     if (actorKey === 'minion' && ch && ch.minion) return ch.minion.sprite;
-    return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.png';
+    return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.webp';
   }
 
   function setStoryModalMode(vnTheater) {
@@ -5744,7 +5744,7 @@ QF.UI = (() => {
     renderStoryRunMetaBar();
 
     const heroF = getActiveHeroFighter();
-    const bgUrl = `assets/worlds/world_${ch.worldId}.jpg`;
+    const bgUrl = `assets/worlds/world_${ch.worldId}.webp`;
     let idx = 0;
     let isTyping = false;
     let leftActorState = { actor: 'mrrene', pose: 'idle', color: '#38bdf8' };
@@ -6048,7 +6048,7 @@ QF.UI = (() => {
     renderStoryRunMetaBar();
 
     const healAmt = Math.max(18, Math.round((activeStoryRun.maxHp || 100) * ((ev.restChoice && ev.restChoice.healPct) || 0.45)));
-    const bgUrl = `assets/worlds/world_${ch.worldId}.jpg`;
+    const bgUrl = `assets/worlds/world_${ch.worldId}.webp`;
     const speakerSrc = resolveStoryActorSprite(ev.actor || 'mrbryan', ev.pose || 'idle', ch, bossDef);
     const speakerFb = resolveStoryActorFallback(ev.actor || 'mrbryan', bossDef, ch);
     const heroF = getActiveHeroFighter();

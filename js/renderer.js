@@ -201,7 +201,7 @@ QF.Renderer = (() => {
         }
       }
     }
-    ['assets/worlds/world_elon.jpg', 'assets/worlds/world_brucelee.jpg', 'assets/worlds/world_einstein.jpg', 'assets/worlds/world_tense_rex.jpg'].forEach(u => {
+    ['assets/worlds/world_elon.webp', 'assets/worlds/world_brucelee.webp', 'assets/worlds/world_einstein.webp', 'assets/worlds/world_tense_rex.webp'].forEach(u => {
       stagePhaseCache[u] = loadImage(u);
     });
     for (const [key, spec] of Object.entries(VFX_SPEC)) {

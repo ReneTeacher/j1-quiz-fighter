@@ -4514,19 +4514,13 @@ function serveStatic(req, res) {
     return;
   }
 
-  fs.stat(absPath, (err, stat) => {
-    if (err || !stat.isFile()) {
-      res.writeHead(404);
-      res.end('Not found');
-      return;
-    }
-
-    const ext = path.extname(absPath).toLowerCase();
+  const sendFile = (filePath, stat) => {
+    const ext = path.extname(filePath).toLowerCase();
     const mime = MIME_TYPES[ext] || 'application/octet-stream';
     const isMedia = ext === '.mp3' || ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp' || ext === '.wav';
-    // Media: reuse instantly for 1h, then serve the cached copy while revalidating in the background (304 = ~0 bytes).
+    // Media: reuse instantly for 24h, then serve the cached copy while revalidating for 7d (304 = ~0 bytes).
     // Code/HTML: always revalidate so updates appear on the next load, but unchanged files cost only a 304.
-    const cacheHeader = isMedia ? 'public, max-age=3600, stale-while-revalidate=86400' : 'no-cache';
+    const cacheHeader = isMedia ? 'public, max-age=86400, stale-while-revalidate=604800' : 'no-cache';
     const size = stat.size;
     const range = req.headers.range;
     const etag = `W/"${size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
@@ -4555,12 +4549,12 @@ function serveStatic(req, res) {
         }
         res.end(gz);
       };
-      const cached = gzipCache.get(absPath);
+      const cached = gzipCache.get(filePath);
       if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === size) {
         sendGz(cached.buf);
         return;
       }
-      fs.readFile(absPath, (rErr, raw) => {
+      fs.readFile(filePath, (rErr, raw) => {
         if (rErr) {
           res.writeHead(500);
           res.end('Read error');
@@ -4572,7 +4566,7 @@ function serveStatic(req, res) {
             res.end(req.method === 'HEAD' ? undefined : raw);
             return;
           }
-          gzipCache.set(absPath, { mtimeMs: stat.mtimeMs, size, buf: gz });
+          gzipCache.set(filePath, { mtimeMs: stat.mtimeMs, size, buf: gz });
           sendGz(gz);
         });
       });
@@ -4610,7 +4604,7 @@ function serveStatic(req, res) {
         res.end();
         return;
       }
-      fs.createReadStream(absPath, { start, end }).pipe(res);
+      fs.createReadStream(filePath, { start, end }).pipe(res);
       return;
     }
 
@@ -4623,7 +4617,28 @@ function serveStatic(req, res) {
       res.end();
       return;
     }
-    fs.createReadStream(absPath).pipe(res);
+    fs.createReadStream(filePath).pipe(res);
+  };
+
+  fs.stat(absPath, (err, stat) => {
+    if (!err && stat.isFile()) {
+      sendFile(absPath, stat);
+      return;
+    }
+    if (relPath.startsWith('/assets/') && /\.(png|jpe?g)$/i.test(absPath)) {
+      const webpPath = absPath.replace(/\.(png|jpe?g)$/i, '.webp');
+      fs.stat(webpPath, (wErr, wStat) => {
+        if (!wErr && wStat.isFile()) {
+          sendFile(webpPath, wStat);
+          return;
+        }
+        res.writeHead(404);
+        res.end('Not found');
+      });
+      return;
+    }
+    res.writeHead(404);
+    res.end('Not found');
   });
 }
 

@@ -25,7 +25,7 @@ QF.Characters = (() => {
 
   function getSpriteUrl(fighterId, pose = 'idle', isAwakened = false, skinId = null) {
     const f = (QF.FIGHTERS || []).find(item => item.id === fighterId) || (QF.FIGHTERS || [])[0];
-    if (!f || !f.sprites) return 'assets/characters/shakespeare_idle.png';
+    if (!f || !f.sprites) return 'assets/characters/shakespeare_idle.webp';
     const sid = skinId === null ? getEquippedSkinId(f.id) : skinId;
     const sk = getSkinDef(sid);
     if (sk && sk.fighterId === f.id && sk.sprites) {
@@ -54,17 +54,17 @@ QF.Characters = (() => {
     return p.sprites[pose] || p.sprites.idle || '';
   }
 
-  // Lightweight WebP previews (~30 KB instead of ~600 KB) for portraits, roster tiles and shop cards.
-  // Battle and Home Hub showcase keep the full-resolution PNGs.
-  const THUMB_RE = /^assets\/(?:characters\/[a-z0-9_]+_idle|skins\/skin_[a-z0-9_]+_(?:idle|attack|skill))\.png$/i;
+  // Lightweight WebP previews (~30 KB instead of full-res WebP) for portraits, roster tiles and shop cards.
+  // Battle and Home Hub showcase keep the full-resolution WebPs.
+  const THUMB_RE = /^assets\/(?:characters\/[a-z0-9_]+_idle|skins\/skin_[a-z0-9_]+_(?:idle|attack|skill))\.(?:png|webp)$/i;
   function getThumbUrl(url) {
     const u = String(url || '');
-    const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra)\.png$/i.exec(u);
+    const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra)\.(?:png|webp)$/i.exec(u);
     if (bossM) return 'assets/thumbs/boss_' + bossM[1].toLowerCase() + '.webp';
-    const minM = /^assets\/bosses\/(minion_[a-z0-9_]+)\.png$/i.exec(u);
+    const minM = /^assets\/bosses\/(minion_[a-z0-9_]+)\.(?:png|webp)$/i.exec(u);
     if (minM) return 'assets/thumbs/' + minM[1].toLowerCase() + '.webp';
     if (!THUMB_RE.test(u)) return u;
-    return 'assets/thumbs/' + u.split('/').pop().replace(/\.png$/i, '.webp');
+    return 'assets/thumbs/' + u.split('/').pop().replace(/\.(?:png|webp)$/i, '.webp');
   }
 
   return {

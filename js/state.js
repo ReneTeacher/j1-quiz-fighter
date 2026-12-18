@@ -50,14 +50,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '400%',
     sprites: {
-      idle: 'assets/characters/brucelee_idle.png',
-      attack: 'assets/characters/brucelee_attack.png',
-      skill: 'assets/characters/brucelee_skill.png',
-      hit: 'assets/characters/brucelee_hit.png',
-      awakened: 'assets/characters/brucelee_awakened.png',
-      guard: 'assets/characters/brucelee_guard.png',
-      super: 'assets/characters/brucelee_super.png',
-      victory: 'assets/characters/brucelee_victory.png'
+      idle: 'assets/characters/brucelee_idle.webp',
+      attack: 'assets/characters/brucelee_attack.webp',
+      skill: 'assets/characters/brucelee_skill.webp',
+      hit: 'assets/characters/brucelee_hit.webp',
+      awakened: 'assets/characters/brucelee_awakened.webp',
+      guard: 'assets/characters/brucelee_guard.webp',
+      super: 'assets/characters/brucelee_super.webp',
+      victory: 'assets/characters/brucelee_victory.webp'
     },
     awaken: {
       name: 'ENTER THE DRAGON',
@@ -114,14 +114,14 @@ QF.FIGHTERS = [
     faceY: '11%',
     faceZoom: '440%',
     sprites: {
-      idle: 'assets/characters/libai_idle.png',
-      attack: 'assets/characters/libai_attack.png',
-      skill: 'assets/characters/libai_skill.png',
-      hit: 'assets/characters/libai_hit.png',
-      awakened: 'assets/characters/libai_awakened.png',
-      guard: 'assets/characters/libai_guard.png',
-      super: 'assets/characters/libai_super.png',
-      victory: 'assets/characters/libai_victory.png'
+      idle: 'assets/characters/libai_idle.webp',
+      attack: 'assets/characters/libai_attack.webp',
+      skill: 'assets/characters/libai_skill.webp',
+      hit: 'assets/characters/libai_hit.webp',
+      awakened: 'assets/characters/libai_awakened.webp',
+      guard: 'assets/characters/libai_guard.webp',
+      super: 'assets/characters/libai_super.webp',
+      victory: 'assets/characters/libai_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: MOONLIT SWORD REALM',
@@ -178,14 +178,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '440%',
     sprites: {
-      idle: 'assets/characters/jensen_idle.png',
-      attack: 'assets/characters/jensen_attack.png',
-      skill: 'assets/characters/jensen_skill.png',
-      hit: 'assets/characters/jensen_hit.png',
-      awakened: 'assets/characters/jensen_awakened.png',
-      guard: 'assets/characters/jensen_guard.png',
-      super: 'assets/characters/jensen_super.png',
-      victory: 'assets/characters/jensen_victory.png'
+      idle: 'assets/characters/jensen_idle.webp',
+      attack: 'assets/characters/jensen_attack.webp',
+      skill: 'assets/characters/jensen_skill.webp',
+      hit: 'assets/characters/jensen_hit.webp',
+      awakened: 'assets/characters/jensen_awakened.webp',
+      guard: 'assets/characters/jensen_guard.webp',
+      super: 'assets/characters/jensen_super.webp',
+      victory: 'assets/characters/jensen_victory.webp'
     },
     awaken: {
       name: 'BLACKWELL OVERCLOCK',
@@ -242,14 +242,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '440%',
     sprites: {
-      idle: 'assets/characters/elon_idle.png',
-      attack: 'assets/characters/elon_attack.png',
-      skill: 'assets/characters/elon_skill.png',
-      hit: 'assets/characters/elon_hit.png',
-      awakened: 'assets/characters/elon_awakened.png',
-      guard: 'assets/characters/elon_guard.png',
-      super: 'assets/characters/elon_super.png',
-      victory: 'assets/characters/elon_victory.png'
+      idle: 'assets/characters/elon_idle.webp',
+      attack: 'assets/characters/elon_attack.webp',
+      skill: 'assets/characters/elon_skill.webp',
+      hit: 'assets/characters/elon_hit.webp',
+      awakened: 'assets/characters/elon_awakened.webp',
+      guard: 'assets/characters/elon_guard.webp',
+      super: 'assets/characters/elon_super.webp',
+      victory: 'assets/characters/elon_victory.webp'
     },
     awaken: {
       name: 'STARSHIP MECHA MK-X',
@@ -306,14 +306,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '415%',
     sprites: {
-      idle: 'assets/characters/churchill_idle.png',
-      attack: 'assets/characters/churchill_attack.png',
-      skill: 'assets/characters/churchill_skill.png',
-      hit: 'assets/characters/churchill_hit.png',
-      awakened: 'assets/characters/churchill_awakened.png',
-      guard: 'assets/characters/churchill_guard.png',
-      super: 'assets/characters/churchill_super.png',
-      victory: 'assets/characters/churchill_victory.png'
+      idle: 'assets/characters/churchill_idle.webp',
+      attack: 'assets/characters/churchill_attack.webp',
+      skill: 'assets/characters/churchill_skill.webp',
+      hit: 'assets/characters/churchill_hit.webp',
+      awakened: 'assets/characters/churchill_awakened.webp',
+      guard: 'assets/characters/churchill_guard.webp',
+      super: 'assets/characters/churchill_super.webp',
+      victory: 'assets/characters/churchill_victory.webp'
     },
     awaken: {
       name: 'IRON BULLDOG FORTRESS',
@@ -370,14 +370,14 @@ QF.FIGHTERS = [
     faceY: '11%',
     faceZoom: '415%',
     sprites: {
-      idle: 'assets/characters/luther_idle.png',
-      attack: 'assets/characters/luther_attack.png',
-      skill: 'assets/characters/luther_skill.png',
-      hit: 'assets/characters/luther_hit.png',
-      awakened: 'assets/characters/luther_awakened.png',
-      guard: 'assets/characters/luther_guard.png',
-      super: 'assets/characters/luther_super.png',
-      victory: 'assets/characters/luther_victory.png'
+      idle: 'assets/characters/luther_idle.webp',
+      attack: 'assets/characters/luther_attack.webp',
+      skill: 'assets/characters/luther_skill.webp',
+      hit: 'assets/characters/luther_hit.webp',
+      awakened: 'assets/characters/luther_awakened.webp',
+      guard: 'assets/characters/luther_guard.webp',
+      super: 'assets/characters/luther_super.webp',
+      victory: 'assets/characters/luther_victory.webp'
     },
     awaken: {
       name: 'CATHEDRAL OF TRUTH',
@@ -434,14 +434,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '420%',
     sprites: {
-      idle: 'assets/characters/beethoven_idle.png',
-      attack: 'assets/characters/beethoven_attack.png',
-      skill: 'assets/characters/beethoven_skill.png',
-      hit: 'assets/characters/beethoven_hit.png',
-      awakened: 'assets/characters/beethoven_awakened.png',
-      guard: 'assets/characters/beethoven_guard.png',
-      super: 'assets/characters/beethoven_super.png',
-      victory: 'assets/characters/beethoven_victory.png'
+      idle: 'assets/characters/beethoven_idle.webp',
+      attack: 'assets/characters/beethoven_attack.webp',
+      skill: 'assets/characters/beethoven_skill.webp',
+      hit: 'assets/characters/beethoven_hit.webp',
+      awakened: 'assets/characters/beethoven_awakened.webp',
+      guard: 'assets/characters/beethoven_guard.webp',
+      super: 'assets/characters/beethoven_super.webp',
+      victory: 'assets/characters/beethoven_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: NINTH SYMPHONY',
@@ -498,14 +498,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '415%',
     sprites: {
-      idle: 'assets/characters/mrbeast_idle.png',
-      attack: 'assets/characters/mrbeast_attack.png',
-      skill: 'assets/characters/mrbeast_skill.png',
-      hit: 'assets/characters/mrbeast_hit.png',
-      awakened: 'assets/characters/mrbeast_awakened.png',
-      guard: 'assets/characters/mrbeast_guard.png',
-      super: 'assets/characters/mrbeast_super.png',
-      victory: 'assets/characters/mrbeast_victory.png'
+      idle: 'assets/characters/mrbeast_idle.webp',
+      attack: 'assets/characters/mrbeast_attack.webp',
+      skill: 'assets/characters/mrbeast_skill.webp',
+      hit: 'assets/characters/mrbeast_hit.webp',
+      awakened: 'assets/characters/mrbeast_awakened.webp',
+      guard: 'assets/characters/mrbeast_guard.webp',
+      super: 'assets/characters/mrbeast_super.webp',
+      victory: 'assets/characters/mrbeast_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: $1,000,000 DOME',
@@ -562,14 +562,14 @@ QF.FIGHTERS = [
     faceY: '13.5%',
     faceZoom: '345%',
     sprites: {
-      idle: 'assets/characters/einstein_idle.png',
-      attack: 'assets/characters/einstein_attack.png',
-      skill: 'assets/characters/einstein_skill.png',
-      hit: 'assets/characters/einstein_hit.png',
-      awakened: 'assets/characters/einstein_awakened.png',
-      guard: 'assets/characters/einstein_guard.png',
-      super: 'assets/characters/einstein_super.png',
-      victory: 'assets/characters/einstein_victory.png'
+      idle: 'assets/characters/einstein_idle.webp',
+      attack: 'assets/characters/einstein_attack.webp',
+      skill: 'assets/characters/einstein_skill.webp',
+      hit: 'assets/characters/einstein_hit.webp',
+      awakened: 'assets/characters/einstein_awakened.webp',
+      guard: 'assets/characters/einstein_guard.webp',
+      super: 'assets/characters/einstein_super.webp',
+      victory: 'assets/characters/einstein_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: EVENT HORIZON',
@@ -626,14 +626,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '410%',
     sprites: {
-      idle: 'assets/characters/stevejobs_idle.png',
-      attack: 'assets/characters/stevejobs_attack.png',
-      skill: 'assets/characters/stevejobs_skill.png',
-      hit: 'assets/characters/stevejobs_hit.png',
-      awakened: 'assets/characters/stevejobs_awakened.png',
-      guard: 'assets/characters/stevejobs_guard.png',
-      super: 'assets/characters/stevejobs_super.png',
-      victory: 'assets/characters/stevejobs_victory.png'
+      idle: 'assets/characters/stevejobs_idle.webp',
+      attack: 'assets/characters/stevejobs_attack.webp',
+      skill: 'assets/characters/stevejobs_skill.webp',
+      hit: 'assets/characters/stevejobs_hit.webp',
+      awakened: 'assets/characters/stevejobs_awakened.webp',
+      guard: 'assets/characters/stevejobs_guard.webp',
+      super: 'assets/characters/stevejobs_super.webp',
+      victory: 'assets/characters/stevejobs_victory.webp'
     },
     awaken: {
       name: 'REALITY DISTORTION FIELD',
@@ -690,14 +690,14 @@ QF.FIGHTERS = [
     faceY: '10.5%',
     faceZoom: '425%',
     sprites: {
-      idle: 'assets/characters/taylor_idle.png',
-      attack: 'assets/characters/taylor_attack.png',
-      skill: 'assets/characters/taylor_skill.png',
-      hit: 'assets/characters/taylor_hit.png',
-      awakened: 'assets/characters/taylor_awakened.png',
-      guard: 'assets/characters/taylor_guard.png',
-      super: 'assets/characters/taylor_super.png',
-      victory: 'assets/characters/taylor_victory.png'
+      idle: 'assets/characters/taylor_idle.webp',
+      attack: 'assets/characters/taylor_attack.webp',
+      skill: 'assets/characters/taylor_skill.webp',
+      hit: 'assets/characters/taylor_hit.webp',
+      awakened: 'assets/characters/taylor_awakened.webp',
+      guard: 'assets/characters/taylor_guard.webp',
+      super: 'assets/characters/taylor_super.webp',
+      victory: 'assets/characters/taylor_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: ERAS STADIUM',
@@ -754,14 +754,14 @@ QF.FIGHTERS = [
     faceY: '11.5%',
     faceZoom: '415%',
     sprites: {
-      idle: 'assets/characters/zhugeliang_idle.png',
-      attack: 'assets/characters/zhugeliang_attack.png',
-      skill: 'assets/characters/zhugeliang_skill.png',
-      hit: 'assets/characters/zhugeliang_hit.png',
-      awakened: 'assets/characters/zhugeliang_awakened.png',
-      guard: 'assets/characters/zhugeliang_guard.png',
-      super: 'assets/characters/zhugeliang_super.png',
-      victory: 'assets/characters/zhugeliang_victory.png'
+      idle: 'assets/characters/zhugeliang_idle.webp',
+      attack: 'assets/characters/zhugeliang_attack.webp',
+      skill: 'assets/characters/zhugeliang_skill.webp',
+      hit: 'assets/characters/zhugeliang_hit.webp',
+      awakened: 'assets/characters/zhugeliang_awakened.webp',
+      guard: 'assets/characters/zhugeliang_guard.webp',
+      super: 'assets/characters/zhugeliang_super.webp',
+      victory: 'assets/characters/zhugeliang_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: EIGHT TRIGRAM ARRAY',
@@ -818,14 +818,14 @@ QF.FIGHTERS = [
     faceY: '19.5%',
     faceZoom: '405%',
     sprites: {
-      idle: 'assets/characters/stevenhe_idle.png',
-      attack: 'assets/characters/stevenhe_attack.png',
-      skill: 'assets/characters/stevenhe_skill.png',
-      hit: 'assets/characters/stevenhe_hit.png',
-      awakened: 'assets/characters/stevenhe_awakened.png',
-      guard: 'assets/characters/stevenhe_guard.png',
-      super: 'assets/characters/stevenhe_super.png',
-      victory: 'assets/characters/stevenhe_victory.png'
+      idle: 'assets/characters/stevenhe_idle.webp',
+      attack: 'assets/characters/stevenhe_attack.webp',
+      skill: 'assets/characters/stevenhe_skill.webp',
+      hit: 'assets/characters/stevenhe_hit.webp',
+      awakened: 'assets/characters/stevenhe_awakened.webp',
+      guard: 'assets/characters/stevenhe_guard.webp',
+      super: 'assets/characters/stevenhe_super.webp',
+      victory: 'assets/characters/stevenhe_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: EMOTIONAL DAMAGE',
@@ -882,14 +882,14 @@ QF.FIGHTERS = [
     faceY: '11%',
     faceZoom: '415%',
     sprites: {
-      idle: 'assets/characters/shakespeare_idle.png',
-      attack: 'assets/characters/shakespeare_attack.png',
-      skill: 'assets/characters/shakespeare_skill.png',
-      hit: 'assets/characters/shakespeare_hit.png',
-      awakened: 'assets/characters/shakespeare_awakened.png',
-      guard: 'assets/characters/shakespeare_guard.png',
-      super: 'assets/characters/shakespeare_super.png',
-      victory: 'assets/characters/shakespeare_victory.png'
+      idle: 'assets/characters/shakespeare_idle.webp',
+      attack: 'assets/characters/shakespeare_attack.webp',
+      skill: 'assets/characters/shakespeare_skill.webp',
+      hit: 'assets/characters/shakespeare_hit.webp',
+      awakened: 'assets/characters/shakespeare_awakened.webp',
+      guard: 'assets/characters/shakespeare_guard.webp',
+      super: 'assets/characters/shakespeare_super.webp',
+      victory: 'assets/characters/shakespeare_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: GLOBE TRAGEDY',
@@ -946,14 +946,14 @@ QF.FIGHTERS = [
     faceY: '11.5%',
     faceZoom: '405%',
     sprites: {
-      idle: 'assets/characters/ishowspeed_idle.png',
-      attack: 'assets/characters/ishowspeed_attack.png',
-      skill: 'assets/characters/ishowspeed_skill.png',
-      hit: 'assets/characters/ishowspeed_hit.png',
-      awakened: 'assets/characters/ishowspeed_awakened.png',
-      guard: 'assets/characters/ishowspeed_guard.png',
-      super: 'assets/characters/ishowspeed_super.png',
-      victory: 'assets/characters/ishowspeed_victory.png'
+      idle: 'assets/characters/ishowspeed_idle.webp',
+      attack: 'assets/characters/ishowspeed_attack.webp',
+      skill: 'assets/characters/ishowspeed_skill.webp',
+      hit: 'assets/characters/ishowspeed_hit.webp',
+      awakened: 'assets/characters/ishowspeed_awakened.webp',
+      guard: 'assets/characters/ishowspeed_guard.webp',
+      super: 'assets/characters/ishowspeed_super.webp',
+      victory: 'assets/characters/ishowspeed_victory.webp'
     },
     awaken: {
       name: 'BACKFLIP OVERDRIVE',
@@ -1011,14 +1011,14 @@ QF.FIGHTERS = [
     faceY: '11%',
     faceZoom: '390%',
     sprites: {
-      idle: 'assets/characters/mrrene_idle.png',
-      attack: 'assets/characters/mrrene_attack.png',
-      skill: 'assets/characters/mrrene_skill.png',
-      hit: 'assets/characters/mrrene_hit.png',
-      awakened: 'assets/characters/mrrene_awakened.png',
-      guard: 'assets/characters/mrrene_guard.png',
-      super: 'assets/characters/mrrene_super.png',
-      victory: 'assets/characters/mrrene_victory.png'
+      idle: 'assets/characters/mrrene_idle.webp',
+      attack: 'assets/characters/mrrene_attack.webp',
+      skill: 'assets/characters/mrrene_skill.webp',
+      hit: 'assets/characters/mrrene_hit.webp',
+      awakened: 'assets/characters/mrrene_awakened.webp',
+      guard: 'assets/characters/mrrene_guard.webp',
+      super: 'assets/characters/mrrene_super.webp',
+      victory: 'assets/characters/mrrene_victory.webp'
     },
     awaken: {
       name: 'IRON-FIST JESTER DOMAIN',
@@ -1079,14 +1079,14 @@ QF.FIGHTERS = [
     awakenFaceY: '33%',
     awakenFaceZoom: '410%',
     sprites: {
-      idle: 'assets/characters/mrbryan_idle.png',
-      attack: 'assets/characters/mrbryan_attack.png',
-      skill: 'assets/characters/mrbryan_skill.png',
-      hit: 'assets/characters/mrbryan_hit.png',
-      awakened: 'assets/characters/mrbryan_awakened.png',
-      guard: 'assets/characters/mrbryan_guard.png',
-      super: 'assets/characters/mrbryan_super.png',
-      victory: 'assets/characters/mrbryan_victory.png'
+      idle: 'assets/characters/mrbryan_idle.webp',
+      attack: 'assets/characters/mrbryan_attack.webp',
+      skill: 'assets/characters/mrbryan_skill.webp',
+      hit: 'assets/characters/mrbryan_hit.webp',
+      awakened: 'assets/characters/mrbryan_awakened.webp',
+      guard: 'assets/characters/mrbryan_guard.webp',
+      super: 'assets/characters/mrbryan_super.webp',
+      victory: 'assets/characters/mrbryan_victory.webp'
     },
     awaken: {
       name: 'ADULT NEN: HAIR PIERCE',
@@ -1143,14 +1143,14 @@ QF.FIGHTERS = [
     faceY: '12%',
     faceZoom: '400%',
     sprites: {
-      idle: 'assets/characters/mulan_idle.png',
-      attack: 'assets/characters/mulan_attack.png',
-      skill: 'assets/characters/mulan_skill.png',
-      hit: 'assets/characters/mulan_hit.png',
-      awakened: 'assets/characters/mulan_awakened.png',
-      guard: 'assets/characters/mulan_guard.png',
-      super: 'assets/characters/mulan_super.png',
-      victory: 'assets/characters/mulan_victory.png'
+      idle: 'assets/characters/mulan_idle.webp',
+      attack: 'assets/characters/mulan_attack.webp',
+      skill: 'assets/characters/mulan_skill.webp',
+      hit: 'assets/characters/mulan_hit.webp',
+      awakened: 'assets/characters/mulan_awakened.webp',
+      guard: 'assets/characters/mulan_guard.webp',
+      super: 'assets/characters/mulan_super.webp',
+      victory: 'assets/characters/mulan_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: GREAT WALL BLOSSOM',
@@ -1207,14 +1207,14 @@ QF.FIGHTERS = [
     faceY: '33.5%',
     faceZoom: '430%',
     sprites: {
-      idle: 'assets/characters/joan_idle.png',
-      attack: 'assets/characters/joan_attack.png',
-      skill: 'assets/characters/joan_skill.png',
-      hit: 'assets/characters/joan_hit.png',
-      awakened: 'assets/characters/joan_awakened.png',
-      guard: 'assets/characters/joan_guard.png',
-      super: 'assets/characters/joan_super.png',
-      victory: 'assets/characters/joan_victory.png'
+      idle: 'assets/characters/joan_idle.webp',
+      attack: 'assets/characters/joan_attack.webp',
+      skill: 'assets/characters/joan_skill.webp',
+      hit: 'assets/characters/joan_hit.webp',
+      awakened: 'assets/characters/joan_awakened.webp',
+      guard: 'assets/characters/joan_guard.webp',
+      super: 'assets/characters/joan_super.webp',
+      victory: 'assets/characters/joan_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: CATHEDRAL OF LIGHT',
@@ -1271,14 +1271,14 @@ QF.FIGHTERS = [
     faceY: '11%',
     faceZoom: '400%',
     sprites: {
-      idle: 'assets/characters/curie_idle.png',
-      attack: 'assets/characters/curie_attack.png',
-      skill: 'assets/characters/curie_skill.png',
-      hit: 'assets/characters/curie_hit.png',
-      awakened: 'assets/characters/curie_awakened.png',
-      guard: 'assets/characters/curie_guard.png',
-      super: 'assets/characters/curie_super.png',
-      victory: 'assets/characters/curie_victory.png'
+      idle: 'assets/characters/curie_idle.webp',
+      attack: 'assets/characters/curie_attack.webp',
+      skill: 'assets/characters/curie_skill.webp',
+      hit: 'assets/characters/curie_hit.webp',
+      awakened: 'assets/characters/curie_awakened.webp',
+      guard: 'assets/characters/curie_guard.webp',
+      super: 'assets/characters/curie_super.webp',
+      victory: 'assets/characters/curie_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: LUMINOUS LAB',
@@ -1335,14 +1335,14 @@ QF.FIGHTERS = [
     faceY: '12%',
     faceZoom: '400%',
     sprites: {
-      idle: 'assets/characters/lisa_idle.png',
-      attack: 'assets/characters/lisa_attack.png',
-      skill: 'assets/characters/lisa_skill.png',
-      hit: 'assets/characters/lisa_hit.png',
-      awakened: 'assets/characters/lisa_awakened.png',
-      guard: 'assets/characters/lisa_guard.png',
-      super: 'assets/characters/lisa_super.png',
-      victory: 'assets/characters/lisa_victory.png'
+      idle: 'assets/characters/lisa_idle.webp',
+      attack: 'assets/characters/lisa_attack.webp',
+      skill: 'assets/characters/lisa_skill.webp',
+      hit: 'assets/characters/lisa_hit.webp',
+      awakened: 'assets/characters/lisa_awakened.webp',
+      guard: 'assets/characters/lisa_guard.webp',
+      super: 'assets/characters/lisa_super.webp',
+      victory: 'assets/characters/lisa_victory.webp'
     },
     awaken: {
       name: 'DOMAIN: NEON WORLD TOUR',
@@ -1379,11 +1379,11 @@ QF.STAGES = [
   {
     id: 'dojo',
     name: 'Sunset Dojo',
-    bg: 'assets/backgrounds/dojo_sunset.jpg',
+    bg: 'assets/backgrounds/dojo_sunset.webp',
     phases: [
-      'assets/backgrounds/dojo_sunset.jpg',
-      'assets/backgrounds/dojo_storm.jpg',
-      'assets/backgrounds/dojo_midnight.jpg'
+      'assets/backgrounds/dojo_sunset.webp',
+      'assets/backgrounds/dojo_storm.webp',
+      'assets/backgrounds/dojo_midnight.webp'
     ],
     floorRatio: 0.56,
     ambient: 'leaves'
@@ -1391,11 +1391,11 @@ QF.STAGES = [
   {
     id: 'cyber',
     name: 'Neon Cyber Arena',
-    bg: 'assets/backgrounds/cyber_dusk.jpg',
+    bg: 'assets/backgrounds/cyber_dusk.webp',
     phases: [
-      'assets/backgrounds/cyber_dusk.jpg',
-      'assets/backgrounds/cyber_storm.jpg',
-      'assets/backgrounds/orbital_deck.jpg'
+      'assets/backgrounds/cyber_dusk.webp',
+      'assets/backgrounds/cyber_storm.webp',
+      'assets/backgrounds/orbital_deck.webp'
     ],
     floorRatio: 0.56,
     ambient: 'sparks'
@@ -1403,11 +1403,11 @@ QF.STAGES = [
   {
     id: 'orbital',
     name: 'Orbital Space Lab',
-    bg: 'assets/backgrounds/orbital_deck.jpg',
+    bg: 'assets/backgrounds/orbital_deck.webp',
     phases: [
-      'assets/backgrounds/orbital_deck.jpg',
-      'assets/backgrounds/cyber_storm.jpg',
-      'assets/backgrounds/dojo_midnight.jpg'
+      'assets/backgrounds/orbital_deck.webp',
+      'assets/backgrounds/cyber_storm.webp',
+      'assets/backgrounds/dojo_midnight.webp'
     ],
     floorRatio: 0.56,
     ambient: 'stars'
@@ -1470,29 +1470,29 @@ QF.PROGRESSION = {
     { id: 'title_goat',   kind: 'title', price: 850, icon: '🐐', name: 'J1 Grammar GOAT',desc: 'Supreme legend title on rankings',  color: '#facc15' },
     { id: 'title_teacher',kind: 'title', price: 0,   icon: '👨‍🏫', name: 'Master Teacher', desc: 'Exclusive Teacher Admin title',    color: '#facc15', teacherOnly: true },
     { id: 'skin_classic',         kind: 'skin', price: 0,    icon: '🎨', name: 'Original Classic',        desc: 'All fighters • Signature classic arena outfits',                 color: '#94a3b8' },
-    { id: 'skin_bruce_cyber',     kind: 'skin', price: 1400, icon: '🐉', name: 'Cyber-Samurai Dragon',    fighterId: 'brucelee',   rarity: 'MYTHIC',    desc: 'Bruce Lee • Cyber samurai armor & plasma nunchaku',   color: '#f59e0b', sprites: { idle: 'assets/skins/skin_bruce_cyber_idle.png', attack: 'assets/skins/skin_bruce_cyber_attack.png', skill: 'assets/skins/skin_bruce_cyber_skill.png' } },
-    { id: 'skin_elon_mech',       kind: 'skin', price: 1800, icon: '🚀', name: 'Star-Titan Orbital Mech', fighterId: 'elon',       rarity: 'LEGENDARY', desc: 'Elon Musk • SpaceX exo-suit & Mars thruster wings',   color: '#38bdf8', sprites: { idle: 'assets/skins/skin_elon_mech_idle.png', attack: 'assets/skins/skin_elon_mech_attack.png', skill: 'assets/skins/skin_elon_mech_skill.png' } },
-    { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.png', attack: 'assets/skins/skin_mrbeast_emperor_attack.png', skill: 'assets/skins/skin_mrbeast_emperor_skill.png' } },
-    { id: 'skin_speed_racer',     kind: 'skin', price: 1200, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.png', attack: 'assets/skins/skin_speed_racer_attack.png', skill: 'assets/skins/skin_speed_racer_skill.png' } },
-    { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.png', attack: 'assets/skins/skin_einstein_mage_attack.png', skill: 'assets/skins/skin_einstein_mage_skill.png' } },
-    { id: 'skin_steven_boss',     kind: 'skin', price: 1600, icon: '🥿', name: 'CEO of Emotional Damage', fighterId: 'stevenhe',   rarity: 'LEGENDARY', desc: 'Steven He • Gold-dragon kingpin coat & crimson mystic slipper', color: '#ef4444', sprites: { idle: 'assets/skins/skin_steven_boss_idle.png', attack: 'assets/skins/skin_steven_boss_attack.png', skill: 'assets/skins/skin_steven_boss_skill.png' } },
-    { id: 'skin_taylor_goddess',  kind: 'skin', price: 1700, icon: '🎸', name: 'Starlight Eras Diva',     fighterId: 'taylor',     rarity: 'MYTHIC',    desc: 'Taylor Swift • Crystalline Valkyrie armor & holo-guitar', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_taylor_goddess_idle.png', attack: 'assets/skins/skin_taylor_goddess_attack.png', skill: 'assets/skins/skin_taylor_goddess_skill.png' } },
-    { id: 'skin_zhuge_cyber',     kind: 'skin', price: 1500, icon: '🌀', name: 'Cyber-Strategist Prime',  fighterId: 'zhugeliang', rarity: 'LEGENDARY', desc: 'Zhuge Liang • Jade-gold holographic hanfu & plasma fan', color: '#10b981', sprites: { idle: 'assets/skins/skin_zhuge_cyber_idle.png', attack: 'assets/skins/skin_zhuge_cyber_attack.png', skill: 'assets/skins/skin_zhuge_cyber_skill.png' } },
-    { id: 'skin_jensen_overlord', kind: 'skin', price: 1600, icon: '🦾', name: 'AI Titan Overlord',       fighterId: 'jensen',     rarity: 'MYTHIC',    desc: 'Jensen Huang • Neon emerald circuit coat & GPU blade wings', color: '#22c55e', sprites: { idle: 'assets/skins/skin_jensen_overlord_idle.png', attack: 'assets/skins/skin_jensen_overlord_attack.png', skill: 'assets/skins/skin_jensen_overlord_skill.png' } },
-    { id: 'skin_beethoven_phantom', kind: 'skin', price: 1300, icon: '🎼', name: 'Phantom Symphony Maestro', fighterId: 'beethoven', rarity: 'EPIC',     desc: 'Beethoven • Midnight conductor cape & spectral gold staves', color: '#f59e0b', sprites: { idle: 'assets/skins/skin_beethoven_phantom_idle.png', attack: 'assets/skins/skin_beethoven_phantom_attack.png', skill: 'assets/skins/skin_beethoven_phantom_skill.png' } },
-    { id: 'skin_libai_immortal',      kind: 'skin', price: 1700, icon: '🌙', name: 'Moonlit Sword Immortal',     fighterId: 'libai',       rarity: 'MYTHIC',    desc: 'Li Bai • Silver-jade celestial xianxia robes & spirit moonblade', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_libai_immortal_idle.png', attack: 'assets/skins/skin_libai_immortal_attack.png', skill: 'assets/skins/skin_libai_immortal_skill.png' } },
-    { id: 'skin_shakespeare_monarch', kind: 'skin', price: 1600, icon: '🎭', name: 'Phantom Globe Monarch',      fighterId: 'shakespeare', rarity: 'LEGENDARY', desc: 'Shakespeare • Crimson theatre mantle, gilded rapier & twin masks', color: '#be123c', sprites: { idle: 'assets/skins/skin_shakespeare_monarch_idle.png', attack: 'assets/skins/skin_shakespeare_monarch_attack.png', skill: 'assets/skins/skin_shakespeare_monarch_skill.png' } },
-    { id: 'skin_jobs_visionary',      kind: 'skin', price: 1650, icon: '💠', name: 'Holographic Visionary Prime', fighterId: 'stevejobs',   rarity: 'MYTHIC',    desc: 'Steve Jobs • Obsidian holo-trenchcoat & crystalline AR orb',      color: '#00e5ff', sprites: { idle: 'assets/skins/skin_jobs_visionary_idle.png', attack: 'assets/skins/skin_jobs_visionary_attack.png', skill: 'assets/skins/skin_jobs_visionary_skill.png' } },
-    { id: 'skin_churchill_dreadnought', kind: 'skin', price: 1500, icon: '🦁', name: 'Iron Lion Dreadnought',     fighterId: 'churchill',   rarity: 'LEGENDARY', desc: 'Churchill • Gilded lion dreadnought plate & V-crest thunder baton', color: '#f59e0b', sprites: { idle: 'assets/skins/skin_churchill_dreadnought_idle.png', attack: 'assets/skins/skin_churchill_dreadnought_attack.png', skill: 'assets/skins/skin_churchill_dreadnought_skill.png' } },
-    { id: 'skin_luther_paladin',      kind: 'skin', price: 1350, icon: '🛡️', name: 'Radiant Cathedral Paladin',  fighterId: 'luther',      rarity: 'EPIC',      desc: 'Martin Luther • Ivory & gold crusade plate & amber scroll halberd', color: '#fbbf24', sprites: { idle: 'assets/skins/skin_luther_paladin_idle.png', attack: 'assets/skins/skin_luther_paladin_attack.png', skill: 'assets/skins/skin_luther_paladin_skill.png' } },
-    { id: 'skin_rene_sovereign',      kind: 'skin', price: 1650, icon: '🎸', name: 'Rockstar Iron-Fist Sovereign', fighterId: 'mrrene',    rarity: 'MYTHIC',    desc: 'Mr. Rene • Midnight-gold rockstar sovereign coat & holographic blue Stratocaster', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_rene_sovereign_idle.png', attack: 'assets/skins/skin_rene_sovereign_attack.png', skill: 'assets/skins/skin_rene_sovereign_skill.png' } },
+    { id: 'skin_bruce_cyber',     kind: 'skin', price: 1400, icon: '🐉', name: 'Cyber-Samurai Dragon',    fighterId: 'brucelee',   rarity: 'MYTHIC',    desc: 'Bruce Lee • Cyber samurai armor & plasma nunchaku',   color: '#f59e0b', sprites: { idle: 'assets/skins/skin_bruce_cyber_idle.webp', attack: 'assets/skins/skin_bruce_cyber_attack.webp', skill: 'assets/skins/skin_bruce_cyber_skill.webp' } },
+    { id: 'skin_elon_mech',       kind: 'skin', price: 1800, icon: '🚀', name: 'Star-Titan Orbital Mech', fighterId: 'elon',       rarity: 'LEGENDARY', desc: 'Elon Musk • SpaceX exo-suit & Mars thruster wings',   color: '#38bdf8', sprites: { idle: 'assets/skins/skin_elon_mech_idle.webp', attack: 'assets/skins/skin_elon_mech_attack.webp', skill: 'assets/skins/skin_elon_mech_skill.webp' } },
+    { id: 'skin_mrbeast_emperor', kind: 'skin', price: 1500, icon: '👑', name: 'Golden Emperor Heist',    fighterId: 'mrbeast',    rarity: 'MYTHIC',    desc: 'MrBeast • Diamond gold blazer, crown & coin vault',   color: '#facc15', sprites: { idle: 'assets/skins/skin_mrbeast_emperor_idle.webp', attack: 'assets/skins/skin_mrbeast_emperor_attack.webp', skill: 'assets/skins/skin_mrbeast_emperor_skill.webp' } },
+    { id: 'skin_speed_racer',     kind: 'skin', price: 1200, icon: '⚡', name: 'Cyber-DJ Hyper Racer',    fighterId: 'ishowspeed', rarity: 'EPIC',      desc: 'IShowSpeed • Holographic racer armor & lightning cleats', color: '#ef4444', sprites: { idle: 'assets/skins/skin_speed_racer_idle.webp', attack: 'assets/skins/skin_speed_racer_attack.webp', skill: 'assets/skins/skin_speed_racer_skill.webp' } },
+    { id: 'skin_einstein_mage',   kind: 'skin', price: 1800, icon: '🌌', name: 'Cosmic Archmage',         fighterId: 'einstein',   rarity: 'LEGENDARY', desc: 'Einstein • Galaxy arcane coat, atom rings & star staff', color: '#a855f7', sprites: { idle: 'assets/skins/skin_einstein_mage_idle.webp', attack: 'assets/skins/skin_einstein_mage_attack.webp', skill: 'assets/skins/skin_einstein_mage_skill.webp' } },
+    { id: 'skin_steven_boss',     kind: 'skin', price: 1600, icon: '🥿', name: 'CEO of Emotional Damage', fighterId: 'stevenhe',   rarity: 'LEGENDARY', desc: 'Steven He • Gold-dragon kingpin coat & crimson mystic slipper', color: '#ef4444', sprites: { idle: 'assets/skins/skin_steven_boss_idle.webp', attack: 'assets/skins/skin_steven_boss_attack.webp', skill: 'assets/skins/skin_steven_boss_skill.webp' } },
+    { id: 'skin_taylor_goddess',  kind: 'skin', price: 1700, icon: '🎸', name: 'Starlight Eras Diva',     fighterId: 'taylor',     rarity: 'MYTHIC',    desc: 'Taylor Swift • Crystalline Valkyrie armor & holo-guitar', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_taylor_goddess_idle.webp', attack: 'assets/skins/skin_taylor_goddess_attack.webp', skill: 'assets/skins/skin_taylor_goddess_skill.webp' } },
+    { id: 'skin_zhuge_cyber',     kind: 'skin', price: 1500, icon: '🌀', name: 'Cyber-Strategist Prime',  fighterId: 'zhugeliang', rarity: 'LEGENDARY', desc: 'Zhuge Liang • Jade-gold holographic hanfu & plasma fan', color: '#10b981', sprites: { idle: 'assets/skins/skin_zhuge_cyber_idle.webp', attack: 'assets/skins/skin_zhuge_cyber_attack.webp', skill: 'assets/skins/skin_zhuge_cyber_skill.webp' } },
+    { id: 'skin_jensen_overlord', kind: 'skin', price: 1600, icon: '🦾', name: 'AI Titan Overlord',       fighterId: 'jensen',     rarity: 'MYTHIC',    desc: 'Jensen Huang • Neon emerald circuit coat & GPU blade wings', color: '#22c55e', sprites: { idle: 'assets/skins/skin_jensen_overlord_idle.webp', attack: 'assets/skins/skin_jensen_overlord_attack.webp', skill: 'assets/skins/skin_jensen_overlord_skill.webp' } },
+    { id: 'skin_beethoven_phantom', kind: 'skin', price: 1300, icon: '🎼', name: 'Phantom Symphony Maestro', fighterId: 'beethoven', rarity: 'EPIC',     desc: 'Beethoven • Midnight conductor cape & spectral gold staves', color: '#f59e0b', sprites: { idle: 'assets/skins/skin_beethoven_phantom_idle.webp', attack: 'assets/skins/skin_beethoven_phantom_attack.webp', skill: 'assets/skins/skin_beethoven_phantom_skill.webp' } },
+    { id: 'skin_libai_immortal',      kind: 'skin', price: 1700, icon: '🌙', name: 'Moonlit Sword Immortal',     fighterId: 'libai',       rarity: 'MYTHIC',    desc: 'Li Bai • Silver-jade celestial xianxia robes & spirit moonblade', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_libai_immortal_idle.webp', attack: 'assets/skins/skin_libai_immortal_attack.webp', skill: 'assets/skins/skin_libai_immortal_skill.webp' } },
+    { id: 'skin_shakespeare_monarch', kind: 'skin', price: 1600, icon: '🎭', name: 'Phantom Globe Monarch',      fighterId: 'shakespeare', rarity: 'LEGENDARY', desc: 'Shakespeare • Crimson theatre mantle, gilded rapier & twin masks', color: '#be123c', sprites: { idle: 'assets/skins/skin_shakespeare_monarch_idle.webp', attack: 'assets/skins/skin_shakespeare_monarch_attack.webp', skill: 'assets/skins/skin_shakespeare_monarch_skill.webp' } },
+    { id: 'skin_jobs_visionary',      kind: 'skin', price: 1650, icon: '💠', name: 'Holographic Visionary Prime', fighterId: 'stevejobs',   rarity: 'MYTHIC',    desc: 'Steve Jobs • Obsidian holo-trenchcoat & crystalline AR orb',      color: '#00e5ff', sprites: { idle: 'assets/skins/skin_jobs_visionary_idle.webp', attack: 'assets/skins/skin_jobs_visionary_attack.webp', skill: 'assets/skins/skin_jobs_visionary_skill.webp' } },
+    { id: 'skin_churchill_dreadnought', kind: 'skin', price: 1500, icon: '🦁', name: 'Iron Lion Dreadnought',     fighterId: 'churchill',   rarity: 'LEGENDARY', desc: 'Churchill • Gilded lion dreadnought plate & V-crest thunder baton', color: '#f59e0b', sprites: { idle: 'assets/skins/skin_churchill_dreadnought_idle.webp', attack: 'assets/skins/skin_churchill_dreadnought_attack.webp', skill: 'assets/skins/skin_churchill_dreadnought_skill.webp' } },
+    { id: 'skin_luther_paladin',      kind: 'skin', price: 1350, icon: '🛡️', name: 'Radiant Cathedral Paladin',  fighterId: 'luther',      rarity: 'EPIC',      desc: 'Martin Luther • Ivory & gold crusade plate & amber scroll halberd', color: '#fbbf24', sprites: { idle: 'assets/skins/skin_luther_paladin_idle.webp', attack: 'assets/skins/skin_luther_paladin_attack.webp', skill: 'assets/skins/skin_luther_paladin_skill.webp' } },
+    { id: 'skin_rene_sovereign',      kind: 'skin', price: 1650, icon: '🎸', name: 'Rockstar Iron-Fist Sovereign', fighterId: 'mrrene',    rarity: 'MYTHIC',    desc: 'Mr. Rene • Midnight-gold rockstar sovereign coat & holographic blue Stratocaster', color: '#38bdf8', sprites: { idle: 'assets/skins/skin_rene_sovereign_idle.webp', attack: 'assets/skins/skin_rene_sovereign_attack.webp', skill: 'assets/skins/skin_rene_sovereign_skill.webp' } },
     { id: 'pet_none',     kind: 'pet',   price: 0,    icon: '—',  name: 'No Companion',       rarity: 'COMMON',    role: 'SOLO STANCE',       gimmickIcon: '—',  gimmickName: 'NO COMPANION',      gimmickShort: 'Battle solo without a tactical sidekick.',                             gimmickMax: 0, tapParticles: ['⚔️'],                 cheerQuote: '',                 desc: 'Fight solo without a sidekick',     color: '#64748b' },
-    { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   rarity: 'RARE',      role: 'TACTICAL SCANNER',  gimmickIcon: '🎯', gimmickName: 'TARGET SCANNER',    gimmickShort: 'Every 3rd Q: laser removes 1 wrong choice.',                           gimmickMax: 3, tapParticles: ['◎', '📡', '⚡', '✦'], cheerQuote: 'TARGET LOCKED!',   desc: 'Radar cone + auto-eliminates wrong answers', color: '#00e5ff', sprites: { idle: 'assets/pets/pet_drone_idle.png', cheer: 'assets/pets/pet_drone_cheer.png' } },
-    { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   rarity: 'RARE',      role: 'FORTUNE GAMBLER',   gimmickIcon: '🪙', gimmickName: 'KOBAN JACKPOT',     gimmickShort: '3-Streak: random +5 HP / +15% ⚡ / +8 DMG (+15% Match Coins).',         gimmickMax: 3, tapParticles: ['🪙', '✨', '💰', '★'], cheerQuote: 'JACKPOT!!',       desc: 'Waves a gold Koban for random jackpots & coins', color: '#facc15', sprites: { idle: 'assets/pets/pet_cat_idle.png', cheer: 'assets/pets/pet_cat_cheer.png' } },
-    { id: 'pet_note',     kind: 'pet',   price: 600,  icon: '🎵', name: 'Symphony Sprite',    rarity: 'EPIC',      role: 'RHYTHM HEALER',     gimmickIcon: '♫',  gimmickName: 'HARMONIC CHORD',    gimmickShort: '3 Fast Hits (<5s): heals +6 HP & +12% ⚡ Chakra.',                     gimmickMax: 3, tapParticles: ['♪', '♫', '♬', '✦'],   cheerQuote: 'CRESCENDO!',       desc: 'Stacks tempo chords into burst team heals', color: '#f472b6', sprites: { idle: 'assets/pets/pet_note_idle.png', cheer: 'assets/pets/pet_note_cheer.png' } },
-    { id: 'pet_owl',      kind: 'pet',   price: 680,  icon: '🦉', name: 'Einstein Spark Owl', rarity: 'EPIC',      role: 'TIME SCHOLAR',      gimmickIcon: '⏳', gimmickName: 'RELATIVITY REWIND', gimmickShort: '+2.5s Q Timer + blocks 1st miss/round (saves streak!).',                gimmickMax: 1, tapParticles: ['E=mc²', '⏳', 'π', '✦'], cheerQuote: 'TIME REWIND!',   desc: 'Orbits astrolabe rings & rewinds your first mistake', color: '#a855f7', sprites: { idle: 'assets/pets/pet_owl_idle.png', cheer: 'assets/pets/pet_owl_cheer.png' } },
-    { id: 'pet_fox',      kind: 'pet',   price: 850,  icon: '🦊', name: 'Lightning Kitsune',  rarity: 'LEGENDARY', role: 'SPEED ASSASSIN',    gimmickIcon: '⚡', gimmickName: 'BLINK STRIKE',      gimmickShort: 'Fast Hit (<4s): blinks to enemy for +5 DMG & +5% ⚡ steal.',          gimmickMax: 1, tapParticles: ['⚡', '🦊', '✦', '💨'], cheerQuote: 'BLINK STRIKE!',   desc: 'Teleports at lightning speed on quick answers', color: '#38bdf8', sprites: { idle: 'assets/pets/pet_fox_idle.png', cheer: 'assets/pets/pet_fox_cheer.png' } },
-    { id: 'pet_dragon',   kind: 'pet',   price: 1100, icon: '🐉', name: 'Pocket Dragon',      rarity: 'MYTHIC',    role: 'INFERNO FINISHER',  gimmickIcon: '🔥', gimmickName: 'EMBER BREATH',      gimmickShort: '3 Corrects: shield-piercing Fireball (+10 Burn DMG).',                 gimmickMax: 3, tapParticles: ['🔥', '💥', '✨', '☄️'], cheerQuote: 'STORM ROAR!',    desc: 'Orbits 3 live fireballs into a scorching blast', color: '#f97316', sprites: { idle: 'assets/pets/pet_dragon_idle.png', cheer: 'assets/pets/pet_dragon_cheer.png' } },
+    { id: 'pet_drone',    kind: 'pet',   price: 450,  icon: '🤖', name: 'Cyber Mini-Drone',   rarity: 'RARE',      role: 'TACTICAL SCANNER',  gimmickIcon: '🎯', gimmickName: 'TARGET SCANNER',    gimmickShort: 'Every 3rd Q: laser removes 1 wrong choice.',                           gimmickMax: 3, tapParticles: ['◎', '📡', '⚡', '✦'], cheerQuote: 'TARGET LOCKED!',   desc: 'Radar cone + auto-eliminates wrong answers', color: '#00e5ff', sprites: { idle: 'assets/pets/pet_drone_idle.webp', cheer: 'assets/pets/pet_drone_cheer.webp' } },
+    { id: 'pet_cat',      kind: 'pet',   price: 550,  icon: '🐱', name: 'Lucky Maneki Cat',   rarity: 'RARE',      role: 'FORTUNE GAMBLER',   gimmickIcon: '🪙', gimmickName: 'KOBAN JACKPOT',     gimmickShort: '3-Streak: random +5 HP / +15% ⚡ / +8 DMG (+15% Match Coins).',         gimmickMax: 3, tapParticles: ['🪙', '✨', '💰', '★'], cheerQuote: 'JACKPOT!!',       desc: 'Waves a gold Koban for random jackpots & coins', color: '#facc15', sprites: { idle: 'assets/pets/pet_cat_idle.webp', cheer: 'assets/pets/pet_cat_cheer.webp' } },
+    { id: 'pet_note',     kind: 'pet',   price: 600,  icon: '🎵', name: 'Symphony Sprite',    rarity: 'EPIC',      role: 'RHYTHM HEALER',     gimmickIcon: '♫',  gimmickName: 'HARMONIC CHORD',    gimmickShort: '3 Fast Hits (<5s): heals +6 HP & +12% ⚡ Chakra.',                     gimmickMax: 3, tapParticles: ['♪', '♫', '♬', '✦'],   cheerQuote: 'CRESCENDO!',       desc: 'Stacks tempo chords into burst team heals', color: '#f472b6', sprites: { idle: 'assets/pets/pet_note_idle.webp', cheer: 'assets/pets/pet_note_cheer.webp' } },
+    { id: 'pet_owl',      kind: 'pet',   price: 680,  icon: '🦉', name: 'Einstein Spark Owl', rarity: 'EPIC',      role: 'TIME SCHOLAR',      gimmickIcon: '⏳', gimmickName: 'RELATIVITY REWIND', gimmickShort: '+2.5s Q Timer + blocks 1st miss/round (saves streak!).',                gimmickMax: 1, tapParticles: ['E=mc²', '⏳', 'π', '✦'], cheerQuote: 'TIME REWIND!',   desc: 'Orbits astrolabe rings & rewinds your first mistake', color: '#a855f7', sprites: { idle: 'assets/pets/pet_owl_idle.webp', cheer: 'assets/pets/pet_owl_cheer.webp' } },
+    { id: 'pet_fox',      kind: 'pet',   price: 850,  icon: '🦊', name: 'Lightning Kitsune',  rarity: 'LEGENDARY', role: 'SPEED ASSASSIN',    gimmickIcon: '⚡', gimmickName: 'BLINK STRIKE',      gimmickShort: 'Fast Hit (<4s): blinks to enemy for +5 DMG & +5% ⚡ steal.',          gimmickMax: 1, tapParticles: ['⚡', '🦊', '✦', '💨'], cheerQuote: 'BLINK STRIKE!',   desc: 'Teleports at lightning speed on quick answers', color: '#38bdf8', sprites: { idle: 'assets/pets/pet_fox_idle.webp', cheer: 'assets/pets/pet_fox_cheer.webp' } },
+    { id: 'pet_dragon',   kind: 'pet',   price: 1100, icon: '🐉', name: 'Pocket Dragon',      rarity: 'MYTHIC',    role: 'INFERNO FINISHER',  gimmickIcon: '🔥', gimmickName: 'EMBER BREATH',      gimmickShort: '3 Corrects: shield-piercing Fireball (+10 Burn DMG).',                 gimmickMax: 3, tapParticles: ['🔥', '💥', '✨', '☄️'], cheerQuote: 'STORM ROAR!',    desc: 'Orbits 3 live fireballs into a scorching blast', color: '#f97316', sprites: { idle: 'assets/pets/pet_dragon_idle.webp', cheer: 'assets/pets/pet_dragon_cheer.webp' } },
     { id: 'fin_classic',  kind: 'finisher', price: 0,    icon: '💥', name: 'Classic K.O.',        desc: 'Standard arcade knockout splash',   color: '#ffd23f', banner: 'K.O.!' },
     { id: 'fin_emotional',kind: 'finisher', price: 450,  icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
     { id: 'fin_aplus',    kind: 'finisher', price: 580,  icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
@@ -1630,11 +1630,11 @@ QF.BOSSES = [
     special: 'fog',
     color: '#f59e0b',
     glow: '#fde047',
-    sprite: 'assets/bosses/tense_rex.png',
+    sprite: 'assets/bosses/tense_rex.webp',
     sprites: {
-      idle: 'assets/bosses/tense_rex.png',
-      attack: 'assets/bosses/tense_rex_attack.png',
-      ko: 'assets/bosses/tense_rex_ko.png'
+      idle: 'assets/bosses/tense_rex.webp',
+      attack: 'assets/bosses/tense_rex_attack.webp',
+      ko: 'assets/bosses/tense_rex_ko.webp'
     },
     quotes: [
       'Always keep "did + base verb" — ROAR!',
@@ -1658,11 +1658,11 @@ QF.BOSSES = [
     special: 'shield_fog',
     color: '#eab308',
     glow: '#22d3ee',
-    sprite: 'assets/bosses/cleopatra.png',
+    sprite: 'assets/bosses/cleopatra.webp',
     sprites: {
-      idle: 'assets/bosses/cleopatra.png',
-      attack: 'assets/bosses/cleopatra_attack.png',
-      ko: 'assets/bosses/cleopatra_ko.png'
+      idle: 'assets/bosses/cleopatra.webp',
+      attack: 'assets/bosses/cleopatra_attack.webp',
+      ko: 'assets/bosses/cleopatra_ko.webp'
     },
     quotes: [
       'I mastered nine languages — show me your English!',
@@ -1686,11 +1686,11 @@ QF.BOSSES = [
     special: 'overclock',
     color: '#38bdf8',
     glow: '#a78bfa',
-    sprite: 'assets/bosses/tesla.png',
+    sprite: 'assets/bosses/tesla.webp',
     sprites: {
-      idle: 'assets/bosses/tesla.png',
-      attack: 'assets/bosses/tesla_attack.png',
-      ko: 'assets/bosses/tesla_ko.png'
+      idle: 'assets/bosses/tesla.webp',
+      attack: 'assets/bosses/tesla_attack.webp',
+      ko: 'assets/bosses/tesla_ko.webp'
     },
     quotes: [
       'My Alternating Current lights the whole world!',
@@ -1714,11 +1714,11 @@ QF.BOSSES = [
     special: 'hydra_beam',
     color: '#8b5cf6',
     glow: '#f472b6',
-    sprite: 'assets/bosses/equation_hydra.png',
+    sprite: 'assets/bosses/equation_hydra.webp',
     sprites: {
-      idle: 'assets/bosses/equation_hydra.png',
-      attack: 'assets/bosses/equation_hydra_attack.png',
-      ko: 'assets/bosses/equation_hydra_ko.png'
+      idle: 'assets/bosses/equation_hydra.webp',
+      attack: 'assets/bosses/equation_hydra_attack.webp',
+      ko: 'assets/bosses/equation_hydra_ko.webp'
     },
     quotes: [
       'Three heads: Arithmetic, Algebra, Geometry!',
@@ -1803,8 +1803,8 @@ QF.STORY_CHAPTERS = [
       special: 'roar',
       color: '#f59e0b',
       glow: '#f97316',
-      sprite: 'assets/bosses/minion_raptor.png',
-      sprites: { idle: 'assets/bosses/minion_raptor.png', attack: 'assets/bosses/minion_raptor.png', ko: 'assets/bosses/minion_raptor.png' },
+      sprite: 'assets/bosses/minion_raptor.webp',
+      sprites: { idle: 'assets/bosses/minion_raptor.webp', attack: 'assets/bosses/minion_raptor.webp', ko: 'assets/bosses/minion_raptor.webp' },
       quotes: ['TICK-TOCK! Past or Present?!', 'My gears lock every lazy verb!', 'Chomp through the broken clock!']
     },
     introDialog: [
@@ -1958,8 +1958,8 @@ QF.STORY_CHAPTERS = [
       special: 'shield_fog',
       color: '#eab308',
       glow: '#22d3ee',
-      sprite: 'assets/bosses/minion_sphinx.png',
-      sprites: { idle: 'assets/bosses/minion_sphinx.png', attack: 'assets/bosses/minion_sphinx.png', ko: 'assets/bosses/minion_sphinx.png' },
+      sprite: 'assets/bosses/minion_sphinx.webp',
+      sprites: { idle: 'assets/bosses/minion_sphinx.webp', attack: 'assets/bosses/minion_sphinx.webp', ko: 'assets/bosses/minion_sphinx.webp' },
       quotes: ['Solve the riddle of the Nile scrolls!', 'The golden sands hide every careless tense!', 'Show the wisdom of nine languages!']
     },
     introDialog: [
@@ -2112,8 +2112,8 @@ QF.STORY_CHAPTERS = [
       special: 'overclock',
       color: '#38bdf8',
       glow: '#a78bfa',
-      sprite: 'assets/bosses/minion_automaton.png',
-      sprites: { idle: 'assets/bosses/minion_automaton.png', attack: 'assets/bosses/minion_automaton.png', ko: 'assets/bosses/minion_automaton.png' },
+      sprite: 'assets/bosses/minion_automaton.webp',
+      sprites: { idle: 'assets/bosses/minion_automaton.webp', attack: 'assets/bosses/minion_automaton.webp', ko: 'assets/bosses/minion_automaton.webp' },
       quotes: ['60 Hz overdrive initialized!', 'Copper coils detect hesitation!', 'Prove your circuit speed!']
     },
     introDialog: [
@@ -2266,8 +2266,8 @@ QF.STORY_CHAPTERS = [
       special: 'hydra_beam',
       color: '#a855f7',
       glow: '#f472b6',
-      sprite: 'assets/bosses/minion_fractal.png',
-      sprites: { idle: 'assets/bosses/minion_fractal.png', attack: 'assets/bosses/minion_fractal.png', ko: 'assets/bosses/minion_fractal.png' },
+      sprite: 'assets/bosses/minion_fractal.webp',
+      sprites: { idle: 'assets/bosses/minion_fractal.webp', attack: 'assets/bosses/minion_fractal.webp', ko: 'assets/bosses/minion_fractal.webp' },
       quotes: ['Triangles within infinity!', 'Can words outbalance pure Pi?!', 'Watch the void fold!']
     },
     introDialog: [
