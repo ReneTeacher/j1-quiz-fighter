@@ -1048,6 +1048,74 @@ QF.FIGHTERS = [
     callouts: ['Discipline first!', 'WHO IS SLEEPING?!', 'THROAT-BASS DROP!'],
     skillCallout: 'BOOM-TSK-GRRR!! WAKE UP, EVERY FLOOR CAN HEAR ME!',
     stats: { hp: 82, atk: 91, spd: 95 }
+  },
+  {
+    id: 'mrbryan',
+    name: 'MR. BRYAN',
+    short: 'MR. BRYAN',
+    seal: 'BR',
+    element: 'DREAM WAND',
+    archetype: 'trick',
+    unlockItemId: 'hero_mrbryan',
+    hpMult: 0.96,
+    atkMult: 1.03,
+    spdBonusMult: 1.32,
+    chakraMult: 1.16,
+    superDmg: 30,
+    lockoutMult: 0.95,
+    passiveIcon: '💤',
+    passiveName: 'WANNA SLEEP',
+    passiveDesc: 'Every 3rd hit hexes rival drowsy (-2s clock & +50% 🛡️ Guard)!',
+    title: 'Mr. Bryan Wanna Sleep',
+    color: '#ec4899',
+    accent: '#f472b6',
+    glow: '#f9a8d4',
+    facePos: '39% 11%',
+    faceSize: '255%',
+    faceX: '39%',
+    faceY: '10%',
+    faceZoom: '400%',
+    awakenFaceX: '51%',
+    awakenFaceY: '33%',
+    awakenFaceZoom: '410%',
+    sprites: {
+      idle: 'assets/characters/mrbryan_idle.png',
+      attack: 'assets/characters/mrbryan_attack.png',
+      skill: 'assets/characters/mrbryan_skill.png',
+      hit: 'assets/characters/mrbryan_hit.png',
+      awakened: 'assets/characters/mrbryan_awakened.png',
+      guard: 'assets/characters/mrbryan_guard.png',
+      super: 'assets/characters/mrbryan_super.png',
+      victory: 'assets/characters/mrbryan_victory.png'
+    },
+    awaken: {
+      name: 'ADULT NEN: HAIR PIERCE',
+      short: 'ADULT NEN',
+      kind: 'domain_bryan',
+      type: 'domain',
+      duration: 15,
+      callout: 'MR. BRYAN WANNA SLEEP... SO I WILL END THIS RIGHT NOW!!',
+      desc: 'Adult Nen Form • Hair Pierces HP Bar! 1.35× Nen Crit & Guard Pierce!',
+      color: '#be185d',
+      glow: '#f472b6',
+      badge: '⚡ NEN FORM'
+    },
+    attackName: 'YAU SAU WAND BLAST',
+    attackDesc: 'Sakura-pink winged wand beam & sparkling star feathers',
+    skillName: 'GOOD GA! SLEEPY HEX',
+    skillIcon: '🪄',
+    skillShort: 'GOOD GA HEX',
+    skillDesc: 'Wand Trick: Fog-Blinds Rival Choices, +65% Guard & +15% Chakra',
+    skillType: 'bryan_sleep_trick',
+    superName: 'YAU SAU!! STAR SEAL',
+    superIcon: '🌟',
+    superShort: 'STAR SEAL',
+    superDesc: 'Giant pink winged sealing circle blasts the arena with starlight feathers!',
+    quote: "Mr. Bryan wanna sleep... let's finish this fast! Good ga!",
+    winQuote: 'Yau nei yau ngo!! Now Mr. Bryan can finally go to sleep!',
+    callouts: ['YAU SAU!!', 'Yau sau ah!!', 'Good ga!!'],
+    skillCallout: 'Good ga!! Catch this sleepy wand trick!',
+    stats: { hp: 81, atk: 90, spd: 96 }
   }
 ];
 
@@ -1178,7 +1246,8 @@ QF.PROGRESSION = {
     { id: 'frame_hextech', kind: 'frame', price: 650,  icon: '💠', name: 'Hextech Cyan Frame',    desc: 'Glowing cyber ring (or Pass Lv.2!)', color: '#00e5ff' },
     { id: 'frame_dragon',  kind: 'frame', price: 950,  icon: '🐉', name: 'Imperial Dragon Frame', desc: 'Golden crest aura (or Pass Lv.4!)', color: '#facc15' },
     { id: 'frame_mythic',  kind: 'frame', price: 1400, icon: '👑', name: 'Mythic Cosmic Crown',   desc: 'Prismatic crown border (or Pass Lv.5!)', color: '#c084fc' },
-    { id: 'hero_mrrene',   kind: 'hero',  price: 0,    icon: '🎸', fighterId: 'mrrene', rarity: 'MYTHIC', name: 'MR. RENE', desc: 'The Iron-Fist Jester Sensei — Unlock FREE via 2 Fun Tasks!', color: '#2563eb' }
+    { id: 'hero_mrrene',   kind: 'hero',  price: 0,    icon: '🎸', fighterId: 'mrrene',  rarity: 'MYTHIC', name: 'MR. RENE',  desc: 'The Iron-Fist Jester Sensei — Unlock FREE via 2 Fun Tasks!', color: '#2563eb' },
+    { id: 'hero_mrbryan',  kind: 'hero',  price: 0,    icon: '🪄', fighterId: 'mrbryan', rarity: 'MYTHIC', name: 'MR. BRYAN', desc: 'Mr. Bryan Wanna Sleep — Complete 1 Boss Raid to Unlock FREE!', color: '#ec4899' }
   ],
   HERO_UNLOCKS: [
     {
@@ -1230,6 +1299,14 @@ QF.PROGRESSION = {
           answer: 1
         }
       ]
+    },
+    {
+      fighterId: 'mrbryan',
+      itemId: 'hero_mrbryan',
+      mode: 'boss_raid',
+      bossClearsTarget: 1,
+      taskLabel: 'Complete 1 Boss Raid',
+      taskDesc: 'Defeat any Raid Boss once in Boss Raid mode to light up the Free Unlock button!'
     }
   ],
   STORM_PASS_TIERS: [

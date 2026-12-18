@@ -131,9 +131,25 @@ QF.Net = (() => {
   function hasUnclaimedRewards() {
     if (!account) return false;
     if (account.canClaimDaily) return true;
-    const defs = (window.QF && window.QF.PROGRESSION && window.QF.PROGRESSION.DAILY_MISSIONS) || [];
+    const prog = (window.QF && window.QF.PROGRESSION) || {};
+    const defs = prog.DAILY_MISSIONS || [];
     const ms = account.missions || {};
-    return defs.some(d => ms[d.id] && !ms[d.id].claimed && (ms[d.id].progress || 0) >= d.target);
+    if (defs.some(d => ms[d.id] && !ms[d.id].claimed && (ms[d.id].progress || 0) >= d.target)) return true;
+    if (!account.isTeacher) {
+      const owned = Array.isArray(account.ownedItems) ? account.ownedItems : [];
+      const heroUnlocks = prog.HERO_UNLOCKS || [];
+      const bossClears = Math.max(0, Number(account.stats && account.stats.bossClears) || 0);
+      const correctTotal = Math.max(0, Number(account.stats && account.stats.correct) || 0);
+      const hq = account.heroQuizzes || {};
+      const heroReady = heroUnlocks.some(u => {
+        if (!u || owned.includes(u.itemId)) return false;
+        if (u.mode === 'boss_raid') return bossClears >= Math.max(1, Number(u.bossClearsTarget) || 1);
+        const passed = Boolean(hq[u.fighterId] && hq[u.fighterId].passed);
+        return correctTotal >= Math.max(1, Number(u.grammarTarget) || 10) && passed;
+      });
+      if (heroReady) return true;
+    }
+    return false;
   }
 
   const UNSAFE_NAME_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
@@ -1396,11 +1412,22 @@ QF.Net = (() => {
     if (!def) return;
     if (!Array.isArray(account.ownedItems)) account.ownedItems = [];
     if (account.ownedItems.includes(def.itemId)) return;
-    const correctTotal = Math.max(0, Number(account.stats && account.stats.correct) || 0);
-    const quizPassed = Boolean(account.heroQuizzes && account.heroQuizzes[heroId] && account.heroQuizzes[heroId].passed);
-    if (!account.isTeacher && (correctTotal < def.grammarTarget || !quizPassed)) {
-      emit({ t: 'auth_err', message: `Need ${def.grammarTarget} grammar Qs & 5/5 Hero Quiz!` });
-      return;
+    if (!account.isTeacher) {
+      if (def.mode === 'boss_raid') {
+        const bossClears = Math.max(0, Number(account.stats && account.stats.bossClears) || 0);
+        const target = Math.max(1, Number(def.bossClearsTarget) || 1);
+        if (bossClears < target) {
+          emit({ t: 'auth_err', message: `Complete ${target} Boss Raid first (${bossClears}/${target})!` });
+          return;
+        }
+      } else {
+        const correctTotal = Math.max(0, Number(account.stats && account.stats.correct) || 0);
+        const quizPassed = Boolean(account.heroQuizzes && account.heroQuizzes[heroId] && account.heroQuizzes[heroId].passed);
+        if (correctTotal < def.grammarTarget || !quizPassed) {
+          emit({ t: 'auth_err', message: `Need ${def.grammarTarget} grammar Qs & 5/5 Hero Quiz!` });
+          return;
+        }
+      }
     }
     account.ownedItems.push(def.itemId);
     account.xp = (account.xp || 0) + 50;
@@ -1454,6 +1481,7 @@ QF.Net = (() => {
       if (account.stats) {
         account.stats.matches = (account.stats.matches || 0) + 1;
         if (summary.won) account.stats.wins = (account.stats.wins || 0) + 1;
+        if (summary.bossCleared) account.stats.bossClears = (account.stats.bossClears || 0) + 1;
         account.stats.correct = (account.stats.correct || 0) + (Number(summary.correct) || 0);
       }
       if (summary.fighterId) {

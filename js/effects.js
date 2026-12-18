@@ -538,6 +538,7 @@ QF.Effects = (() => {
       side,
       fighter,
       spriteImg,
+      isAwaken: true,
       eyebrow: aw.type === 'domain' ? 'DOMAIN EXPANSION // REALM UNLEASHED' : 'ARMOR OVERDRIVE // FULL TRANSFORMATION',
       title: aw.name || fighter.superName,
       subtitle: aw.callout || fighter.quote || '',
@@ -1498,6 +1499,107 @@ QF.Effects = (() => {
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#dc2626';
         ctx.fillText('A+ ONLY!', 0, -2);
+      } else if (inv.kind === 'wand_sparkle') {
+        const k = Math.min(1, t / inv.hitAt);
+        const px = inv.fromX + (inv.toX - inv.fromX) * k;
+        const py = inv.fromY + (inv.toY - inv.fromY) * k - Math.sin(k * Math.PI) * 26;
+        const dir = inv.toX >= inv.fromX ? 1 : -1;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const trailGrad = ctx.createLinearGradient(inv.fromX, inv.fromY, px, py);
+        trailGrad.addColorStop(0, 'rgba(244, 114, 182, 0)');
+        trailGrad.addColorStop(0.65, 'rgba(236, 72, 153, 0.72)');
+        trailGrad.addColorStop(1, 'rgba(253, 224, 71, 0.95)');
+        ctx.strokeStyle = trailGrad;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(inv.fromX, inv.fromY);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+        ctx.restore();
+        for (let f = 0; f < 3; f++) {
+          const fk = Math.max(0, k - f * 0.11);
+          const fx = inv.fromX + (inv.toX - inv.fromX) * fk;
+          const fy = inv.fromY + (inv.toY - inv.fromY) * fk + Math.sin(t * 14 + f * 2.1) * 14;
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(t * 6 + f);
+          ctx.fillStyle = f % 2 === 0 ? '#ffffff' : '#fbcfe8';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 10, 3.8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.translate(px, py);
+        ctx.rotate(t * 8 * dir);
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#ec4899';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let s = 0; s < 8; s++) {
+          const r = s % 2 === 0 ? 22 : 8;
+          const a = (s / 8) * Math.PI * 2;
+          if (s === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (inv.kind === 'wand_super') {
+        const bx = inv.toX;
+        const by = inv.toY;
+        const topY = arenaTopY;
+        const botY = arenaBotY;
+        ctx.save();
+        ctx.translate(bx, botY - 12);
+        ctx.scale(1, 0.36);
+        ctx.rotate(t * 3.8);
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.92)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 74, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let p = 0; p <= 5; p++) {
+          const a = (p * 4 * Math.PI) / 5 - Math.PI / 2;
+          const sx = Math.cos(a) * 66;
+          const sy = Math.sin(a) * 66;
+          if (p === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const beamW = 54 + Math.sin(t * 20) * 10;
+        const bg = ctx.createLinearGradient(bx - beamW, 0, bx + beamW, 0);
+        bg.addColorStop(0, 'rgba(236, 72, 153, 0)');
+        bg.addColorStop(0.35, 'rgba(244, 114, 182, 0.72)');
+        bg.addColorStop(0.5, 'rgba(255, 250, 220, 0.95)');
+        bg.addColorStop(0.65, 'rgba(244, 114, 182, 0.72)');
+        bg.addColorStop(1, 'rgba(236, 72, 153, 0)');
+        ctx.fillStyle = bg;
+        ctx.fillRect(bx - beamW, topY, beamW * 2, botY - topY);
+        ctx.restore();
+        for (let n = 0; n < 6; n++) {
+          const a = t * 5 + (n * Math.PI) / 3;
+          const fx = bx + Math.cos(a) * 58;
+          const fy = by + Math.sin(a) * 32 - Math.abs(Math.sin(t * 4 + n)) * 28;
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.rotate(a + 0.5);
+          ctx.fillStyle = n % 2 === 0 ? '#ffffff' : '#fde047';
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 12, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       } else if (inv.kind === 'speed_comet' || inv.kind === 'speed_siuuu') {
         const k = Math.min(1, t / inv.hitAt);
         const px = inv.fromX + (inv.toX - inv.fromX) * k;
@@ -1895,7 +1997,10 @@ QF.Effects = (() => {
         const drawH = bandH * 2.55;
         const drawW = drawH * aspect;
         const px = cutin.side === 0 ? w * 0.21 * slide : w - w * 0.21 * slide;
-        const facePct = Math.max(6, Math.min(26, parseFloat(cutin.fighter.faceY) || 12));
+        const rawFaceY = (cutin.isAwaken && cutin.fighter.awakenFaceY)
+          ? parseFloat(cutin.fighter.awakenFaceY)
+          : (parseFloat(cutin.fighter.faceY) || 12);
+        const facePct = Math.max(6, Math.min(42, rawFaceY));
         const eyeAnchorY = bandY + bandH * 0.44 - drawH * (facePct / 100) - drawH * 0.05;
         ctx.save();
         ctx.translate(px, eyeAnchorY);

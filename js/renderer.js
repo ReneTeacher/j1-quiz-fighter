@@ -1021,6 +1021,31 @@ QF.Renderer = (() => {
         ctx.fillRect(-7, -9, 14, 18);
         ctx.restore();
       }
+    } else if (kind === 'domain_bryan') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(24, 6, 36, 0.90)');
+      grad.addColorStop(0.52, 'rgba(157, 23, 77, 0.68)');
+      grad.addColorStop(1, 'rgba(15, 7, 28, 0.90)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.42)';
+      ctx.lineWidth = 2.6;
+      for (let tIdx = 0; tIdx < 5; tIdx++) {
+        const tx = x0 + ((tIdx + 0.5) / 5) * (x1 - x0);
+        ctx.beginPath();
+        ctx.moveTo(tx, h);
+        ctx.lineTo(tx + Math.sin(time * 8 + tIdx) * 18, topY + availH * 0.45);
+        ctx.lineTo(tx - Math.cos(time * 10 + tIdx) * 14, topY);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(251, 207, 232, 0.58)';
+      for (let p = 0; p < 6; p++) {
+        const px = x0 + ((p * 89 + time * 42) % Math.max(40, x1 - x0));
+        const py = topY + ((p * 53 + time * 26) % Math.max(40, availH));
+        ctx.beginPath();
+        ctx.ellipse(px, py, 5, 2.5, time * 2 + p, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.restore();
@@ -1465,7 +1490,7 @@ QF.Renderer = (() => {
     if (showAura) {
       const auraKey = (fighter.id === 'elon' || fighter.id === 'jensen' || fighter.id === 'libai' || fighter.id === 'einstein' || fighter.id === 'stevejobs' || fighter.id === 'zhugeliang')
         ? 'aura_electric_cyan'
-        : (fighter.id === 'shakespeare' || fighter.id === 'taylor' || fighter.id === 'stevenhe')
+        : (fighter.id === 'shakespeare' || fighter.id === 'taylor' || fighter.id === 'stevenhe' || fighter.id === 'mrbryan')
           ? 'aura_domain_crimson'
           : 'aura_flame_gold';
       const intensity = actor.awakened ? 1.0 : actor.superReady ? 0.85 : 0.45;
@@ -1553,6 +1578,52 @@ QF.Renderer = (() => {
           ctx.arc(0, 4, 3, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
+        }
+        ctx.restore();
+      } else if (fighter.id === 'mrbryan') {
+        // Hunter x Hunter Adult Gon towering jet-black hair column piercing straight up off the top of the arena!
+        const hairX = sx - facing * drawW * 0.03;
+        const headTopY = sy - drawH * 0.94;
+        const baseW = Math.max(22, drawW * 0.24);
+        const topW = Math.max(10, baseW * 0.46);
+        const pulseX = Math.sin(time * 19) * 1.6;
+        ctx.save();
+        const midY = Math.max(0, headTopY - 80);
+        const hairGrad = ctx.createLinearGradient(hairX, headTopY, hairX, -24);
+        hairGrad.addColorStop(0, 'rgba(9, 9, 14, 0.96)');
+        hairGrad.addColorStop(0.55, 'rgba(15, 10, 24, 0.82)');
+        hairGrad.addColorStop(1, 'rgba(24, 8, 30, 0.68)');
+        ctx.fillStyle = hairGrad;
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.78)';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#ec4899';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.moveTo(hairX - baseW * 0.55, headTopY);
+        ctx.lineTo(hairX - baseW * 0.44, midY);
+        ctx.lineTo(hairX - topW * 0.52 + pulseX, -24);
+        ctx.lineTo(hairX + topW * 0.52 + pulseX, -24);
+        ctx.lineTo(hairX + baseW * 0.44, midY);
+        ctx.lineTo(hairX + baseW * 0.55, headTopY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = 'rgba(251, 207, 232, 0.78)';
+        ctx.lineWidth = 2;
+        for (let bolt = 0; bolt < 3; bolt++) {
+          const offset = (bolt - 1) * (baseW * 0.34);
+          ctx.beginPath();
+          ctx.moveTo(hairX + offset, headTopY);
+          const steps = 6;
+          for (let st = 1; st <= steps; st++) {
+            const k = st / steps;
+            const yPos = headTopY * (1 - k) - 18 * k;
+            const jit = Math.sin(time * 24 + st * 2.3 + bolt * 1.9) * (9 - k * 3);
+            ctx.lineTo(hairX + offset * (1 - k * 0.45) + jit, yPos);
+          }
+          ctx.stroke();
         }
         ctx.restore();
       }

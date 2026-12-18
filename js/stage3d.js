@@ -19,6 +19,7 @@ QF.Stage3D = (() => {
     zhugeliang:     { label: 'RED CLIFFS STRATEGIST PAVILION', img: 'assets/worlds/world_zhugeliang.jpg',     ambient: 'leaves',    rim: '#34d399', glow: 'rgba(16, 185, 129, 0.14)' },
     stevenhe:       { label: 'EMOTIONAL DAMAGE DOJO',          img: 'assets/worlds/world_stevenhe.jpg',       ambient: 'leaves',    rim: '#ef4444', glow: 'rgba(239, 68, 68, 0.15)' },
     mrrene:         { label: 'HALL OF DISCIPLINE & SYMPHONY',  img: 'assets/worlds/world_mrrene.jpg',         ambient: 'sparks',    rim: '#38bdf8', glow: 'rgba(56, 189, 248, 0.24)' },
+    mrbryan:        { label: 'DREAMY WAND & NEN SANCTUARY',    img: 'assets/worlds/world_mrbryan.jpg',        ambient: 'petals',    rim: '#f472b6', glow: 'rgba(236, 72, 153, 0.24)' },
     tense_rex:      { label: 'JURASSIC CLOCKWORK VOLCANO',     img: 'assets/worlds/world_tense_rex.jpg',      ambient: 'embers',    rim: '#f97316', glow: 'rgba(239, 68, 68, 0.18)' },
     cleopatra:      { label: 'PYRAMIDS OF GIZA & NILE TEMPLE', img: 'assets/worlds/world_cleopatra.jpg',      ambient: 'stars',     rim: '#facc15', glow: 'rgba(250, 204, 21, 0.16)' },
     tesla:          { label: 'WARDENCLYFFE LIGHTNING TOWER',   img: 'assets/worlds/world_tesla.jpg',          ambient: 'lightning', rim: '#38bdf8', glow: 'rgba(56, 189, 248, 0.18)' },

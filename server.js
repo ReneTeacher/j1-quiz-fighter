@@ -103,7 +103,8 @@ const SHOP_ITEMS = [
   { id: 'frame_hextech', kind: 'frame', price: 650,  name: 'Hextech Cyan Frame' },
   { id: 'frame_dragon',  kind: 'frame', price: 950,  name: 'Imperial Dragon Frame' },
   { id: 'frame_mythic',  kind: 'frame', price: 1400, name: 'Mythic Cosmic Crown' },
-  { id: 'hero_mrrene',   kind: 'hero',  price: 0,    fighterId: 'mrrene', name: 'MR. RENE' }
+  { id: 'hero_mrrene',   kind: 'hero',  price: 0,    fighterId: 'mrrene',  name: 'MR. RENE' },
+  { id: 'hero_mrbryan',  kind: 'hero',  price: 0,    fighterId: 'mrbryan', name: 'MR. BRYAN' }
 ];
 
 const HERO_UNLOCK_DEFS = {
@@ -111,6 +112,11 @@ const HERO_UNLOCK_DEFS = {
     itemId: 'hero_mrrene',
     grammarTarget: 10,
     answers: [1, 1, 0, 2, 1]
+  },
+  mrbryan: {
+    itemId: 'hero_mrbryan',
+    mode: 'boss_raid',
+    bossClearsTarget: 1
   }
 };
 
@@ -2264,7 +2270,7 @@ function handleWsMessage(client, rawText) {
     }
     const heroId = String(msg.heroId || '').trim().toLowerCase();
     const def = HERO_UNLOCK_DEFS[heroId];
-    if (!def) return;
+    if (!def || !Array.isArray(def.answers)) return;
     const rawAns = Array.isArray(msg.answers) ? msg.answers : [];
     const correctFlags = def.answers.map((expected, idx) => Number(rawAns[idx]) === expected);
     const score = correctFlags.filter(Boolean).length;
@@ -2309,14 +2315,28 @@ function handleWsMessage(client, rawText) {
       sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user), message: 'Hero already unlocked!' });
       return;
     }
-    const correctTotal = Math.max(0, Number(user.stats && user.stats.correct) || 0);
-    const quizPassed = Boolean(user.heroQuizzes && user.heroQuizzes[heroId] && user.heroQuizzes[heroId].passed);
-    if (user.role !== 'teacher' && (correctTotal < def.grammarTarget || !quizPassed)) {
-      sendJson(client, {
-        t: 'err',
-        message: `Need ${def.grammarTarget} grammar Qs (${correctTotal}/${def.grammarTarget}) & 5/5 Hero Quiz!`
-      });
-      return;
+    if (user.role !== 'teacher') {
+      if (def.mode === 'boss_raid') {
+        const bossClears = Math.max(0, Number(user.stats && user.stats.bossClears) || 0);
+        const target = Math.max(1, Number(def.bossClearsTarget) || 1);
+        if (bossClears < target) {
+          sendJson(client, {
+            t: 'err',
+            message: `Complete ${target} Boss Raid first (${bossClears}/${target})!`
+          });
+          return;
+        }
+      } else {
+        const correctTotal = Math.max(0, Number(user.stats && user.stats.correct) || 0);
+        const quizPassed = Boolean(user.heroQuizzes && user.heroQuizzes[heroId] && user.heroQuizzes[heroId].passed);
+        if (correctTotal < def.grammarTarget || !quizPassed) {
+          sendJson(client, {
+            t: 'err',
+            message: `Need ${def.grammarTarget} grammar Qs (${correctTotal}/${def.grammarTarget}) & 5/5 Hero Quiz!`
+          });
+          return;
+        }
+      }
     }
     user.ownedItems.push(def.itemId);
     const xpRes = applyAccountXp(user, 50);
@@ -2434,83 +2454,6 @@ function handleWsMessage(client, rawText) {
     }
     saveAccounts();
     sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
-    return;
-  }
-
-  if (msg.t === 'submit_hero_quiz') {
-    const user = getAuthenticatedUser(msg, client);
-    if (!user) {
-      sendJson(client, { t: 'err', message: 'Log in to take hero unlock quizzes!' });
-      return;
-    }
-    const heroId = String(msg.heroId || '').trim().toLowerCase();
-    const def = HERO_UNLOCK_DEFS[heroId];
-    if (!def) return;
-    const rawAns = Array.isArray(msg.answers) ? msg.answers : [];
-    const correctFlags = def.answers.map((expected, idx) => Number(rawAns[idx]) === expected);
-    const score = correctFlags.filter(Boolean).length;
-    const total = def.answers.length;
-    if (!user.heroQuizzes || typeof user.heroQuizzes !== 'object') user.heroQuizzes = {};
-    const prev = user.heroQuizzes[heroId] || { bestScore: 0, attempts: 0, passed: false };
-    const bestScore = Math.max(Number(prev.bestScore) || 0, score);
-    const passed = Boolean(prev.passed) || bestScore >= total;
-    user.heroQuizzes[heroId] = {
-      bestScore,
-      attempts: (Number(prev.attempts) || 0) + 1,
-      passed,
-      lastScore: score,
-      updatedAt: Date.now()
-    };
-    saveAccounts();
-    sendJson(client, {
-      t: 'hero_quiz_result',
-      heroId,
-      score,
-      total,
-      passed: score >= total,
-      bestScore,
-      correctFlags,
-      account: serializeAccount(user),
-      vault: buildAccountVault(user)
-    });
-    return;
-  }
-
-  if (msg.t === 'claim_hero_unlock') {
-    const user = getAuthenticatedUser(msg, client);
-    if (!user) {
-      sendJson(client, { t: 'err', message: 'Log in to unlock heroes!' });
-      return;
-    }
-    const heroId = String(msg.heroId || '').trim().toLowerCase();
-    const def = HERO_UNLOCK_DEFS[heroId];
-    if (!def) return;
-    if (!Array.isArray(user.ownedItems)) user.ownedItems = [];
-    if (user.ownedItems.includes(def.itemId)) {
-      sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user), message: 'Hero already unlocked!' });
-      return;
-    }
-    const correctTotal = Math.max(0, Number(user.stats && user.stats.correct) || 0);
-    const quizPassed = Boolean(user.heroQuizzes && user.heroQuizzes[heroId] && user.heroQuizzes[heroId].passed);
-    if (user.role !== 'teacher' && (correctTotal < def.grammarTarget || !quizPassed)) {
-      sendJson(client, {
-        t: 'err',
-        message: `Need ${def.grammarTarget} grammar Qs (${correctTotal}/${def.grammarTarget}) & 5/5 Hero Quiz!`
-      });
-      return;
-    }
-    user.ownedItems.push(def.itemId);
-    const xpRes = applyAccountXp(user, 50);
-    saveAccounts();
-    sendJson(client, {
-      t: 'reward_claimed',
-      kind: 'hero_unlock',
-      heroId,
-      itemId: def.itemId,
-      delta: { coins: xpRes.bonusCoins, xp: 50, levelsGained: xpRes.levelsGained },
-      account: serializeAccount(user),
-      vault: buildAccountVault(user)
-    });
     return;
   }
 

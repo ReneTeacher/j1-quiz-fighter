@@ -666,6 +666,10 @@ QF.Battle = (() => {
       const bonus = Math.min(10, (s.fastStreak || 0) * 2);
       return { text: s.fastStreak > 0 ? `📚 DISCIPLINE ×${s.fastStreak} (+${bonus} / -6%⚡)` : '📚 <4.5s = +2 DMG & -6% RIVAL ⚡', active: s.fastStreak > 0 };
     }
+    if (fid === 'mrbryan') {
+      const mod = (s.hitsLanded || 0) % 3;
+      return { text: mod === 2 ? '💤 NEXT HIT: DROWSY HEX!' : `💤 DROWSY ${mod}/3`, active: mod === 2 };
+    }
     return { text: s.fighter.passiveName || '', active: false };
   }
 
@@ -1770,6 +1774,23 @@ QF.Battle = (() => {
         dealDirectHit(sideIdx, 8, 'light', 0, { customLabel: '🎤 THROAT-BASS WAKE-UP!' });
         QF.Effects.spawnPopup(actor.x, m.popupY - 12, '🎤 WAKE UP!! +8 SONIC!', '#38bdf8', 0.98);
       }
+    } else if (f.skillType === 'bryan_sleep_trick') {
+      // Mr. Bryan: Good Ga! Sleepy Hex — +15% Chakra (or +20% Boss), +65% Guard, fog-blinds rival or +26% Boss Break & +4.5s Delay
+      const prevMeter = s.meter;
+      const rg = match.isBossRaid ? 20 : 15;
+      s.meter = Math.min(100, s.meter + rg);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      s.shield = Math.max(s.shield, 0.65);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(26, sideIdx);
+        match.boss.attackTimer += 4.5;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🪄 GOOD GA!! +26% BREAK +4.5s!', '#f472b6', 0.98);
+      } else {
+        applySabotage(oppIdx, 'fog');
+        dealDirectHit(sideIdx, 6, 'light', 0, { customLabel: '🪄 GOOD GA!! SLEEPY HEX!' });
+        QF.Effects.spawnPopup(actor.x, m.popupY - 12, '🪄 GOOD GA!! FOG + 🛡️65%!', '#f472b6', 0.98);
+      }
     }
 
     actor.superReady = s.meter >= 100;
@@ -1796,7 +1817,8 @@ QF.Battle = (() => {
       sabotage_curse:     { icon: '🎭', short: 'SHATTER 26%',  desc: '50/50 Hint, Shatter Ward, +14 Pierce & +26% Break' },
       beast_vault:        { icon: '💰', short: 'VAULT +22HP',  desc: '+22 HP Team Vault Heal & 70% Guard' },
       speed_bark:         { icon: '🐶', short: 'HYPER 28%⚡',  desc: '+28% Break, +10 DMG, +4.0s Delay & +20% Chakra' },
-      rene_wakeup:        { icon: '🎤', short: 'BASS 28%⚡',   desc: '+28% Break, +12 Next Hit, +4.0s Delay & +20% Chakra' }
+      rene_wakeup:        { icon: '🎤', short: 'BASS 28%⚡',   desc: '+28% Break, +12 Next Hit, +4.0s Delay & +20% Chakra' },
+      bryan_sleep_trick:  { icon: '🪄', short: 'GOOD GA +26%', desc: '65% Guard, +26% Break, +4.5s Sleepy Delay & +20% Chakra' }
     };
     return map[fighter.skillType] || { icon: fighter.skillIcon || '⚡', short: fighter.skillShort || 'SKILL', desc: fighter.skillDesc || '' };
   }
@@ -2432,6 +2454,19 @@ QF.Battle = (() => {
         } else {
           s.fastStreak = 0;
         }
+      } else if (f.id === 'mrbryan' && s.hitsLanded % 3 === 0) {
+        s.shield = Math.max(s.shield, 0.50);
+        if (!match.isBossRaid) {
+          const defS = match.sides[1 - sideIdx];
+          if (defS && defS.question && defS.feedbackTimer <= 0) {
+            defS.qTimer = Math.max(2.5, defS.qTimer - 2.0);
+          }
+        } else if (match.boss) {
+          addBossBreak(12, sideIdx);
+          match.boss.attackTimer += 1.5;
+        }
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '💤 WANNA SLEEP! 🛡️50% & -2s!', '#f472b6', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '💤 WANNA SLEEP: DROWSY HEX (-2s & 🛡️50%)!', '#f472b6');
       } else if (f.id === 'churchill' && s.hp / s.maxHp <= 0.45) {
         totalDmg += 5;
       } else if (f.id === 'zhugeliang' && s.correctCount % 3 === 0) {
@@ -2483,6 +2518,19 @@ QF.Battle = (() => {
         } else {
           s.fastStreak = 0;
         }
+      } else if (f.id === 'mrbryan' && s.hitsLanded % 3 === 0) {
+        s.shield = Math.max(s.shield, 0.50);
+        if (!match.isBossRaid) {
+          const defS = match.sides[1 - sideIdx];
+          if (defS && defS.question && defS.feedbackTimer <= 0) {
+            defS.qTimer = Math.max(2.5, defS.qTimer - 2.0);
+          }
+        } else if (match.boss) {
+          addBossBreak(12, sideIdx);
+          match.boss.attackTimer += 1.5;
+        }
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '💤 WANNA SLEEP! 🛡️50% & -2s!', '#f472b6', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '💤 WANNA SLEEP: DROWSY HEX (-2s & 🛡️50%)!', '#f472b6');
       }
 
       if (f.id === 'ishowspeed' && elapsed >= 4.0) {
@@ -2696,6 +2744,11 @@ QF.Battle = (() => {
             }
           }
           QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🃏 IRON-FIST PIERCE +6!', '#60a5fa', 0.96);
+        } else if (fid === 'mrbryan') {
+          pierceShield = true;
+          totalDmg = Math.round(totalDmg * 1.35);
+          isCrit = true;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '⚡ NEN HAIR PIERCE 1.35×!', '#f472b6', 1.0);
         } else if (fid === 'stevenhe') {
           let drain = 0;
           if (!match.isBossRaid) {
@@ -3047,6 +3100,7 @@ QF.Battle = (() => {
     if (fighterId === 'mrbeast') return isSuper ? 'beast_vault_drop' : 'beast_cash';
     if (fighterId === 'ishowspeed') return isSuper ? 'speed_siuuu' : 'speed_comet';
     if (fighterId === 'mrrene') return isSuper ? 'symphony_super' : 'symphony_wave';
+    if (fighterId === 'mrbryan') return isSuper ? 'wand_super' : 'wand_sparkle';
     return 'quill';
   }
 
