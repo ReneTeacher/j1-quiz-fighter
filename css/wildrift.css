@@ -4694,3 +4694,120 @@ body.in-battle .fight-invite-banner { display: none !important; }
     bottom: calc(146px + env(safe-area-inset-bottom)) !important;
   }
 }
+
+/* =====================================================
+   STRUCTURAL PANEL ARCHITECTURE & PORTRAIT VS SCREEN
+   ===================================================== */
+.panel > .qbox {
+  flex: 0 1 auto !important;
+  min-height: 32px !important;
+  overflow-y: auto !important;
+}
+.panel:has(.forge-wrap) > .qbox {
+  min-height: 0 !important;
+}
+.panel > .answers,
+.panel > .forge-wrap {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+@media (max-width: 820px) {
+  /* Zero-Jump 2x BET on Phones: border glow + active BET button show state cleanly */
+  body.single-view .sabotage-banner.bet {
+    display: none !important;
+  }
+
+  /* True Portrait Top-vs-Bottom #vsScreen Layout */
+  .vs-topic {
+    top: max(8px, env(safe-area-inset-top)) !important;
+    bottom: auto !important;
+    width: 92vw !important;
+    max-width: 92vw !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    padding: 5px 12px !important;
+    clip-path: none !important;
+    border-radius: 99px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .vs-half {
+    width: 100% !important;
+    height: 52% !important;
+    left: 0 !important;
+    right: 0 !important;
+    justify-content: center !important;
+    padding: 14px 12px !important;
+  }
+  .vs-half.left {
+    top: 0 !important;
+    bottom: auto !important;
+    padding-top: calc(44px + env(safe-area-inset-top)) !important;
+    clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%) !important;
+    align-items: flex-end !important;
+    text-align: right !important;
+  }
+  .vs-half.left img {
+    left: 8px !important;
+    right: auto !important;
+    bottom: 8% !important;
+    height: 74% !important;
+    max-width: 44% !important;
+  }
+  .vs-half.right {
+    top: auto !important;
+    bottom: 0 !important;
+    padding-bottom: max(14px, env(safe-area-inset-bottom)) !important;
+    clip-path: polygon(0 12%, 100% 0, 100% 100%, 0 100%) !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+  }
+  .vs-half.right img {
+    right: 8px !important;
+    left: auto !important;
+    bottom: 8% !important;
+    height: 74% !important;
+    max-width: 44% !important;
+    transform: scaleX(-1) !important;
+  }
+  .vs-meta {
+    max-width: 55% !important;
+    padding: 7px 10px !important;
+    clip-path: none !important;
+    border-radius: 10px !important;
+    border-width: 1.5px !important;
+  }
+  .vs-meta h3 {
+    font-size: clamp(16px, 4.6vw, 22px) !important;
+    line-height: 1.08 !important;
+    overflow-wrap: anywhere !important;
+  }
+  .vs-meta p {
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+  }
+  .vs-meta .vsq {
+    font-size: 10px !important;
+    line-height: 1.22 !important;
+  }
+  .vs-clash-line {
+    top: 50% !important;
+    bottom: auto !important;
+    left: -8% !important;
+    right: -8% !important;
+    width: auto !important;
+    height: 5px !important;
+    transform: translateY(-50%) rotate(-5deg) !important;
+  }
+  .vs-badge {
+    top: 50% !important;
+    font-size: clamp(44px, 12vw, 66px) !important;
+    -webkit-text-stroke: 3px #6b1400 !important;
+  }
+}

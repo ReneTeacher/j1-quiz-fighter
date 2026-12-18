@@ -7463,8 +7463,8 @@ QF.UI = (() => {
         <div class="sabotage-banner ${warnTxt ? 'show' : ''}">${escapeHtml(warnTxt)}</div>
         ${taskPillHtml}
         ${isForge ? '' : cardHtml}
-        ${answerAreaHtml}
       </div>
+      ${answerAreaHtml}
       ${buildActionBarHtml(s)}
       <div class="lock"></div>
     `;
