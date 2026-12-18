@@ -96,7 +96,19 @@ const SHOP_ITEMS = [
   { id: 'fin_emotional',kind: 'finisher', price: 450,  name: 'Emotional Damage!' },
   { id: 'fin_aplus',    kind: 'finisher', price: 580,  name: 'A+ Annihilation' },
   { id: 'fin_bigbrain', kind: 'finisher', price: 760,  name: 'Big Brain Checkmate' },
-  { id: 'fin_legend',   kind: 'finisher', price: 1050, name: 'Legendary Finish' }
+  { id: 'fin_legend',   kind: 'finisher', price: 1050, name: 'Legendary Finish' },
+  { id: 'frame_none',    kind: 'frame', price: 0,    name: 'Classic Frame' },
+  { id: 'frame_hextech', kind: 'frame', price: 650,  name: 'Hextech Cyan Frame' },
+  { id: 'frame_dragon',  kind: 'frame', price: 950,  name: 'Imperial Dragon Frame' },
+  { id: 'frame_mythic',  kind: 'frame', price: 1400, name: 'Mythic Cosmic Crown' }
+];
+
+const STORM_PASS_TIERS = [
+  { tier: 1, stars: 60,  coins: 80,  frameId: '' },
+  { tier: 2, stars: 140, coins: 60,  frameId: 'frame_hextech' },
+  { tier: 3, stars: 240, coins: 150, frameId: '' },
+  { tier: 4, stars: 360, coins: 100, frameId: 'frame_dragon' },
+  { tier: 5, stars: 500, coins: 250, frameId: 'frame_mythic' }
 ];
 
 const DEFAULT_VOUCHERS = [
@@ -144,6 +156,7 @@ const MIME_TYPES = {
 const clients = new Set();
 const rooms = new Map();
 let classroomFocus = null;
+let liveBlitz = null;
 const quickQueue = [];
 let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, questionStats: {}, updatedAt: Date.now() };
 let accountsState = { users: {}, sessions: {}, vouchers: DEFAULT_VOUCHERS.map(v => ({ ...v })), redemptions: [], updatedAt: Date.now() };
@@ -1038,7 +1051,7 @@ function buildLeaderboardCsv() {
 }
 
 function buildStudentsReportCsv() {
-  const rows = ['Username,ClassNo,OriginalClass,StreamingClass,Level,XP,Coins,LoginStreak,Matches,Wins,WinRatePct,BossClears,CorrectAnswers,BestCombo,MistakeBankCount,TopHero,SkinsOwned,LastActive'];
+  const rows = ['Username,ClassNo,OriginalClass,StreamingClass,Level,XP,Coins,LoginStreak,Matches,Wins,WinRatePct,BossClears,BestTowerFloor,CorrectAnswers,BestCombo,MistakeBankCount,TopHero,SkinsOwned,LastActive'];
   const users = Object.entries(accountsState.users || {})
     .filter(([k, u]) => k !== TEACHER_KEY && u && !u.isTeacher)
     .map(([, u]) => u)
@@ -1066,6 +1079,7 @@ function buildStudentsReportCsv() {
       wins,
       `${winPct}%`,
       Number(st.bossClears) || 0,
+      Number(st.bestTowerFloor) || 0,
       Number(st.correct) || 0,
       Number(st.bestCombo) || 0,
       Array.isArray(u.mistakes) ? u.mistakes.length : 0,
@@ -1082,6 +1096,13 @@ loadLeaderboard();
 function getSchoolDateStr(offsetDays = 0) {
   const ms = Date.now() + 8 * 3600 * 1000 + offsetDays * 86400 * 1000;
   return new Date(ms).toISOString().slice(0, 10);
+}
+
+function getSchoolWeekStr() {
+  const d = new Date(Date.now() + 8 * 3600 * 1000);
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 1 - day);
+  return d.toISOString().slice(0, 10);
 }
 
 function hashAccountPin(pin, saltHex) {
@@ -1154,8 +1175,8 @@ function ensureDailyState(user) {
       if (!user.missions[m.id]) user.missions[m.id] = { progress: 0, claimed: false };
     });
   }
-  if (!Array.isArray(user.ownedItems)) user.ownedItems = ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'];
-  ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic'].forEach(defId => {
+  if (!Array.isArray(user.ownedItems)) user.ownedItems = ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic', 'frame_none'];
+  ['aura_none', 'title_rookie', 'skin_classic', 'pet_none', 'fin_classic', 'frame_none'].forEach(defId => {
     if (!user.ownedItems.includes(defId)) user.ownedItems.push(defId);
   });
   if (!Array.isArray(user.badges)) user.badges = [];
@@ -1166,6 +1187,16 @@ function ensureDailyState(user) {
   if (!user.equippedSkin) user.equippedSkin = 'skin_classic';
   if (!user.equippedPet) user.equippedPet = 'pet_none';
   if (!user.equippedFinisher) user.equippedFinisher = 'fin_classic';
+  if (!user.equippedFrame) user.equippedFrame = 'frame_none';
+  const weekStr = getSchoolWeekStr();
+  if (user.passWeek !== weekStr) {
+    user.passWeek = weekStr;
+    user.passXp = 0;
+    user.passClaimed = [];
+  } else {
+    user.passXp = Math.max(0, Number(user.passXp) || 0);
+    if (!Array.isArray(user.passClaimed)) user.passClaimed = [];
+  }
   return today;
 }
 
@@ -1295,6 +1326,10 @@ function serializeAccount(user) {
     equippedSkins: (user.equippedSkins && typeof user.equippedSkins === 'object') ? { ...user.equippedSkins } : {},
     equippedPet: user.equippedPet || 'pet_none',
     equippedFinisher: user.equippedFinisher || 'fin_classic',
+    equippedFrame: user.equippedFrame || 'frame_none',
+    passWeek: user.passWeek || getSchoolWeekStr(),
+    passXp: Math.max(0, Number(user.passXp) || 0),
+    passClaimed: Array.isArray(user.passClaimed) ? user.passClaimed.slice() : [],
     titleName: titleObj ? titleObj.name : (isTeacher ? 'Master Teacher' : 'Grammar Rookie'),
     badges: user.badges.slice(),
     mistakes: Array.isArray(user.mistakes) ? user.mistakes.slice(0, 40) : [],
@@ -2207,6 +2242,7 @@ function handleWsMessage(client, rawText) {
       }
       else if (item.kind === 'pet') user.equippedPet = itemId;
       else if (item.kind === 'finisher') user.equippedFinisher = itemId;
+      else if (item.kind === 'frame') user.equippedFrame = itemId;
     }
     saveAccounts();
     sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
@@ -2276,6 +2312,8 @@ function handleWsMessage(client, rawText) {
     const bossCleared = Boolean(sm.bossCleared);
     const isBossRaid = Boolean(sm.isBossRaid);
     const isExamSprint = Boolean(sm.isExamSprint);
+    const isTowerMode = Boolean(sm.isTowerMode);
+    const towerCleared = clampInt(sm.towerCleared || 0, 0, 200);
     const acc = Math.round((correct / Math.max(1, total)) * 100);
 
     user.dailyMatchesCount = (Number(user.dailyMatchesCount) || 0) + 1;
@@ -2283,12 +2321,14 @@ function handleWsMessage(client, rawText) {
     const ratePct = Math.round(coinMult * 100);
     let rawCoins = total < 5
       ? Math.max(4, correct * 2)
-      : clampInt(10 + correct * 3 + (won ? 20 : 6) + (bossCleared ? 35 : 0) + (isExamSprint ? 15 : 0), 8, 110);
+      : clampInt(10 + correct * 3 + (won ? 20 : 6) + (bossCleared ? 35 : 0) + (isExamSprint ? 15 : 0) + Math.min(120, towerCleared * 12), 8, 190);
     if (total >= 5 && acc < 40) rawCoins = Math.max(5, Math.round(rawCoins * 0.5));
     let earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
     const luckyCatBonus = user.equippedPet === 'pet_cat' ? Math.max(2, Math.round(earnCoins * 0.15)) : 0;
     earnCoins += luckyCatBonus;
-    let earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0), 12, 320);
+    let earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0) + (towerCleared * 18), 12, 420);
+    const passGain = clampInt(15 + correct * 3 + (won ? 20 : 8) + (towerCleared * 6), 10, 110);
+    user.passXp = Math.max(0, Number(user.passXp) || 0) + passGain;
 
     // Cloud Mistake Bank merge + Revenge clearing bonus
     if (!Array.isArray(user.mistakes)) user.mistakes = [];
@@ -2350,10 +2390,13 @@ function handleWsMessage(client, rawText) {
       worldBossHit = damageWorldBoss(user, client.accountKey || '', Math.round(Number(sm.bossDamageDealt) * 10));
     }
 
-    user.stats = user.stats || { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 };
+    user.stats = user.stats || { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 };
     user.stats.matches += 1;
     if (won) user.stats.wins += 1;
     if (bossCleared) user.stats.bossClears += 1;
+    if (isTowerMode && towerCleared > (user.stats.bestTowerFloor || 0)) {
+      user.stats.bestTowerFloor = towerCleared;
+    }
     user.stats.correct += correct;
     user.stats.bestCombo = Math.max(user.stats.bestCombo || 0, maxCombo);
 
@@ -2392,6 +2435,7 @@ function handleWsMessage(client, rawText) {
         luckyCatBonus,
         revengeBonusCoins,
         revengeCleared,
+        passGain,
         levelBonusCoins: xpRes.bonusCoins,
         xp: earnXp,
         levelsGained: xpRes.levelsGained,
@@ -2430,6 +2474,252 @@ function handleWsMessage(client, rawText) {
     }
     sendJson(client, { t: 'teacher_action_ok', message: notice });
     return;
+  }
+
+  if (msg.t === 'claim_pass_tier') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) return;
+    ensureDailyState(user);
+    const tierNum = clampInt(msg.tier, 1, 5);
+    const tierDef = STORM_PASS_TIERS.find(t => t.tier === tierNum);
+    if (!tierDef) return;
+    if ((Number(user.passXp) || 0) < tierDef.stars) {
+      sendJson(client, { t: 'err', message: `Need ${tierDef.stars - (user.passXp || 0)} more Pass Stars!` });
+      return;
+    }
+    if (user.passClaimed.includes(tierNum)) {
+      sendJson(client, { t: 'account_state', account: serializeAccount(user), vault: buildAccountVault(user) });
+      return;
+    }
+    user.passClaimed.push(tierNum);
+    user.coins = (Number(user.coins) || 0) + tierDef.coins;
+    if (tierDef.frameId) {
+      if (!user.ownedItems.includes(tierDef.frameId)) user.ownedItems.push(tierDef.frameId);
+      user.equippedFrame = tierDef.frameId;
+    }
+    saveAccounts();
+    sendJson(client, {
+      t: 'reward_claimed',
+      kind: 'pass',
+      tier: tierNum,
+      delta: { coins: tierDef.coins, xp: 0, levelsGained: 0, frameId: tierDef.frameId || '' },
+      account: serializeAccount(user),
+      vault: buildAccountVault(user)
+    });
+    return;
+  }
+
+  if (msg.t === 'teacher_blitz_create' || msg.t === 'teacher_blitz_next' || msg.t === 'teacher_blitz_reveal' || msg.t === 'teacher_blitz_end' || msg.t === 'blitz_join' || msg.t === 'blitz_answer') {
+    function serializeBlitz(b) {
+      if (!b) return null;
+      const curQ = (b.qIdx >= 0 && b.questions[b.qIdx]) ? b.questions[b.qIdx] : null;
+      const showAns = b.status === 'reveal' || b.status === 'ended';
+      const playerArr = Array.from(b.players.values());
+      const leaderboard = playerArr
+        .slice()
+        .sort((a, x) => x.score - a.score || x.streak - a.streak || a.name.localeCompare(x.name))
+        .slice(0, 8);
+      const choiceCounts = [0, 0, 0, 0];
+      let answeredCount = 0;
+      playerArr.forEach(p => {
+        if (p.answered) {
+          answeredCount++;
+          if (p.lastChoice >= 0 && p.lastChoice < 4) choiceCounts[p.lastChoice]++;
+        }
+      });
+      return {
+        id: b.id,
+        status: b.status,
+        deckName: b.deckName,
+        totalQ: b.questions.length,
+        qIdx: b.qIdx,
+        qDurationMs: b.qDurationMs,
+        qStartedAt: b.qStartedAt,
+        playerCount: playerArr.length,
+        answeredCount,
+        roster: playerArr.slice(0, 28).map(p => ({ key: p.key, name: p.name, className: p.className, score: p.score, streak: p.streak, answered: p.answered })),
+        leaderboard,
+        choiceCounts: showAns ? choiceCounts : [0, 0, 0, 0],
+        question: curQ ? {
+          prompt: curQ.prompt,
+          unit: curQ.unit || '',
+          part: curQ.part || '',
+          choices: curQ.choices.slice(0, 4),
+          answer: showAns ? curQ.answer : -1,
+          ruleHint: showAns ? (curQ.ruleHint || '') : ''
+        } : null
+      };
+    }
+    function broadcastBlitz() {
+      const payload = serializeBlitz(liveBlitz);
+      for (const c of clients) sendJson(c, { t: 'blitz_state', blitz: payload });
+    }
+    function triggerReveal(b) {
+      if (!b || b.status !== 'question') return;
+      if (b.timer) { clearTimeout(b.timer); b.timer = null; }
+      b.status = 'reveal';
+      broadcastBlitz();
+    }
+
+    if (msg.t === 'teacher_blitz_create') {
+      if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+        sendJson(client, { t: 'err', message: 'Teacher login required to host Storm Blitz.' });
+        return;
+      }
+      if (liveBlitz && liveBlitz.timer) clearTimeout(liveBlitz.timer);
+      const rawQs = Array.isArray(msg.questions) ? msg.questions.slice(0, 20) : [];
+      const cleanQs = rawQs.map(q => ({
+        prompt: String((q && q.prompt) || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 260),
+        unit: String((q && q.unit) || '').slice(0, 32),
+        part: String((q && q.part) || '').slice(0, 16),
+        choices: Array.isArray(q && q.choices) ? q.choices.slice(0, 4).map(c => String(c).slice(0, 90)) : [],
+        answer: clampInt(q && q.answer, 0, 3),
+        ruleHint: String((q && q.ruleHint) || '').slice(0, 180)
+      })).filter(q => q.prompt && q.choices.length >= 2);
+      if (!cleanQs.length) {
+        sendJson(client, { t: 'err', message: 'Select a deck with questions first.' });
+        return;
+      }
+      liveBlitz = {
+        id: 'bz_' + crypto.randomBytes(4).toString('hex'),
+        hostKey: client.teacherToken,
+        status: 'lobby',
+        deckName: String(msg.deckName || 'Grammar Blitz').slice(0, 60),
+        qDurationMs: clampInt((Number(msg.qDurationSec) || 15) * 1000, 8000, 30000),
+        questions: cleanQs,
+        qIdx: -1,
+        qStartedAt: 0,
+        timer: null,
+        players: new Map()
+      };
+      broadcastBlitz();
+      return;
+    }
+
+    if (msg.t === 'blitz_join') {
+      if (!liveBlitz || liveBlitz.status === 'ended') {
+        sendJson(client, { t: 'blitz_state', blitz: null });
+        return;
+      }
+      const pName = String(msg.name || client.accountName || 'STUDENT').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20) || 'STUDENT';
+      const pKey = String(client.accountKey || ('g_' + pName.toLowerCase()));
+      client.blitzKey = pKey;
+      if (!liveBlitz.players.has(pKey)) {
+        liveBlitz.players.set(pKey, {
+          key: pKey,
+          accountKey: client.accountKey || '',
+          name: pName,
+          className: String(msg.className || 'Junior 1A').slice(0, 20),
+          fighterId: String(msg.fighterId || 'elon').slice(0, 20),
+          score: 0,
+          streak: 0,
+          answered: false,
+          lastChoice: -1,
+          lastCorrect: false,
+          lastDelta: 0
+        });
+      }
+      broadcastBlitz();
+      return;
+    }
+
+    if (msg.t === 'teacher_blitz_next') {
+      if (!client.isTeacher || !isValidTeacherToken(client.teacherToken) || !liveBlitz) return;
+      if (liveBlitz.timer) { clearTimeout(liveBlitz.timer); liveBlitz.timer = null; }
+      const nextIdx = liveBlitz.qIdx + 1;
+      if (nextIdx >= liveBlitz.questions.length) {
+        liveBlitz.status = 'ended';
+        broadcastBlitz();
+        return;
+      }
+      liveBlitz.qIdx = nextIdx;
+      liveBlitz.status = 'question';
+      liveBlitz.qStartedAt = Date.now();
+      for (const p of liveBlitz.players.values()) {
+        p.answered = false;
+        p.lastChoice = -1;
+        p.lastCorrect = false;
+        p.lastDelta = 0;
+      }
+      const bzRef = liveBlitz;
+      liveBlitz.timer = setTimeout(() => {
+        if (liveBlitz === bzRef) triggerReveal(bzRef);
+      }, liveBlitz.qDurationMs);
+      broadcastBlitz();
+      return;
+    }
+
+    if (msg.t === 'blitz_answer') {
+      if (!liveBlitz || liveBlitz.status !== 'question') return;
+      const pKey = client.blitzKey || client.accountKey;
+      const player = pKey ? liveBlitz.players.get(pKey) : null;
+      const curQ = liveBlitz.questions[liveBlitz.qIdx];
+      if (!player || !curQ || player.answered) return;
+      const choiceIdx = clampInt(msg.choiceIdx, 0, curQ.choices.length - 1);
+      const isCorrect = choiceIdx === curQ.answer;
+      player.answered = true;
+      player.lastChoice = choiceIdx;
+      player.lastCorrect = isCorrect;
+      if (isCorrect) {
+        player.streak += 1;
+        const elapsed = Math.max(0, Date.now() - liveBlitz.qStartedAt);
+        const timeRatio = Math.max(0, Math.min(1, 1 - (elapsed / Math.max(1000, liveBlitz.qDurationMs))));
+        const pts = Math.round(600 + 400 * timeRatio) + Math.min(400, (player.streak - 1) * 80);
+        player.score += pts;
+        player.lastDelta = pts;
+      } else {
+        player.streak = 0;
+        player.lastDelta = 0;
+      }
+      let allAnswered = liveBlitz.players.size > 0;
+      for (const p of liveBlitz.players.values()) {
+        if (!p.answered) { allAnswered = false; break; }
+      }
+      if (allAnswered) triggerReveal(liveBlitz);
+      else broadcastBlitz();
+      return;
+    }
+
+    if (msg.t === 'teacher_blitz_reveal') {
+      if (!client.isTeacher || !isValidTeacherToken(client.teacherToken) || !liveBlitz) return;
+      triggerReveal(liveBlitz);
+      return;
+    }
+
+    if (msg.t === 'teacher_blitz_end') {
+      if (!client.isTeacher || !isValidTeacherToken(client.teacherToken) || !liveBlitz) return;
+      if (liveBlitz.timer) { clearTimeout(liveBlitz.timer); liveBlitz.timer = null; }
+      if (msg.clear) {
+        liveBlitz = null;
+        broadcastBlitz();
+        return;
+      }
+      if (liveBlitz.status !== 'ended') {
+        liveBlitz.status = 'ended';
+        const ranked = Array.from(liveBlitz.players.values()).sort((a, b) => b.score - a.score);
+        let rewardedAny = false;
+        ranked.forEach((p, idx) => {
+          const u = p.accountKey && p.accountKey !== TEACHER_KEY ? accountsState.users[p.accountKey] : null;
+          if (u && !u.isTeacher) {
+            ensureDailyState(u);
+            const bonusCoins = idx === 0 ? 75 : idx <= 2 ? 50 : 25;
+            const bonusXp = idx === 0 ? 110 : idx <= 2 ? 80 : 45;
+            u.coins = (Number(u.coins) || 0) + bonusCoins;
+            applyAccountXp(u, bonusXp);
+            u.passXp = (Number(u.passXp) || 0) + 35;
+            rewardedAny = true;
+            for (const c of clients) {
+              if (c.accountKey === p.accountKey) {
+                sendJson(c, { t: 'account_state', account: serializeAccount(u), message: `⚡ Storm Blitz finished (#${idx + 1})! +${bonusCoins} 🪙 & +35 ⭐ Pass!` });
+              }
+            }
+          }
+        });
+        if (rewardedAny) saveAccounts();
+      }
+      broadcastBlitz();
+      return;
+    }
   }
 
   if (msg.t === 'teacher_get_vouchers' || msg.t === 'teacher_upsert_voucher' || msg.t === 'teacher_delete_voucher' || msg.t === 'teacher_resolve_redemption') {
@@ -3074,6 +3364,29 @@ function attachWebSocket(req, socket, head) {
   sendJson(client, { t: 'open_rooms', rooms: getOpenRoomsPayload() });
   if (classroomFocus) {
     sendJson(client, { t: 'class_focus', focus: classroomFocus });
+  }
+  if (liveBlitz && liveBlitz.status !== 'ended') {
+    const curQ = (liveBlitz.qIdx >= 0 && liveBlitz.questions[liveBlitz.qIdx]) ? liveBlitz.questions[liveBlitz.qIdx] : null;
+    const showAns = liveBlitz.status === 'reveal';
+    const playerArr = Array.from(liveBlitz.players.values());
+    sendJson(client, {
+      t: 'blitz_state',
+      blitz: {
+        id: liveBlitz.id,
+        status: liveBlitz.status,
+        deckName: liveBlitz.deckName,
+        totalQ: liveBlitz.questions.length,
+        qIdx: liveBlitz.qIdx,
+        qDurationMs: liveBlitz.qDurationMs,
+        qStartedAt: liveBlitz.qStartedAt,
+        playerCount: playerArr.length,
+        answeredCount: playerArr.filter(p => p.answered).length,
+        roster: playerArr.slice(0, 28).map(p => ({ key: p.key, name: p.name, className: p.className, score: p.score, streak: p.streak, answered: p.answered })),
+        leaderboard: playerArr.slice().sort((a, x) => x.score - a.score).slice(0, 8),
+        choiceCounts: [0, 0, 0, 0],
+        question: curQ ? { prompt: curQ.prompt, unit: curQ.unit || '', part: curQ.part || '', choices: curQ.choices.slice(0, 4), answer: showAns ? curQ.answer : -1, ruleHint: showAns ? (curQ.ruleHint || '') : '' } : null
+      }
+    });
   }
   broadcastStats();
 

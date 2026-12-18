@@ -497,6 +497,39 @@ QF.Audio = (() => {
     win() {
       duck(1.2);
       playSfx('win', { vol: 1.05, rate: 1.0 });
+    },
+
+    speakSentence(rawText) {
+      if (cfg.muted || typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      const clean = String(rawText || '')
+        .replace(/\[\[BLANK\]\]/g, ' blank ')
+        .replace(/_{2,}/g, ' blank ')
+        .replace(/@@([^@]+)@@/g, '$1')
+        .replace(/==([^=]+)==/g, '$1')
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!clean) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const enVoice = voices.find(v => /^en[-_](GB|US|AU)/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+        if (enVoice) u.voice = enVoice;
+        u.lang = (enVoice && enVoice.lang) || 'en-GB';
+        u.rate = 0.94;
+        u.pitch = 1.0;
+        u.volume = 0.95;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    },
+
+    stopSpeech() {
+      try {
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
+      } catch {}
     }
   };
 })();

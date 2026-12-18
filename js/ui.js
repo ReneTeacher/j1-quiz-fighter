@@ -288,6 +288,7 @@ QF.UI = (() => {
     if (name !== 'battle') {
       document.body.classList.remove('boss-raid', 'boss-solo');
       $('emoteTray')?.classList.remove('show');
+      if (QF.Audio && QF.Audio.stopSpeech) QF.Audio.stopSpeech();
     }
     const nav = $('bottomNav');
     if (nav) {
@@ -599,6 +600,18 @@ QF.UI = (() => {
   let quickFallbackTimer = null;
   let lastMissedRawQuestions = [];
   let lastResultIsExamSprint = false;
+  let lastResultIsTowerMode = false;
+  let blitzDeckLen = 10;
+  let blitzAnsChoice = -1;
+  let blitzAnsQIdx = -1;
+
+  function applyProfileFrame(el, frameId) {
+    if (!el) return;
+    el.classList.remove('frame-hextech', 'frame-dragon', 'frame-mythic');
+    if (frameId === 'frame_hextech') el.classList.add('frame-hextech');
+    else if (frameId === 'frame_dragon') el.classList.add('frame-dragon');
+    else if (frameId === 'frame_mythic') el.classList.add('frame-mythic');
+  }
 
   const CLIENT_UNSAFE_RE = /(fuck|fck|fuk|fack|fvck|phuck|shit|sh1t|bitch|asshole|dick|cock|pussy|cunt|nigger|nigga|faggot|slut|whore|bastard|wtf|stfu|porn|sex|penis|vagina|nazi|hitler|rape|kys|retard|dumbass|dllm|on9|diu|cnm|nmsl)/i;
 
@@ -876,7 +889,10 @@ QF.UI = (() => {
     const cls = loggedIn ? acc.className : (QF.STATE.settings.studentClass || 'Junior 1A').trim();
     const sCls = loggedIn ? acc.streamClass : (QF.STATE.settings.studentStreamClass || 'J1 Class 1').trim();
     const cNo = loggedIn ? (acc.classNo || '') : (QF.STATE.settings.studentClassNo || '').trim();
-    if ($('profileChipBtn')) $('profileChipBtn').classList.toggle('is-teacher', isTeacherAcc || inTeacherGuest);
+    if ($('profileChipBtn')) {
+      $('profileChipBtn').classList.toggle('is-teacher', isTeacherAcc || inTeacherGuest);
+      applyProfileFrame($('profileChipBtn').querySelector('.pc-avatar'), loggedIn ? (acc.equippedFrame || 'frame_none') : 'frame_none');
+    }
     if ($('profileChipName')) $('profileChipName').textContent = nm.toUpperCase();
     if ($('profileChipClass')) {
       $('profileChipClass').textContent = isTeacherAcc
@@ -947,6 +963,8 @@ QF.UI = (() => {
     if (bSeg) bSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(sbOn)));
     const kSeg = $('settingsKbSeg');
     if (kSeg) kSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(kbOn)));
+    const vSeg = $('settingsVoiceSeg');
+    if (vSeg) vSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(Boolean(cfg.voiceReadAloud))));
     if (QF.STATE.screen === 'battle') requestAnimationFrame(() => syncArenaLayout(true));
   }
 
@@ -1090,6 +1108,7 @@ QF.UI = (() => {
               <span><b>BEST STREAK</b><small>🔥 ${bestCombo}×</small></span>
               <span><b>MISTAKES</b><small>📝 ${mistakeCnt}</small></span>
               <span><b>SKINS</b><small>🎨 ${ownedSkins}/${totalSkins}</small></span>
+              <span><b>TOWER</b><small>🗼 Floor ${(st.bestTowerFloor || 0)}</small></span>
               ${topHeroHtml}
             </div>
           `;
@@ -1146,6 +1165,10 @@ QF.UI = (() => {
     }
     renderHubHero();
     syncProfileHeader();
+    if ($('towerBestSub')) {
+      const bf = (acc.stats && acc.stats.bestTowerFloor) || 0;
+      $('towerBestSub').textContent = `Best: Floor ${bf} • Relic Climb`;
+    }
   }
 
   function renderRewardsModal() {
@@ -1158,6 +1181,7 @@ QF.UI = (() => {
 
     const dailyView = $('rmDailyView');
     const missView = $('rmMissionsView');
+    const passView = $('rmPassView');
     const shopView = $('rmShopView');
     const vouchersView = $('rmVouchersView');
 
@@ -1171,9 +1195,10 @@ QF.UI = (() => {
       `;
       if (dailyView) dailyView.innerHTML = guestHtml;
       if (missView) missView.innerHTML = guestHtml;
+      if (passView) passView.innerHTML = guestHtml;
       if (shopView) shopView.innerHTML = guestHtml;
       if (vouchersView) vouchersView.innerHTML = guestHtml;
-      [dailyView, missView, shopView, vouchersView].forEach(v => {
+      [dailyView, missView, passView, shopView, vouchersView].forEach(v => {
         const b = v && v.querySelector('#rmGuestLoginBtn');
         if (b) onTap(b, () => {
           QF.Audio.blip();
@@ -1269,6 +1294,54 @@ QF.UI = (() => {
       });
     }
 
+    if (passView) {
+      const tiers = prog.STORM_PASS_TIERS || [];
+      const curStars = Math.max(0, Number(acc.passXp) || 0);
+      const maxStars = tiers.length ? tiers[tiers.length - 1].stars : 500;
+      const pct = Math.max(0, Math.min(100, Math.round((curStars / Math.max(1, maxStars)) * 100)));
+      const claimedSet = new Set(Array.isArray(acc.passClaimed) ? acc.passClaimed : []);
+      passView.innerHTML = `
+        <div class="rm-sub-head">
+          <span>🏆 WEEKLY STORM PASS (${escapeHtml(acc.passWeek || 'THIS WEEK')})</span>
+          <small>⭐ ${curStars} / ${maxStars} Stars • Earn Pass Stars from every duel &amp; Tower floor!</small>
+        </div>
+        <div class="pass-progress-wrap">
+          <div class="pass-bar"><i style="width:${pct}%"></i></div>
+          <span class="pass-pct">${pct}%</span>
+        </div>
+        <div class="pass-grid">
+          ${tiers.map(t => {
+            const isClaimed = claimedSet.has(t.tier);
+            const isReady = curStars >= t.stars && !isClaimed;
+            return `
+              <div class="pass-tier ${isClaimed ? 'claimed' : ''} ${isReady ? 'ready' : ''}">
+                <div class="pt-head">
+                  <span class="pt-num">TIER ${t.tier}</span>
+                  <span class="pt-stars">⭐ ${t.stars}</span>
+                </div>
+                <b>${escapeHtml(t.title)}</b>
+                <small>${escapeHtml(t.rewardLabel)}</small>
+                <div class="pt-foot">
+                  ${isClaimed
+                    ? '<span class="pt-done">✓ CLAIMED</span>'
+                    : isReady
+                      ? `<button type="button" class="btn small rm-claim-pass" data-tier="${t.tier}">CLAIM!</button>`
+                      : `<span class="mr-wait">${t.stars - curStars} ⭐ LEFT</span>`}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      passView.querySelectorAll('.rm-claim-pass').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Audio.select();
+          if (QF.Net && QF.Net.claimPassTier) QF.Net.claimPassTier(Number(btn.dataset.tier));
+        });
+      });
+    }
+
     if (shopView) {
       const owned = new Set(acc.ownedItems || []);
       const allShop = (prog.SHOP_ITEMS || []).filter(it => !it.teacherOnly || acc.isTeacher || owned.has(it.id));
@@ -1277,6 +1350,7 @@ QF.UI = (() => {
         { k: 'pet',      lbl: '🐾 PETS' },
         { k: 'finisher', lbl: '💥 FINISHERS' },
         { k: 'aura',     lbl: '✨ AURAS' },
+        { k: 'frame',    lbl: '🖼️ FRAMES' },
         { k: 'title',    lbl: '🏷️ TITLES' }
       ];
       const eqSkins = (acc.equippedSkins && typeof acc.equippedSkins === 'object') ? acc.equippedSkins : {};
@@ -1294,9 +1368,10 @@ QF.UI = (() => {
         if (it.kind === 'pet') return (acc.equippedPet || 'pet_none') === it.id;
         if (it.kind === 'finisher') return (acc.equippedFinisher || 'fin_classic') === it.id;
         if (it.kind === 'aura') return (acc.equippedAura || 'aura_none') === it.id;
+        if (it.kind === 'frame') return (acc.equippedFrame || 'frame_none') === it.id;
         return (acc.equippedTitle || 'title_rookie') === it.id;
       };
-      const kindLabel = k => k === 'skin' ? 'BESPOKE SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : 'HERO TITLE';
+      const kindLabel = k => k === 'skin' ? 'BESPOKE SKIN' : k === 'pet' ? 'COMPANION PET' : k === 'finisher' ? 'KO FINISHER' : k === 'aura' ? 'BATTLE AURA' : k === 'frame' ? 'PORTRAIT FRAME' : 'HERO TITLE';
       const skinsOwnedCount = allShop.filter(it => it.kind === 'skin' && it.fighterId && owned.has(it.id)).length;
       const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
       const skinDropHtml = `
@@ -1562,6 +1637,7 @@ QF.UI = (() => {
     }
     if ($('rmDailyView')) $('rmDailyView').style.display = activeRewardsTab === 'daily' ? '' : 'none';
     if ($('rmMissionsView')) $('rmMissionsView').style.display = activeRewardsTab === 'missions' ? '' : 'none';
+    if ($('rmPassView')) $('rmPassView').style.display = activeRewardsTab === 'pass' ? '' : 'none';
     if ($('rmShopView')) $('rmShopView').style.display = activeRewardsTab === 'shop' ? '' : 'none';
     if ($('rmVouchersView')) $('rmVouchersView').style.display = activeRewardsTab === 'vouchers' ? '' : 'none';
     if (activeRewardsTab === 'vouchers' && QF.Net && QF.Net.requestVouchers) {
@@ -2034,12 +2110,12 @@ QF.UI = (() => {
     };
 
     const closeAllModals = () => {
-      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'kbModal'].forEach(id => {
+      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal', 'kbModal'].forEach(id => {
         dismissModalEl($(id));
       });
     };
 
-    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal'].forEach(id => {
+    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal'].forEach(id => {
       const m = $(id);
       if (!m) return;
       m.addEventListener('pointerdown', e => {
@@ -2173,7 +2249,7 @@ QF.UI = (() => {
 
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        const order = ['pasteModal', 'kbModal', 'cheatSheetModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
+        const order = ['pasteModal', 'kbModal', 'blitzModal', 'cheatSheetModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
         for (const id of order) {
           if (dismissModalEl($(id))) {
             QF.Audio.blip();
@@ -2246,6 +2322,226 @@ QF.UI = (() => {
       syncViewportMode();
       showScreen('battle');
       QF.Battle.startExamSprint();
+    });
+    if ($('startTowerBtn')) onTap($('startTowerBtn'), () => {
+      QF.Audio.unlock();
+      if (!requireAccountUnlocked()) return;
+      QF.Audio.select();
+      if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
+      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
+      QF.STATE.settings.bossMode = false;
+      QF.STATE.settings.playMode = 'solo';
+      syncViewportMode();
+      showScreen('battle');
+      if (QF.Battle.startGrammarTower) QF.Battle.startGrammarTower();
+    });
+
+    function renderBlitzModal(blitz) {
+      const body = $('blitzBody');
+      if (!body) return;
+      const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const myName = (acc && acc.username) || QF.STATE.settings.studentName || 'STUDENT';
+      const myClass = (acc && acc.className) || QF.STATE.settings.studentClass || 'Junior 1A';
+      if (blitz && blitz.qIdx !== blitzAnsQIdx) {
+        blitzAnsQIdx = blitz.qIdx;
+        blitzAnsChoice = -1;
+      }
+
+      if (!blitz || blitz.status === 'ended') {
+        const finalBoard = (blitz && Array.isArray(blitz.leaderboard) && blitz.leaderboard.length)
+          ? `
+            <div class="bz-podium">
+              <div class="bz-pod-head">🏆 FINAL STORM BLITZ PODIUM — ${escapeHtml(blitz.deckName || '')}</div>
+              ${blitz.leaderboard.map((p, i) => `
+                <div class="bz-pod-row ${i < 3 ? 'top' : ''}">
+                  <span><b>#${i + 1}</b> ${escapeHtml(p.name)} <small>${escapeHtml(p.className || '')}</small></span>
+                  <span>🔥 ${p.streak || 0} • <b>${p.score} PTS</b></span>
+                </div>
+              `).join('')}
+            </div>
+          `
+          : '';
+        if (isT) {
+          const sel = QF.getSelectedDeck ? QF.getSelectedDeck(QF.STATE.settings) : { name: 'All J1 Units', questions: [] };
+          body.innerHTML = `
+            ${finalBoard}
+            <div class="bz-setup">
+              <div class="bz-deck-tag">📚 ACTIVE DECK: <b>${escapeHtml(sel.name)}</b> (${(sel.questions || []).length} Qs)</div>
+              <div class="seg compact bz-len-seg">
+                ${[5, 10, 15].map(n => `<button type="button" class="${blitzDeckLen === n ? 'on' : ''}" data-bzlen="${n}">${n} QUESTIONS</button>`).join('')}
+              </div>
+              <button type="button" id="bzLaunchBtn" class="btn huge">⚡ OPEN LIVE CLASS BLITZ ROOM</button>
+              ${blitz && blitz.status === 'ended' ? '<button type="button" id="bzClearBtn" class="btn small alt">CLOSE ROOM</button>' : ''}
+            </div>
+          `;
+          body.querySelectorAll('.bz-len-seg button').forEach(b => {
+            onTap(b, () => {
+              QF.Audio.blip();
+              blitzDeckLen = Number(b.dataset.bzlen) || 10;
+              renderBlitzModal(blitz);
+            });
+          });
+          onTap(body.querySelector('#bzLaunchBtn'), () => {
+            QF.Audio.unlock(); QF.Audio.select();
+            const pool = (sel.questions || []).slice();
+            for (let i = pool.length - 1; i > 0; i--) {
+              const j = Math.floor(Math.random() * (i + 1));
+              [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            const qs = pool.slice(0, Math.min(blitzDeckLen, pool.length)).map(q => ({
+              prompt: String(q.esent || q.question || '').replace(/\[\[BLANK\]\]/g, '_____').replace(/@@([^@]+)@@/g, '$1'),
+              unit: q.unit || '',
+              part: q.part || '',
+              choices: (q.choices || []).slice(0, 4),
+              answer: Number(q.answer) || 0,
+              ruleHint: QF.Battle && QF.Battle.getGrammarRuleHint ? QF.Battle.getGrammarRuleHint(q) : ''
+            }));
+            QF.Net.teacherBlitzCreate({ deckName: sel.name, qDurationSec: 15, questions: qs });
+          });
+          const clrBtn = body.querySelector('#bzClearBtn');
+          if (clrBtn) onTap(clrBtn, () => { QF.Audio.blip(); QF.Net.teacherBlitzEnd(true); });
+        } else {
+          body.innerHTML = `${finalBoard || '<div class="lb-empty">No live Classroom Storm Blitz active right now. Wait for your teacher to launch one!</div>'}`;
+        }
+        return;
+      }
+
+      const roster = Array.isArray(blitz.roster) ? blitz.roster : [];
+      const me = roster.find(r => r.name.toUpperCase() === myName.toUpperCase());
+      const letters = ['A', 'B', 'C', 'D'];
+      const curQ = blitz.question;
+      const maxBar = Math.max(1, ...(blitz.choiceCounts || [1]));
+
+      if (isT) {
+        body.innerHTML = `
+          <div class="bz-host-bar">
+            <span>📚 <b>${escapeHtml(blitz.deckName)}</b> • Q ${Math.max(0, blitz.qIdx + 1)}/${blitz.totalQ}</span>
+            <span>👥 ${blitz.playerCount} Joined • ✓ ${blitz.answeredCount}/${blitz.playerCount} Answered</span>
+          </div>
+          ${blitz.status === 'lobby' ? `
+            <div class="bz-lobby-chips">
+              ${roster.length ? roster.map(r => `<span class="bz-chip">${escapeHtml(r.name)}</span>`).join('') : '<small>Waiting for students to tap ⚡ JOIN BLITZ on their phones...</small>'}
+            </div>
+          ` : curQ ? `
+            <div class="bz-qcard">
+              <small>${escapeHtml([curQ.unit, curQ.part].filter(Boolean).join(' • '))}</small>
+              <h3>${escapeHtml(curQ.prompt)}</h3>
+              ${blitz.status === 'reveal' ? `
+                <div class="bz-hist">
+                  ${curQ.choices.map((c, idx) => {
+                    const cnt = (blitz.choiceCounts && blitz.choiceCounts[idx]) || 0;
+                    const pct = Math.round((cnt / maxBar) * 100);
+                    return `
+                      <div class="bz-hbar ${idx === curQ.answer ? 'right' : ''}">
+                        <span><b>${letters[idx]}</b> ${escapeHtml(c)}</span>
+                        <div class="bz-track"><i style="width:${pct}%"></i></div>
+                        <em>${cnt}</em>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                ${curQ.ruleHint ? `<div class="bz-tip">💡 ${escapeHtml(curQ.ruleHint)}</div>` : ''}
+              ` : `
+                <div class="bz-opts-preview">
+                  ${curQ.choices.map((c, i) => `<span><b>${letters[i]}</b> ${escapeHtml(c)}</span>`).join('')}
+                </div>
+              `}
+            </div>
+          ` : ''}
+          ${blitz.leaderboard && blitz.leaderboard.length ? `
+            <div class="bz-podium compact">
+              ${blitz.leaderboard.slice(0, 5).map((p, i) => `
+                <div class="bz-pod-row ${i < 3 ? 'top' : ''}"><span>#${i + 1} ${escapeHtml(p.name)}</span><b>${p.score} PTS</b></div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="bz-host-actions">
+            ${blitz.status === 'question' ? '<button type="button" id="bzRevealBtn" class="btn small">📊 REVEAL ANSWER</button>' : `<button type="button" id="bzNextBtn" class="btn small">${blitz.qIdx + 1 >= blitz.totalQ ? '🏆 FINISH & AWARD COINS' : (blitz.status === 'lobby' ? '▶ START QUESTION 1' : '▶ NEXT QUESTION →')}</button>`}
+            <button type="button" id="bzEndBtn" class="btn small alt lb-danger">⏹ END & AWARD</button>
+          </div>
+        `;
+        const revBtn = body.querySelector('#bzRevealBtn');
+        if (revBtn) onTap(revBtn, () => { QF.Audio.select(); QF.Net.teacherBlitzReveal(); });
+        const nxtBtn = body.querySelector('#bzNextBtn');
+        if (nxtBtn) onTap(nxtBtn, () => {
+          QF.Audio.select();
+          if (blitz.qIdx + 1 >= blitz.totalQ) QF.Net.teacherBlitzEnd(false);
+          else QF.Net.teacherBlitzNext();
+        });
+        const endBtn = body.querySelector('#bzEndBtn');
+        if (endBtn) onTap(endBtn, () => { QF.Audio.blip(); QF.Net.teacherBlitzEnd(false); });
+      } else {
+        if (!me) {
+          body.innerHTML = `
+            <div class="bz-setup">
+              <div class="bz-deck-tag">⚡ <b>${escapeHtml(blitz.deckName)}</b> • ${blitz.totalQ} Questions • ${blitz.playerCount} Players Joined</div>
+              <button type="button" id="bzJoinBtn" class="btn huge">⚡ JOIN AS ${escapeHtml(myName)}!</button>
+            </div>
+          `;
+          onTap(body.querySelector('#bzJoinBtn'), () => {
+            QF.Audio.unlock(); QF.Audio.select();
+            QF.Net.blitzJoin({ name: myName, className: myClass, fighterId: QF.STATE.players[0].fighterId });
+          });
+        } else if (blitz.status === 'lobby') {
+          body.innerHTML = `
+            <div class="bz-wait">
+              <b>✓ YOU ARE IN! (${escapeHtml(myName)})</b>
+              <p>Watch the smartboard — Question 1 is about to start! (${blitz.playerCount} classmates ready)</p>
+            </div>
+          `;
+        } else if (curQ) {
+          const isRev = blitz.status === 'reveal';
+          body.innerHTML = `
+            <div class="bz-stu-meta">
+              <span>Q ${blitz.qIdx + 1}/${blitz.totalQ}</span>
+              <span>🔥 ${me.streak || 0} Streak • <b>${me.score || 0} PTS</b></span>
+            </div>
+            <div class="bz-qcard">
+              <h3>${escapeHtml(curQ.prompt)}</h3>
+              <div class="bz-choices">
+                ${curQ.choices.map((c, idx) => {
+                  let cls = '';
+                  if (isRev) cls = idx === curQ.answer ? 'right' : (blitzAnsChoice === idx ? 'wrong' : 'dim');
+                  else if (blitzAnsChoice === idx) cls = 'picked';
+                  return `<button type="button" class="bz-ans ${cls}" data-bzc="${idx}" ${isRev || blitzAnsChoice >= 0 ? 'disabled' : ''}><b>${letters[idx]}</b><span>${escapeHtml(c)}</span></button>`;
+                }).join('')}
+              </div>
+              ${!isRev && blitzAnsChoice >= 0 ? '<div class="bz-locked">⚡ Answer locked in! Waiting for classmates...</div>' : ''}
+              ${isRev && curQ.ruleHint ? `<div class="bz-tip">${blitzAnsChoice === curQ.answer ? '✓ CORRECT! ' : '✗ '}💡 ${escapeHtml(curQ.ruleHint)}</div>` : ''}
+            </div>
+          `;
+          body.querySelectorAll('.bz-ans[data-bzc]').forEach(btn => {
+            onTap(btn, () => {
+              if (blitzAnsChoice >= 0 || blitz.status !== 'question') return;
+              QF.Audio.unlock(); QF.Audio.blip();
+              blitzAnsChoice = Number(btn.dataset.bzc);
+              QF.Net.blitzAnswer(blitzAnsChoice);
+              renderBlitzModal(blitz);
+            });
+          });
+        }
+      }
+    }
+    if ($('tLiveBlitzBtn')) onTap($('tLiveBlitzBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      renderBlitzModal(QF.Net && QF.Net.getLiveBlitz ? QF.Net.getLiveBlitz() : null);
+      $('blitzModal')?.classList.add('show');
+    });
+    if ($('joinBlitzBannerBtn')) onTap($('joinBlitzBannerBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.select();
+      const bz = QF.Net && QF.Net.getLiveBlitz ? QF.Net.getLiveBlitz() : null;
+      const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+      const myName = (acc && acc.username) || QF.STATE.settings.studentName || 'STUDENT';
+      const myClass = (acc && acc.className) || QF.STATE.settings.studentClass || 'Junior 1A';
+      if (bz && QF.Net && QF.Net.blitzJoin) QF.Net.blitzJoin({ name: myName, className: myClass, fighterId: QF.STATE.players[0].fighterId });
+      renderBlitzModal(bz);
+      $('blitzModal')?.classList.add('show');
+    });
+    if ($('blitzCloseBtn')) onTap($('blitzCloseBtn'), () => {
+      QF.Audio.blip();
+      $('blitzModal')?.classList.remove('show');
     });
     if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
     if ($('goBossBtn')) onTap($('goBossBtn'), () => navigateTo('modeBoss'));
@@ -3533,6 +3829,21 @@ QF.UI = (() => {
             banner.style.display = 'none';
           }
         }
+      } else if (evt.t === 'blitz_state') {
+        const bz = evt.blitz || null;
+        const jb = $('blitzJoinBanner');
+        const isT = Boolean(QF.Net && QF.Net.isTeacher && QF.Net.isTeacher());
+        if (jb) {
+          if (bz && bz.status !== 'ended' && !isT && QF.STATE.screen !== 'battle') {
+            if ($('bjbText')) $('bjbText').textContent = `⚡ LIVE BLITZ: ${bz.deckName} (${bz.playerCount} In)`;
+            jb.style.display = 'flex';
+          } else {
+            jb.style.display = 'none';
+          }
+        }
+        if ($('blitzModal')?.classList.contains('show')) {
+          renderBlitzModal(bz);
+        }
       } else if (evt.t === 'teacher_action_ok') {
         QF.Audio.select();
         if (activeLbTab === 'vouchers') renderTeacherVouchers(evt.message || '');
@@ -4699,11 +5010,13 @@ QF.UI = (() => {
   function updateBattleHUD(match) {
     $('roundLbl').textContent = match.isExamSprint
       ? 'EXAM SPRINT'
-      : match.isMistakeRetry
-        ? 'MISTAKE DRILL'
-        : match.isBossRaid
-          ? 'BOSS RAID'
-          : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
+      : match.isTowerMode
+        ? `${(match.towerFloor || 1) % 5 === 0 ? '👑 ' : '🗼 '}FLOOR ${match.towerFloor || 1}`
+        : match.isMistakeRetry
+          ? 'MISTAKE DRILL'
+          : match.isBossRaid
+            ? 'BOSS RAID'
+            : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     const bossHud = $('bossHud');
     if (bossHud) {
       if (match.isBossRaid && match.boss) {
@@ -4787,6 +5100,10 @@ QF.UI = (() => {
       if (picEl) {
         picEl.classList.toggle('awakened', awakened);
         picEl.classList.toggle('seed-active', seedActive);
+        if (i === 0) {
+          const accFrm = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+          applyProfileFrame(picEl, accFrm ? (accFrm.equippedFrame || 'frame_none') : 'frame_none');
+        }
         const faceEl = picEl.querySelector('.hud-face');
         if (faceEl) {
           const targetSrc = QF.Characters.getSpriteUrl(s.fighter.id, 'idle', seedActive, s.cosmeticSkin || '');
@@ -4999,6 +5316,7 @@ QF.UI = (() => {
       }
       panel.classList.remove('locked');
     panel.dataset.qseq = String(s.qSeq || 0);
+    panel.dataset.speakText = String(bodyText || '');
       panel.innerHTML = `
         <div class="p-kanji">${s.fighter.seal}</div>
         <div class="panel-top">
@@ -5054,6 +5372,7 @@ QF.UI = (() => {
             <span class="ex-slet">${escapeHtml(q.part || '?')}</span>
             <span class="ex-part">${escapeHtml(subMeta)}</span>
             ${creditHtml}
+            <button type="button" class="q-speak-btn" title="Listen to English sentence">🔊</button>
             ${wbHtml}
           </div>
           <div class="ex-body">
@@ -5067,7 +5386,7 @@ QF.UI = (() => {
         </div>
       `;
     } else {
-      cardHtml = `<div class="qtext ${qSizeCls}"><span>${formatQuestionHtml(q.question)}</span></div>`;
+      cardHtml = `<div class="qtext ${qSizeCls}"><button type="button" class="q-speak-btn q-speak-inline" title="Listen to English sentence">🔊</button><span>${formatQuestionHtml(q.question)}</span></div>`;
     }
 
     const task = s.bossTask || null;
@@ -5103,6 +5422,7 @@ QF.UI = (() => {
 
     panel.classList.remove('locked');
     panel.dataset.qseq = String(s.qSeq || 0);
+    panel.dataset.speakText = String(bodyText || '');
     const warnTxt = getSabotageBannerText(s);
     panel.innerHTML = `
       <div class="p-kanji">${s.fighter.seal}</div>
@@ -5128,6 +5448,14 @@ QF.UI = (() => {
     syncPanelSabotage(s.side, s);
     syncPanelMeta(s.side, s);
     bindActionBar(panel, s.side);
+    const speakBtn = panel.querySelector('.q-speak-btn');
+    if (speakBtn) {
+      onTap(speakBtn, e => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        QF.Audio.unlock();
+        if (QF.Audio.speakSentence) QF.Audio.speakSentence(bodyText);
+      });
+    }
     if (isForge) {
       const tray = panel.querySelector('.forge-tray');
       const undoBtn = panel.querySelector('.forge-undo');
@@ -5232,6 +5560,17 @@ QF.UI = (() => {
       blank.innerHTML = `<span class="ex-ans">${escapeHtml(correctText)}</span>`;
       blank.classList.add('filled');
     }
+    if (isCorrect && QF.STATE.settings && QF.STATE.settings.voiceReadAloud && QF.Audio && QF.Audio.speakSentence) {
+      const isSingle = Boolean(QF.isSingleView && QF.isSingleView());
+      const localSide = QF.getLocalSide ? QF.getLocalSide() : 0;
+      if (!isSingle || sideIdx === localSide) {
+        const rawSpeak = panel.dataset.speakText || '';
+        const completed = correctText
+          ? rawSpeak.replace(/\[\[BLANK\]\]|_{2,}/g, ' ' + correctText + ' ')
+          : rawSpeak;
+        QF.Audio.speakSentence(completed);
+      }
+    }
   }
 
   function pulsePanel(sideIdx, isCorrect, isBig = false) {
@@ -5292,6 +5631,7 @@ QF.UI = (() => {
     if (!panel) return;
     panel.classList.remove('locked');
     panel.dataset.qseq = String(s.qSeq || 0);
+    panel.dataset.speakText = String(bodyText || '');
     panel.innerHTML = `
       <div class="p-kanji">${s.fighter.seal}</div>
       <div class="panel-top">
@@ -5352,13 +5692,16 @@ QF.UI = (() => {
         <small>Check each grammar rule, then tap Retry My Mistakes!</small>
       </div>
       <div class="rm-list">
-        ${list.map((m, idx) => `
+        ${list.map((m, idx) => {
+          const speakFilled = String(m.prompt || '').replace(/_{2,}/g, m.correctText ? (' ' + m.correctText + ' ') : ' blank ');
+          return `
           <div class="rm-item">
             <div class="rm-meta">
               <span class="rm-num">#${idx + 1}</span>
               ${m.part ? `<span class="rm-part">${escapeHtml(m.part)}</span>` : ''}
               ${m.pageTag ? `<span class="rm-page">${escapeHtml(m.pageTag)}</span>` : ''}
               ${m.who ? `<span class="rm-who">${escapeHtml(m.who)}</span>` : ''}
+              <button type="button" class="rm-speak-btn" data-speak="${escapeAttr(speakFilled)}">🔊 LISTEN</button>
             </div>
             <div class="rm-q">${escapeHtml(m.prompt)}</div>
             <div class="rm-ans">
@@ -5367,9 +5710,16 @@ QF.UI = (() => {
             </div>
             <div class="rm-tip">💡 ${escapeHtml(m.ruleHint || '')}</div>
           </div>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     `;
+    box.querySelectorAll('.rm-speak-btn[data-speak]').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        if (QF.Audio && QF.Audio.speakSentence) QF.Audio.speakSentence(btn.dataset.speak);
+      });
+    });
   }
 
   function setResultPet(petId, show) {
@@ -5388,6 +5738,7 @@ QF.UI = (() => {
 
   function showResultScreen(match, winnerIdx) {
     lastResultIsExamSprint = Boolean(match && match.isExamSprint);
+    lastResultIsTowerMode = Boolean(match && match.isTowerMode);
     if ($('kothResultBox')) $('kothResultBox').style.display = 'none';
     if ($('kothNextBtn')) $('kothNextBtn').style.display = 'none';
     const loreEl = $('bossLoreCard');
@@ -5552,7 +5903,12 @@ QF.UI = (() => {
     const squadTxt = match.isRelay
       ? winner.roster.map(r => r.fighter.short).join(' • ')
       : winner.fighter.name;
-    $('resWin').innerHTML = `${escapeHtml(winner.name)} WINS!<small>${escapeHtml(squadTxt)} • ${match.topicName}</small>`;
+    if (match.isTowerMode) {
+      const flCleared = Number(match.towerCleared) || 0;
+      $('resWin').innerHTML = `🗼 GRAMMAR TOWER — FLOOR ${flCleared} CLEARED!<small>${escapeHtml(match.sides[0].name)} • Relics: ${(match.sides[0].powerCards || []).length}</small>`;
+    } else {
+      $('resWin').innerHTML = `${escapeHtml(winner.name)} WINS!<small>${escapeHtml(squadTxt)} • ${match.topicName}</small>`;
+    }
     $('resQuote').textContent = `“${winner.fighter.winQuote}”`;
 
     const cards = match.sides.map((s, i) => {
@@ -5654,6 +6010,14 @@ QF.UI = (() => {
         syncViewportMode();
         showScreen('battle');
         QF.Battle.startExamSprint();
+        return;
+      }
+      if (lastResultIsTowerMode) {
+        QF.STATE.settings.playMode = 'solo';
+        QF.STATE.settings.bossMode = false;
+        syncViewportMode();
+        showScreen('battle');
+        if (QF.Battle.startGrammarTower) QF.Battle.startGrammarTower();
         return;
       }
       if (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) {

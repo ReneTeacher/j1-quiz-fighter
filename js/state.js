@@ -1107,7 +1107,18 @@ QF.PROGRESSION = {
     { id: 'fin_emotional',kind: 'finisher', price: 450,  icon: '🥿', name: 'Emotional Damage!',   desc: 'Epic slipper meme impact stamp',    color: '#ef4444', banner: 'EMOTIONAL DAMAGE!!' },
     { id: 'fin_aplus',    kind: 'finisher', price: 580,  icon: '💯', name: 'A+ Annihilation',     desc: 'Giant golden 100% exam stamp!',     color: '#facc15', banner: 'A+ ANNIHILATION!' },
     { id: 'fin_bigbrain', kind: 'finisher', price: 760,  icon: '🧠', name: 'Big Brain Checkmate', desc: 'Galaxy brain anime finisher',       color: '#a855f7', banner: 'BIG BRAIN CHECKMATE!' },
-    { id: 'fin_legend',   kind: 'finisher', price: 1050, icon: '🐉', name: 'Legendary Finish',    desc: 'Imperial gold dragon slam banner',  color: '#f97316', banner: 'LEGENDARY FINISH!' }
+    { id: 'fin_legend',   kind: 'finisher', price: 1050, icon: '🐉', name: 'Legendary Finish',    desc: 'Imperial gold dragon slam banner',  color: '#f97316', banner: 'LEGENDARY FINISH!' },
+    { id: 'frame_none',    kind: 'frame', price: 0,    icon: '⬜', name: 'Classic Frame',         desc: 'Standard arena portrait border',    color: '#94a3b8' },
+    { id: 'frame_hextech', kind: 'frame', price: 650,  icon: '💠', name: 'Hextech Cyan Frame',    desc: 'Glowing cyber ring (or Pass Lv.2!)', color: '#00e5ff' },
+    { id: 'frame_dragon',  kind: 'frame', price: 950,  icon: '🐉', name: 'Imperial Dragon Frame', desc: 'Golden crest aura (or Pass Lv.4!)', color: '#facc15' },
+    { id: 'frame_mythic',  kind: 'frame', price: 1400, icon: '👑', name: 'Mythic Cosmic Crown',   desc: 'Prismatic crown border (or Pass Lv.5!)', color: '#c084fc' }
+  ],
+  STORM_PASS_TIERS: [
+    { tier: 1, stars: 60,  coins: 80,  frameId: '',              title: 'Apprentice Crate',   rewardLabel: '🪙 +80 Storm Coins' },
+    { tier: 2, stars: 140, coins: 60,  frameId: 'frame_hextech', title: 'Hextech Frame Pack', rewardLabel: '💠 Hextech Frame + 60 🪙' },
+    { tier: 3, stars: 240, coins: 150, frameId: '',              title: 'Scholar Treasury',   rewardLabel: '🪙 +150 Storm Coins' },
+    { tier: 4, stars: 360, coins: 100, frameId: 'frame_dragon',  title: 'Dragon Crest Tier',  rewardLabel: '🐉 Dragon Frame + 100 🪙' },
+    { tier: 5, stars: 500, coins: 250, frameId: 'frame_mythic',  title: 'Mythic Grand Prize', rewardLabel: '👑 Cosmic Crown + 250 🪙' }
   ],
   DEFAULT_VOUCHERS: [
     { id: 'v_stamp',    icon: '⭐', title: '+1 Bonus Class Stamp',    cost: 600,  desc: 'Redeem for 1 bonus teacher stamp or sticker in class!' },
@@ -1351,7 +1362,8 @@ QF.STATE = {
     bgmEnabled: true,
     bgmTrack: 'auto',
     bgmVolume: 'med',
-    muted: false
+    muted: false,
+    voiceReadAloud: false
   },
   players: [
     { side: 0, name: 'TEAM ALPHA', fighterId: 'brucelee', team: ['brucelee', 'einstein', 'shakespeare'], activeSlot: 0, ready: false },

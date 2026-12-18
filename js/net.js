@@ -617,6 +617,11 @@ QF.Net = (() => {
         emit({ t: 'class_focus', focus: classroomFocus });
         return;
       }
+      if (msg.t === 'blitz_state') {
+        liveBlitzState = msg.blitz || null;
+        emit({ t: 'blitz_state', blitz: liveBlitzState });
+        return;
+      }
       if (msg.t === 'teacher_action_ok') {
         emit({ t: 'teacher_action_ok', message: msg.message || '' });
         return;
@@ -1034,12 +1039,15 @@ QF.Net = (() => {
       equippedSkins: {},
       equippedPet: 'pet_none',
       equippedFinisher: 'fin_classic',
+      equippedFrame: 'frame_none',
+      passXp: 0,
+      passClaimed: [],
       titleName: 'Grammar Rookie',
       badges: [],
       mistakes: [],
       mistakeCount: 0,
       mastery: {},
-      stats: { matches: 0, wins: 0, bossClears: 0, correct: 0, bestCombo: 0 }
+      stats: { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 }
     };
     persistAuthToken('offline_tok');
     saveLocalAccount(offlineAcc);
@@ -1294,6 +1302,37 @@ QF.Net = (() => {
     }
   }
 
+  function claimPassTier(tier) {
+    if (!account || !isServerAvailable()) return;
+    rawSend({ t: 'claim_pass_tier', token: authToken, tier });
+  }
+
+  let liveBlitzState = null;
+  function teacherBlitzCreate(payload) {
+    if (!teacherToken || !isServerAvailable()) return;
+    rawSend({ t: 'teacher_blitz_create', ...(payload || {}) });
+  }
+  function teacherBlitzNext() {
+    if (!teacherToken || !isServerAvailable()) return;
+    rawSend({ t: 'teacher_blitz_next' });
+  }
+  function teacherBlitzReveal() {
+    if (!teacherToken || !isServerAvailable()) return;
+    rawSend({ t: 'teacher_blitz_reveal' });
+  }
+  function teacherBlitzEnd(clear = false) {
+    if (!teacherToken || !isServerAvailable()) return;
+    rawSend({ t: 'teacher_blitz_end', clear: Boolean(clear) });
+  }
+  function blitzJoin(payload) {
+    if (!isServerAvailable()) return;
+    rawSend({ t: 'blitz_join', ...(payload || {}) });
+  }
+  function blitzAnswer(choiceIdx) {
+    if (!isServerAvailable()) return;
+    rawSend({ t: 'blitz_answer', choiceIdx });
+  }
+
   function buyShopItem(itemId) {
     if (!account) return;
     if (isServerAvailable()) {
@@ -1348,6 +1387,9 @@ QF.Net = (() => {
       }
       if (account.mistakes.length > 40) account.mistakes.length = 40;
       account.mistakeCount = account.mistakes.length;
+      if (summary.isTowerMode && (Number(summary.towerCleared) || 0) > (account.stats.bestTowerFloor || 0)) {
+        account.stats.bestTowerFloor = Number(summary.towerCleared) || 0;
+      }
       if (summary.fighterId) {
         if (!account.mastery || typeof account.mastery !== 'object') account.mastery = {};
         const cm = account.mastery[summary.fighterId] || { xp: 0, wins: 0, matches: 0, tier: 'none' };
@@ -1429,8 +1471,16 @@ QF.Net = (() => {
     updateAccountProfile,
     claimDailyReward,
     claimMission,
+    claimPassTier,
     buyShopItem,
     equipShopItem,
+    teacherBlitzCreate,
+    teacherBlitzNext,
+    teacherBlitzReveal,
+    teacherBlitzEnd,
+    blitzJoin,
+    blitzAnswer,
+    getLiveBlitz: () => liveBlitzState,
     recordMatchReward,
     getCachedWorldBoss,
     requestWorldBoss,

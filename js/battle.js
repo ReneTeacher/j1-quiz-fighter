@@ -171,7 +171,7 @@ QF.Battle = (() => {
     if (part === 'U2') return 'Unit 2: Use am/is/are + -ing for actions happening right now; avoid -ing with state verbs (know, like).';
     if (part === 'U3') return 'Unit 3: Simple Past (-ed or irregular V2) for finished actions; always use base form after did / didn\'t.';
     if (part === 'U4') return 'Unit 4: Use was/were + -ing for longer background actions and when/while to connect clauses.';
-    if (part === 'U5') return 'Unit 5: Match time expressions carefully to Simple Present, Present Continuous, Simple Past, Past Continuous, or "will".';
+    if (part === 'U5') return 'Unit 5: Use "will" for instant decisions/promises; use "am/is/are + going to" for prior plans or visible clues!';
     if (q.hintTag) return String(q.hintTag);
     return 'Read the time expression and subject carefully to pick the exact verb form!';
   }
@@ -815,6 +815,7 @@ QF.Battle = (() => {
   function startMatch(customOpts = null) {
     const cfg = QF.STATE.settings;
     const isDrill = Boolean(customOpts && (customOpts.isExamSprint || customOpts.isMistakeRetry) && Array.isArray(customOpts.customQuestions) && customOpts.customQuestions.length);
+    const isTower = !isDrill && Boolean(customOpts && customOpts.isTowerMode);
     const sel = isDrill
       ? { name: customOpts.topicLabel || (customOpts.isExamSprint ? 'Test 2 Exam Sprint (U1–U5)' : 'Mistake Notebook Drill'), questions: customOpts.customQuestions.slice() }
       : QF.getSelectedDeck(cfg);
@@ -824,11 +825,11 @@ QF.Battle = (() => {
 
     const p0 = QF.STATE.players[0];
     const p1 = QF.STATE.players[1];
-    const isBossRaid = !isDrill && Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
+    const isBossRaid = !isDrill && !isTower && Boolean(cfg.bossMode && Array.isArray(QF.BOSSES) && QF.BOSSES.length);
     const isBossSolo = isBossRaid && cfg.playMode === 'solo';
     const bossDef = isBossRaid ? (QF.BOSSES[cfg.bossIndex] || QF.BOSSES[0]) : null;
-    const teamSize = (isBossRaid || isDrill) ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
-    const isRelay = !isBossRaid && !isDrill && teamSize > 1;
+    const teamSize = (isBossRaid || isDrill || isTower) ? 1 : (QF.getTeamSize ? QF.getTeamSize(cfg) : 1);
+    const isRelay = !isBossRaid && !isDrill && !isTower && teamSize > 1;
     const rosters = buildTeamRosters(p0, p1, teamSize, cfg.hp);
 
     const makeSide = (side, p, roster) => {
@@ -911,24 +912,27 @@ QF.Battle = (() => {
     const bossHp = bossDef ? Math.round(baseBossHp * (bossDiff === 'heroic' ? 1.30 : 1.0)) : 0;
     const baseBossInt = bossDef ? Math.round(((bossDef.attackInterval || 12) * (bossDiff === 'heroic' ? 0.88 : 1.0)) * 10) / 10 : 12;
     const baseBossDmg = bossDef ? Math.round((bossDef.atkDmg || 12) * (bossDiff === 'heroic' ? 1.25 : 1.0)) : 12;
-    const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : (isDrill ? 0 : cfg.roundTime);
+    const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : ((isDrill || isTower) ? 0 : cfg.roundTime);
     match = {
       matchNetId: ++matchNetCounter,
-      topicName: isBossRaid ? `RAID: ${bossDef.short}` : sel.name,
+      topicName: isBossRaid ? `RAID: ${bossDef.short}` : (isTower ? '🗼 Grammar Tower' : sel.name),
       deck,
       round: 1,
-      teamMode: (isBossRaid || isDrill) ? '1v1' : (cfg.teamMode || '1v1'),
+      teamMode: (isBossRaid || isDrill || isTower) ? '1v1' : (cfg.teamMode || '1v1'),
       teamSize,
       isRelay,
       isBossRaid,
       isBossSolo,
       isDrill,
+      isTowerMode: isTower,
+      towerFloor: 1,
+      towerCleared: 0,
       isExamSprint: Boolean(isDrill && customOpts.isExamSprint),
       isMistakeRetry: Boolean(isDrill && customOpts.isMistakeRetry),
       drillQueue: isDrill ? sel.questions.slice() : null,
       drillTarget: isDrill ? sel.questions.length : 0,
       drillIndex: 0,
-      winsRequired: (isRelay || isBossRaid || isDrill) ? 1 : cfg.winsRequired,
+      winsRequired: (isRelay || isBossRaid || isDrill || isTower) ? 1 : cfg.winsRequired,
       maxHp: cfg.hp,
       qTimeMax: isDrill ? Math.max(25, cfg.qTime || 15) : cfg.qTime,
       roundTimeMax: bossRoundMax,
@@ -993,8 +997,10 @@ QF.Battle = (() => {
     if (isHostMode()) {
       QF.Net.sendRelay({ ev: 'match_init', snap: buildSnapshot() });
     }
-    if (!isDrill && cfg.powerDraft !== false) {
+    if (!isDrill && !isTower && cfg.powerDraft !== false) {
       startPowerDraft('OPENING POWER DRAFT — PICK 1 UPGRADE!', () => beginRound());
+    } else if (isTower && cfg.powerDraft !== false) {
+      startPowerDraft('🗼 TOWER FLOOR 1 — PICK STARTING RELIC!', () => beginRound());
     } else {
       beginRound();
     }
@@ -1262,9 +1268,11 @@ QF.Battle = (() => {
       ? `⏱️ TEST 2 EXAM SPRINT — ${match.drillTarget} Qs!`
       : match.isMistakeRetry
         ? `🔁 MISTAKE DRILL — ${match.drillTarget} Qs!`
-        : match.isBossRaid
-          ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
-          : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
+        : match.isTowerMode
+          ? `🗼 FLOOR ${match.towerFloor}${match.towerFloor % 5 === 0 ? ' (BOSS!)' : ''} — ${match.sides[1].fighter.short}!`
+          : match.isBossRaid
+            ? `${match.boss.def.icon} BOSS RAID: ${match.boss.def.short}!`
+            : (match.isRelay ? `${match.teamMode.toUpperCase()} RELAY` : `ROUND ${match.round}`);
     QF.UI.showBanner(introBanner, 1100);
     QF.Audio.roundStart();
     emitFX({ k: 'round_intro', banner: introBanner });
@@ -2062,6 +2070,72 @@ QF.Battle = (() => {
         }
         return;
       }
+    }
+
+    if (match.isTowerMode && loserIdx === 1) {
+      match.towerCleared = (match.towerCleared || 0) + 1;
+      match.towerFloor = (match.towerFloor || 1) + 1;
+      const hm = QF.Renderer.getArenaMetrics();
+      const { w, h } = QF.Renderer.getSize();
+      QF.Audio.ko();
+      QF.Effects.triggerKO(match.actors[1].x, hm.hitY, match.sides[0].fighter.color, match.sides[0].cosmeticFinisher);
+      if (QF.Effects.spawnConfetti) QF.Effects.spawnConfetti(w, h, 48);
+      QF.Audio.win();
+
+      const s0 = match.sides[0];
+      const s1 = match.sides[1];
+      const isFullHeal = match.towerCleared % 5 === 0;
+      const healAmt = isFullHeal ? (s0.maxHp - s0.hp) : Math.min(22, s0.maxHp - s0.hp);
+      s0.hp = Math.min(s0.maxHp, s0.hp + healAmt);
+      syncActiveToRoster(s0);
+
+      const pool = (QF.FIGHTERS || []).filter(f => f.id !== s0.fighter.id);
+      const nextF = pool[(match.towerFloor - 1) % pool.length] || QF.FIGHTERS[1];
+      const isBossFloor = match.towerFloor % 5 === 0;
+      const baseHp = Number(match.maxHp) || 100;
+      const nextHp = Math.round(baseHp * (1 + (match.towerFloor - 1) * 0.12) * (isBossFloor ? 1.25 : 1.0));
+      s1.fighter = nextF;
+      s1.name = `${isBossFloor ? '👑 ' : ''}${nextF.short} (F${match.towerFloor})`;
+      s1.maxHp = nextHp;
+      s1.hp = nextHp;
+      s1.meter = 0;
+      s1.streak = 0;
+      s1.fastStreak = 0;
+      s1.shield = isBossFloor ? 0.35 : 0;
+      s1.roster = [{ fighter: nextF, hp: nextHp, maxHp: nextHp, ko: false, benchHealBank: 0 }];
+      if (match.actors[1]) {
+        match.actors[1].fighter = nextF;
+        match.actors[1].state = 'idle';
+        match.actors[1].pose = 'idle';
+        match.actors[1].x = match.actors[1].homeX;
+        match.actors[1].rot = 0;
+        match.actors[1].awakened = false;
+        match.actors[1].superReady = false;
+      }
+      if (QF.Renderer && QF.Renderer.preloadFighters) QF.Renderer.preloadFighters([nextF.id]);
+      shiftStageWorld(nextF.id, true);
+      QF.UI.initBattleHUD(match);
+      QF.UI.updateBattleHUD(match);
+
+      const resumeFloor = () => {
+        if (!match) return;
+        match.phase = 'fight';
+        match.round++;
+        [0, 1].forEach(idx => {
+          const sd = match.sides[idx];
+          sd.feedbackTimer = 0;
+          sd.lockout = 0;
+          QF.UI.setPanelLock(idx, false);
+          dealQuestion(idx);
+        });
+        QF.UI.showBanner(`🗼 FLOOR ${match.towerFloor}${isBossFloor ? ' BOSS' : ''} — +${Math.round(healAmt)} HP!`, 1250);
+      };
+      if (QF.STATE.settings.powerDraft !== false) {
+        startPowerDraft(`🗼 FLOOR ${match.towerFloor} CLEARED — PICK A RELIC!`, resumeFloor);
+      } else {
+        resumeFloor();
+      }
+      return;
     }
 
     if (match.isDrill && loserIdx === 1) {
@@ -3406,7 +3480,8 @@ QF.Battle = (() => {
       acc * 2 +
       (s.maxCombo || 0) * 30 +
       (won ? 250 : 50) +
-      (bossCleared ? 350 : 0)
+      (bossCleared ? 350 : 0) +
+      ((match.isTowerMode ? (match.towerCleared || 0) : 0) * 120)
     );
     const rawName = (cfg.studentName || '').trim();
     const displayName = rawName || `${s.fighter.short} (${cfg.playMode === '2p' ? ('P' + (mySideIdx + 1)) : 'Hero'})`;
@@ -3446,6 +3521,8 @@ QF.Battle = (() => {
         isBossRaid: Boolean(match.isBossRaid),
         isExamSprint: Boolean(match.isExamSprint),
         isMistakeRetry: Boolean(match.isMistakeRetry),
+        isTowerMode: Boolean(match.isTowerMode),
+        towerCleared: match.isTowerMode ? (Number(match.towerCleared) || 0) : 0,
         fighterId: s.fighter ? s.fighter.id : '',
         bossDamageDealt: match.isBossRaid ? Math.round(s.damageDealt || 0) : 0,
         missedItems: (s.missedQuestions || []).slice(0, 25),
@@ -3481,6 +3558,15 @@ QF.Battle = (() => {
       customQuestions: qs,
       topicLabel: `Test 2 Exam Sprint (${qs.length} Qs)`
     });
+    return true;
+  }
+
+  function startGrammarTower() {
+    QF.STATE.settings.bossMode = false;
+    QF.STATE.settings.playMode = 'solo';
+    if (QF.UI && QF.UI.syncViewportMode) QF.UI.syncViewportMode();
+    if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('battle');
+    startMatch({ isTowerMode: true });
     return true;
   }
 
@@ -5033,6 +5119,7 @@ QF.Battle = (() => {
   return {
     startMatch,
     startExamSprint,
+    startGrammarTower,
     startMistakeRetry,
     startCloudRevengeDrill,
     getGrammarRuleHint,

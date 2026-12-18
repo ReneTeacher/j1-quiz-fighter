@@ -59,6 +59,10 @@
         <button id="dismissFocusDeckBtn" class="cfb-x" type="button" aria-label="Dismiss">✕</button>
       </div>
     </div>
+    <div id="blitzJoinBanner" class="blitz-join-banner" style="display:none">
+      <span id="bjbText" class="cfb-text">⚡ LIVE CLASS STORM BLITZ IS OPEN!</span>
+      <button id="joinBlitzBannerBtn" class="btn small" type="button">JOIN BLITZ →</button>
+    </div>
 
     <!-- =====================================================
          HOME LOBBY (WILD RIFT / HONOR OF KINGS MOBILE HUD)
@@ -113,6 +117,7 @@
           <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
           <button id="tKothBtn" class="btn small alt" type="button">👑 KOTH</button>
           <button id="tPushFocusBtn" class="btn small alt" type="button">📡 PUSH DECK</button>
+          <button id="tLiveBlitzBtn" class="btn small alt" type="button">⚡ LIVE BLITZ</button>
           <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
         </div>
 
@@ -126,6 +131,16 @@
               <small>Test 2 Prep + Mistakes</small>
             </span>
             <span class="mc-go">SPRINT</span>
+          </button>
+
+          <button id="startTowerBtn" class="mode-card mc-tower wr-rail-btn" type="button">
+            <span class="mc-icon">🗼</span>
+            <span class="mc-body">
+              <span class="mc-tag">ENDLESS ROGUELIKE</span>
+              <b>GRAMMAR TOWER</b>
+              <small id="towerBestSub">Best: Floor 0 • Relic Climb</small>
+            </span>
+            <span class="mc-go">CLIMB</span>
           </button>
 
           <button id="startRevengeBtn" class="mode-card mc-revenge wr-rail-btn" type="button">
@@ -631,6 +646,13 @@
           </div>
         </div>
         <div class="row">
+          <label>VOICE READ-ALOUD</label>
+          <div class="seg" data-key="voiceReadAloud" id="settingsVoiceSeg">
+            <button type="button" class="on" data-v="false">OFF</button>
+            <button type="button" data-v="true">🔊 AUTO-SPEAK</button>
+          </div>
+        </div>
+        <div class="row">
           <label>BGM TRACK</label>
           <div class="seg" data-key="bgmTrack">
             <button type="button" class="on" data-v="auto">AUTO</button>
@@ -934,11 +956,13 @@ Player 6</textarea>
         <div id="rmTabs" class="seg compact">
           <button type="button" class="on" data-rmtab="daily">📅 DAILY</button>
           <button type="button" data-rmtab="missions">📋 MISSIONS</button>
+          <button type="button" data-rmtab="pass">🏆 STORM PASS</button>
           <button type="button" data-rmtab="shop">🎨 SKINS &amp; SHOP</button>
           <button type="button" data-rmtab="vouchers">🎟️ CLASS PERKS</button>
         </div>
         <div id="rmDailyView" class="rm-body"></div>
         <div id="rmMissionsView" class="rm-body" style="display:none"></div>
+        <div id="rmPassView" class="rm-body" style="display:none"></div>
         <div id="rmShopView" class="rm-body" style="display:none"></div>
         <div id="rmVouchersView" class="rm-body" style="display:none"></div>
       </div>
@@ -998,6 +1022,16 @@ Player 6</textarea>
         </div>
         <div id="cheatSheetBody" class="cs-body"></div>
         <button id="cheatSheetOkBtn" class="btn big" type="button">✓ BACK TO ARENA</button>
+      </div>
+    </div>
+
+    <div id="blitzModal" class="overlay">
+      <div class="lb-card blitz-card">
+        <div class="kb-head">
+          <span>⚡ LIVE CLASSROOM STORM BLITZ</span>
+          <button id="blitzCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div id="blitzBody" class="blitz-body"></div>
       </div>
     </div>
 
