@@ -1535,11 +1535,24 @@ QF.Net = (() => {
       if (summary.fighterId) {
         if (!account.mastery || typeof account.mastery !== 'object') account.mastery = {};
         const cm = account.mastery[summary.fighterId] || { xp: 0, wins: 0, matches: 0, tier: 'none' };
-        cm.xp += 18 + (summary.correct || 0) * 3 + (summary.won ? 24 : 8);
+        const addMastery = summary.isExamSprint
+          ? Math.min(50, 10 + Math.round((summary.correct || 0) * 1.5) + (summary.won ? 10 : 4))
+          : Math.min(80, 14 + (summary.correct || 0) * 2 + (summary.won ? 18 : 6));
+        const remM = Math.max(0, 180 - (Number(account.dailyMasteryXpEarned) || 0));
+        const gainM = Math.min(remM, addMastery);
+        account.dailyMasteryXpEarned = (Number(account.dailyMasteryXpEarned) || 0) + gainM;
+        cm.xp += gainM;
         cm.matches += 1;
         if (summary.won) cm.wins += 1;
         account.mastery[summary.fighterId] = cm;
       }
+      const offRaw = summary.isExamSprint
+        ? Math.min(55, 6 + Math.round((summary.correct || 0) * 1.5) + (summary.won ? 8 : 3))
+        : Math.min(120, 10 + (summary.correct || 0) * 2 + (summary.won ? 16 : 5) + (summary.bossCleared ? 30 : 0));
+      const remC = Math.max(0, 220 - (Number(account.dailyCoinsEarned) || 0));
+      const gainC = Math.min(remC, offRaw);
+      account.dailyCoinsEarned = (Number(account.dailyCoinsEarned) || 0) + gainC;
+      account.coins = (Number(account.coins) || 0) + gainC;
       saveLocalAccount(account);
       emit({ t: 'account_state', account });
     }

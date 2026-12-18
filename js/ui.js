@@ -1990,8 +1990,8 @@ QF.UI = (() => {
         ${d && d.worldBossHit ? `<span class="rr-wb">🌍 World Boss -${d.worldBossHit.worldDmg} HP${d.worldBossHit.worldDefeated ? ' 🏆 DEFEATED!' : ''}</span>` : ''}
         ${d && d.masteryDelta ? `<span class="rr-mastery">⭐ ${escapeHtml(d.masteryDelta.fighterId.toUpperCase())} +${d.masteryDelta.xpGain} Mastery${d.masteryDelta.prevTier !== d.masteryDelta.newTier ? ` 🎉 ${d.masteryDelta.newTier.toUpperCase()}!` : ''}</span>` : ''}
         ${d && d.luckyCatBonus > 0 ? `<span class="rr-rate">🐱 +${d.luckyCatBonus} Lucky Cat</span>` : ''}
-        ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 40} 🪙)</span>` : ''}
-        ${d && typeof d.ratePct === 'number' ? `<span class="rr-rate">${d.ratePct === 100 ? `⚡ 100% COINS (${d.dailyMatches || 1}/5)` : d.ratePct === 50 ? `⏳ 50% COINS (${d.dailyMatches || 6}/10 · XP 100%)` : '🌙 20% COINS (XP 100%)'}</span>` : ''}
+        ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 20} 🪙)</span>` : ''}
+        ${d && (d.cooldownActive ? `<span class="rr-rate">⏱️ COOLDOWN (WAIT 15s)</span>` : d.dailyCoinCapHit ? `<span class="rr-rate">🛑 DAILY CAP (${d.dailyCoinsEarned}/${d.dailyCoinCap} 🪙 · Practice &amp; Ranks still count!)</span>` : typeof d.ratePct === 'number' ? `<span class="rr-rate">⚡ ${d.ratePct}% COINS (${d.dailyCoinsEarned || 0}/${d.dailyCoinCap || 220} 🪙)</span>` : '')}
         ${canAddRival ? `<button type="button" class="btn small alt rr-add-friend-btn" data-fkey="${escapeAttr(lastOpp.key)}">👥 + ADD ${escapeHtml((lastOpp.name || 'RIVAL').slice(0, 12))}</button>` : ''}
         ${readyHero && readyHeroFighter ? `<button type="button" class="btn small on rr-hero-btn" data-heroid="${escapeAttr(readyHero.fighterId)}">🔓 UNLOCK ${escapeHtml(readyHeroFighter.short)} FREE!</button>` : ''}
         ${readyCount > 0 ? `<button type="button" class="btn small rr-claim-btn">🎁 CLAIM ${readyCount} MISSION${readyCount > 1 ? 'S' : ''}!</button>` : `<button type="button" class="btn small alt rr-open-btn">🎁 REWARDS &amp; SHOP (🪙 ${acc.coins || 0})</button>`}

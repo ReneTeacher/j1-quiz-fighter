@@ -1333,10 +1333,10 @@ QF.PROGRESSION = {
     { id: 'world_boss_hero',icon: '🌍', name: 'World Boss Hero', desc: 'Help defeat a Grade-Wide World Boss' }
   ],
   MASTERY_TIERS: [
-    { id: 'mythic', minXp: 600, icon: '💎', label: 'MYTHIC', color: '#c084fc', bonusCoins: 150 },
-    { id: 'gold',   minXp: 300, icon: '🥇', label: 'GOLD',   color: '#facc15', bonusCoins: 80 },
-    { id: 'silver', minXp: 120, icon: '🥈', label: 'SILVER', color: '#e2e8f0', bonusCoins: 0 },
-    { id: 'bronze', minXp: 30,  icon: '🥉', label: 'BRONZE', color: '#f97316', bonusCoins: 0 }
+    { id: 'mythic', minXp: 1000, icon: '💎', label: 'MYTHIC', color: '#c084fc', bonusCoins: 100 },
+    { id: 'gold',   minXp: 450,  icon: '🥇', label: 'GOLD',   color: '#facc15', bonusCoins: 50 },
+    { id: 'silver', minXp: 160,  icon: '🥈', label: 'SILVER', color: '#e2e8f0', bonusCoins: 0 },
+    { id: 'bronze', minXp: 40,   icon: '🥉', label: 'BRONZE', color: '#f97316', bonusCoins: 0 }
   ],
   getMasteryInfo(xp) {
     const n = Math.max(0, Number(xp) || 0);
@@ -1352,7 +1352,7 @@ QF.PROGRESSION = {
         };
       }
     }
-    return { id: 'none', minXp: 0, icon: '🌱', label: 'ROOKIE', color: '#94a3b8', bonusCoins: 0, xp: n, nextMinXp: 30, nextLabel: 'BRONZE' };
+    return { id: 'none', minXp: 0, icon: '🌱', label: 'ROOKIE', color: '#94a3b8', bonusCoins: 0, xp: n, nextMinXp: 40, nextLabel: 'BRONZE' };
   },
   xpForNextLevel(level) {
     return 120 + Math.max(0, (Number(level) || 1) - 1) * 80;

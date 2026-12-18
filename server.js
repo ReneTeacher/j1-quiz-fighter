@@ -138,11 +138,18 @@ const DEFAULT_VOUCHERS = [
 const WORLD_BOSS_ORDER = ['tense_rex', 'cleopatra', 'tesla', 'equation_hydra'];
 const WORLD_BOSS_MAX_HP = 25000;
 
+const DAILY_MATCH_COIN_CAP = 220;
+const DAILY_MATCH_XP_CAP = 500;
+const DAILY_PASS_XP_CAP = 100;
+const DAILY_MASTERY_XP_CAP = 180;
+const DAILY_REVENGE_COIN_CAP = 60;
+const REWARD_COOLDOWN_MS = process.env.QF_REWARD_COOLDOWN_MS !== undefined ? Math.max(0, Number(process.env.QF_REWARD_COOLDOWN_MS) || 0) : 15000;
+
 const MASTERY_TIERS = [
-  { id: 'mythic', minXp: 600, bonusCoins: 150 },
-  { id: 'gold',   minXp: 300, bonusCoins: 80 },
-  { id: 'silver', minXp: 120, bonusCoins: 0 },
-  { id: 'bronze', minXp: 30,  bonusCoins: 0 }
+  { id: 'mythic', minXp: 1000, bonusCoins: 100 },
+  { id: 'gold',   minXp: 450,  bonusCoins: 50 },
+  { id: 'silver', minXp: 160,  bonusCoins: 0 },
+  { id: 'bronze', minXp: 40,   bonusCoins: 0 }
 ];
 
 const SCHOOL_CLASSES = {
@@ -1252,9 +1259,9 @@ function xpNeededForLevel(level) {
 }
 
 function levelUpBonusCoins(newLevel) {
-  if (newLevel <= 5) return 40;
-  if (newLevel <= 10) return 60;
-  return 80;
+  if (newLevel <= 5) return 20;
+  if (newLevel <= 10) return 30;
+  return 40;
 }
 
 function applyAccountXp(user, addXp) {
@@ -1290,12 +1297,22 @@ function ensureDailyState(user) {
   if (user.missionsDate !== today || !user.missions || typeof user.missions !== 'object') {
     user.missionsDate = today;
     user.dailyMatchesCount = 0;
+    user.dailyCoinsEarned = 0;
+    user.dailyXpEarned = 0;
+    user.dailyPassXpEarned = 0;
+    user.dailyMasteryXpEarned = 0;
+    user.dailyRevengeCoinsEarned = 0;
     user.missions = {};
     DAILY_MISSIONS.forEach(m => {
       user.missions[m.id] = { progress: 0, claimed: false };
     });
   } else {
     user.dailyMatchesCount = Math.max(0, Number(user.dailyMatchesCount) || 0);
+    user.dailyCoinsEarned = Math.max(0, Number(user.dailyCoinsEarned) || 0);
+    user.dailyXpEarned = Math.max(0, Number(user.dailyXpEarned) || 0);
+    user.dailyPassXpEarned = Math.max(0, Number(user.dailyPassXpEarned) || 0);
+    user.dailyMasteryXpEarned = Math.max(0, Number(user.dailyMasteryXpEarned) || 0);
+    user.dailyRevengeCoinsEarned = Math.max(0, Number(user.dailyRevengeCoinsEarned) || 0);
     DAILY_MISSIONS.forEach(m => {
       if (!user.missions[m.id]) user.missions[m.id] = { progress: 0, claimed: false };
     });
@@ -1441,6 +1458,10 @@ function serializeAccount(user) {
     coins: user.coins || 0,
     loginStreak: user.loginStreak || 1,
     dailyMatchesCount: Math.max(0, Number(user.dailyMatchesCount) || 0),
+    dailyCoinsEarned: Math.max(0, Number(user.dailyCoinsEarned) || 0),
+    dailyCoinCap: DAILY_MATCH_COIN_CAP,
+    dailyPassXpEarned: Math.max(0, Number(user.dailyPassXpEarned) || 0),
+    dailyPassCap: DAILY_PASS_XP_CAP,
     dailyClaimedDate: isTeacher ? today : (user.dailyClaimedDate || ''),
     canClaimDaily: isTeacher ? false : (user.dailyClaimedDate !== today),
     today,
@@ -2710,18 +2731,41 @@ function handleWsMessage(client, rawText) {
     const towerCleared = clampInt(sm.towerCleared || 0, 0, 200);
     const acc = Math.round((correct / Math.max(1, total)) * 100);
 
-    user.dailyMatchesCount = (Number(user.dailyMatchesCount) || 0) + 1;
+    const nowTs = Date.now();
+    const cooldownActive = Boolean(REWARD_COOLDOWN_MS > 0 && user.lastRewardAt && (nowTs - user.lastRewardAt) < REWARD_COOLDOWN_MS);
+    if (!cooldownActive) user.lastRewardAt = nowTs;
+
+    if (!cooldownActive) {
+      user.dailyMatchesCount = (Number(user.dailyMatchesCount) || 0) + 1;
+    }
     const coinMult = user.dailyMatchesCount <= 5 ? 1.0 : (user.dailyMatchesCount <= 10 ? 0.5 : 0.2);
     const ratePct = Math.round(coinMult * 100);
-    let rawCoins = total < 5
-      ? Math.max(4, correct * 2)
-      : clampInt(10 + correct * 3 + (won ? 20 : 6) + (bossCleared ? 35 : 0) + (isExamSprint ? 15 : 0) + Math.min(120, towerCleared * 12), 8, 190);
-    if (total >= 5 && acc < 40) rawCoins = Math.max(5, Math.round(rawCoins * 0.5));
-    let earnCoins = Math.max(4, Math.round(rawCoins * coinMult));
-    const luckyCatBonus = user.equippedPet === 'pet_cat' ? Math.max(2, Math.round(earnCoins * 0.15)) : 0;
-    earnCoins += luckyCatBonus;
-    let earnXp = clampInt(15 + correct * 4 + (won ? 30 : 12) + (bossCleared ? 55 : 0) + (isExamSprint ? 25 : 0) + (towerCleared * 18), 12, 420);
-    const passGain = clampInt(15 + correct * 3 + (won ? 20 : 8) + (towerCleared * 6), 10, 110);
+    let rawCoins = isExamSprint
+      ? (total < 5 ? Math.max(3, Math.round(correct * 1.2)) : clampInt(6 + Math.round(correct * 1.5) + (won ? 8 : 3), 5, 55))
+      : (total < 5 ? Math.max(4, correct * 2) : clampInt(10 + correct * 2 + (won ? 16 : 5) + (bossCleared ? 30 : 0) + Math.min(80, towerCleared * 8), 8, 120));
+    if (total >= 5 && acc < 40) rawCoins = Math.max(4, Math.round(rawCoins * 0.5));
+    const remainMatchCoins = Math.max(0, DAILY_MATCH_COIN_CAP - (Number(user.dailyCoinsEarned) || 0));
+    let earnCoins = cooldownActive ? 0 : Math.min(remainMatchCoins, Math.max(4, Math.round(rawCoins * coinMult)));
+    let luckyCatBonus = 0;
+    if (!cooldownActive && earnCoins > 0 && user.equippedPet === 'pet_cat' && remainMatchCoins > earnCoins) {
+      luckyCatBonus = Math.min(remainMatchCoins - earnCoins, Math.max(2, Math.round(earnCoins * 0.15)));
+      earnCoins += luckyCatBonus;
+    }
+    user.dailyCoinsEarned = (Number(user.dailyCoinsEarned) || 0) + earnCoins;
+
+    const rawXp = isExamSprint
+      ? clampInt(10 + correct * 2 + (won ? 12 : 5), 10, 90)
+      : clampInt(15 + correct * 3 + (won ? 24 : 10) + (bossCleared ? 45 : 0) + (towerCleared * 12), 12, 220);
+    const remainXp = Math.max(0, DAILY_MATCH_XP_CAP - (Number(user.dailyXpEarned) || 0));
+    let earnXp = cooldownActive ? 0 : Math.min(remainXp, Math.max(4, Math.round(rawXp * coinMult)));
+    user.dailyXpEarned = (Number(user.dailyXpEarned) || 0) + earnXp;
+
+    const rawPass = isExamSprint
+      ? clampInt(8 + Math.round(correct * 1.2) + (won ? 8 : 3), 8, 45)
+      : clampInt(12 + correct * 2 + (won ? 16 : 6) + (towerCleared * 4), 10, 75);
+    const remainPass = Math.max(0, DAILY_PASS_XP_CAP - (Number(user.dailyPassXpEarned) || 0));
+    const passGain = cooldownActive ? 0 : Math.min(remainPass, rawPass);
+    user.dailyPassXpEarned = (Number(user.dailyPassXpEarned) || 0) + passGain;
     user.passXp = Math.max(0, Number(user.passXp) || 0) + passGain;
 
     // Cloud Mistake Bank merge + Revenge clearing bonus
@@ -2764,9 +2808,12 @@ function handleWsMessage(client, rawText) {
 
     let revengeBonusCoins = 0;
     let revengeBonusXp = 0;
-    if (Boolean(sm.isMistakeRetry) && revengeCleared > 0) {
-      revengeBonusCoins = Math.min(60, revengeCleared * 8);
-      revengeBonusXp = Math.min(90, revengeCleared * 12);
+    if (!cooldownActive && Boolean(sm.isMistakeRetry) && revengeCleared > 0) {
+      const remainRevCoins = Math.max(0, DAILY_REVENGE_COIN_CAP - (Number(user.dailyRevengeCoinsEarned) || 0));
+      revengeBonusCoins = Math.min(remainRevCoins, revengeCleared * 8);
+      revengeBonusXp = Math.min(Math.max(0, DAILY_MATCH_XP_CAP - (Number(user.dailyXpEarned) || 0)), revengeCleared * 12);
+      user.dailyRevengeCoinsEarned = (Number(user.dailyRevengeCoinsEarned) || 0) + revengeBonusCoins;
+      user.dailyXpEarned = (Number(user.dailyXpEarned) || 0) + revengeBonusXp;
       earnCoins += revengeBonusCoins;
       earnXp += revengeBonusXp;
     }
@@ -2802,9 +2849,14 @@ function handleWsMessage(client, rawText) {
 
     const xpRes = applyAccountXp(user, earnXp);
 
-    // Fighter Mastery progression
-    const masteryXpGain = clampInt(18 + correct * 3 + (won ? 24 : 8) + (bossCleared ? 25 : 0), 10, 120);
-    const masteryDelta = sm.fighterId ? awardFighterMastery(user, sm.fighterId, masteryXpGain, won) : null;
+    // Fighter Mastery progression (daily capped to prevent Sprint switching abuse)
+    const rawMastery = isExamSprint
+      ? clampInt(10 + Math.round(correct * 1.5) + (won ? 10 : 4), 8, 50)
+      : clampInt(14 + correct * 2 + (won ? 18 : 6) + (bossCleared ? 20 : 0), 10, 80);
+    const remainMastery = Math.max(0, DAILY_MASTERY_XP_CAP - (Number(user.dailyMasteryXpEarned) || 0));
+    const masteryXpGain = cooldownActive ? 0 : Math.min(remainMastery, rawMastery);
+    user.dailyMasteryXpEarned = (Number(user.dailyMasteryXpEarned) || 0) + masteryXpGain;
+    const masteryDelta = (sm.fighterId && masteryXpGain > 0) ? awardFighterMastery(user, sm.fighterId, masteryXpGain, won) : null;
 
     // School-Wide World Boss damage contribution
     let worldBossHit = null;
@@ -2867,7 +2919,12 @@ function handleWsMessage(client, rawText) {
         worldBossHit,
         newBadges,
         ratePct,
-        dailyMatches: user.dailyMatchesCount
+        dailyMatches: user.dailyMatchesCount,
+        dailyCoinsEarned: user.dailyCoinsEarned,
+        dailyCoinCap: DAILY_MATCH_COIN_CAP,
+        dailyCoinCapHit: user.dailyCoinsEarned >= DAILY_MATCH_COIN_CAP,
+        dailyPassCapHit: user.dailyPassXpEarned >= DAILY_PASS_XP_CAP,
+        cooldownActive
       },
       account: serializeAccount(user),
       vault: buildAccountVault(user)
