@@ -134,14 +134,26 @@ QF.UI = (() => {
   }
 
   function onTap(el, fn) {
-    let lastDown = 0;
+    let lastTap = 0;
+    let downPt = null;
     el.addEventListener('pointerdown', e => {
-      lastDown = performance.now();
-      e.preventDefault();
-      fn(e);
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      downPt = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    }, { passive: true });
+    el.addEventListener('pointerup', e => {
+      if (!downPt || downPt.id !== e.pointerId) return;
+      const dx = e.clientX - downPt.x;
+      const dy = e.clientY - downPt.y;
+      const dt = performance.now() - downPt.t;
+      downPt = null;
+      if (Math.hypot(dx, dy) <= 12 && dt <= 600) {
+        lastTap = performance.now();
+        fn(e);
+      }
     });
+    el.addEventListener('pointercancel', () => { downPt = null; });
     el.addEventListener('click', e => {
-      if (performance.now() - lastDown < 450) return;
+      if (performance.now() - lastTap < 450) return;
       fn(e);
     });
   }
@@ -988,7 +1000,7 @@ QF.UI = (() => {
 
   function syncClassroomControls() {
     const cfg = QF.STATE.settings || {};
-    const kbOn = Boolean(cfg.keyboardMode);
+    const kbOn = Boolean(cfg.keyboardMode) && window.innerWidth > 820;
     const sbOn = Boolean(cfg.smartboardMode);
     document.body.classList.toggle('kb-mode', kbOn);
     document.body.classList.toggle('is-teacher-bar', isTeacherPrivileged());
@@ -5585,7 +5597,7 @@ QF.UI = (() => {
 
   function showStoryBattleCutin(bossDef, chapterNum) {
     const el = $('storyBattleCutin');
-    if (!el || !bossDef) return;
+    if (!el || !bossDef || bossDef.isMinion) return;
     const chapters = Array.isArray(QF.STORY_CHAPTERS) ? QF.STORY_CHAPTERS : [];
     const ch = chapters.find(c => (chapterNum ? c.chapter === chapterNum : c.bossId === bossDef.id)) || chapters[0];
     const p2 = ch && ch.phase2Cutin;
