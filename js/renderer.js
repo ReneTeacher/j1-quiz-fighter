@@ -971,6 +971,33 @@ QF.Renderer = (() => {
         ctx.lineTo(cx + Math.cos(a) * 116, ry + Math.sin(a) * 72);
         ctx.stroke();
       }
+    } else if (kind === 'domain_rene') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(7, 19, 54, 0.88)');
+      grad.addColorStop(0.55, 'rgba(29, 78, 216, 0.66)');
+      grad.addColorStop(1, 'rgba(9, 25, 68, 0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      const ry = topY + availH * 0.44;
+      for (let wIdx = 0; wIdx < 3; wIdx++) {
+        const p = (time * 0.85 + wIdx * 0.33) % 1;
+        ctx.strokeStyle = `rgba(96, 165, 250, ${(1 - p) * 0.55})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, ry, 28 + p * 98, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+      for (let b = 0; b < 4; b++) {
+        const a = time * 1.1 + b * (Math.PI / 2);
+        const bx = cx + Math.cos(a) * 74;
+        const by = ry + Math.sin(a) * 38;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(a + 0.4);
+        ctx.fillRect(-7, -9, 14, 18);
+        ctx.restore();
+      }
     }
 
     ctx.restore();

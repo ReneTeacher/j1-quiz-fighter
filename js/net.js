@@ -582,7 +582,22 @@ QF.Net = (() => {
       if (msg.t === 'reward_claimed') {
         if (msg.account) saveLocalAccount(msg.account);
         if (msg.vault) saveAccountVault(msg.vault);
-        emit({ t: 'reward_claimed', kind: msg.kind, day: msg.day, missionId: msg.missionId, delta: msg.delta, account });
+        emit({ t: 'reward_claimed', kind: msg.kind, day: msg.day, missionId: msg.missionId, heroId: msg.heroId, itemId: msg.itemId, delta: msg.delta, account });
+        return;
+      }
+      if (msg.t === 'hero_quiz_result') {
+        if (msg.account) saveLocalAccount(msg.account);
+        if (msg.vault) saveAccountVault(msg.vault);
+        emit({
+          t: 'hero_quiz_result',
+          heroId: msg.heroId,
+          score: msg.score,
+          total: msg.total,
+          passed: Boolean(msg.passed),
+          bestScore: msg.bestScore,
+          correctFlags: Array.isArray(msg.correctFlags) ? msg.correctFlags : [],
+          account
+        });
         return;
       }
       if (msg.t === 'match_reward') {
@@ -1047,6 +1062,7 @@ QF.Net = (() => {
       mistakes: [],
       mistakeCount: 0,
       mastery: {},
+      heroQuizzes: {},
       stats: { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 }
     };
     persistAuthToken('offline_tok');
@@ -1347,6 +1363,51 @@ QF.Net = (() => {
     }
   }
 
+  function submitHeroQuiz(heroId, answers) {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'submit_hero_quiz', token: authToken, heroId, answers });
+      return;
+    }
+    const prog = (window.QF && window.QF.PROGRESSION) || {};
+    const def = (prog.HERO_UNLOCKS || []).find(u => u && u.fighterId === heroId);
+    if (!def || !Array.isArray(def.quizQuestions)) return;
+    const rawAns = Array.isArray(answers) ? answers : [];
+    const correctFlags = def.quizQuestions.map((q, idx) => Number(rawAns[idx]) === Number(q.answer));
+    const score = correctFlags.filter(Boolean).length;
+    const total = def.quizQuestions.length;
+    if (!account.heroQuizzes || typeof account.heroQuizzes !== 'object') account.heroQuizzes = {};
+    const prev = account.heroQuizzes[heroId] || { bestScore: 0, attempts: 0, passed: false };
+    const bestScore = Math.max(Number(prev.bestScore) || 0, score);
+    const passed = Boolean(prev.passed) || bestScore >= total;
+    account.heroQuizzes[heroId] = { bestScore, attempts: (Number(prev.attempts) || 0) + 1, passed, lastScore: score, updatedAt: Date.now() };
+    saveLocalAccount(account);
+    emit({ t: 'hero_quiz_result', heroId, score, total, passed: score >= total, bestScore, correctFlags, account });
+  }
+
+  function claimHeroUnlock(heroId) {
+    if (!account) return;
+    if (isServerAvailable()) {
+      rawSend({ t: 'claim_hero_unlock', token: authToken, heroId });
+      return;
+    }
+    const prog = (window.QF && window.QF.PROGRESSION) || {};
+    const def = (prog.HERO_UNLOCKS || []).find(u => u && u.fighterId === heroId);
+    if (!def) return;
+    if (!Array.isArray(account.ownedItems)) account.ownedItems = [];
+    if (account.ownedItems.includes(def.itemId)) return;
+    const correctTotal = Math.max(0, Number(account.stats && account.stats.correct) || 0);
+    const quizPassed = Boolean(account.heroQuizzes && account.heroQuizzes[heroId] && account.heroQuizzes[heroId].passed);
+    if (!account.isTeacher && (correctTotal < def.grammarTarget || !quizPassed)) {
+      emit({ t: 'auth_err', message: `Need ${def.grammarTarget} grammar Qs & 5/5 Hero Quiz!` });
+      return;
+    }
+    account.ownedItems.push(def.itemId);
+    account.xp = (account.xp || 0) + 50;
+    saveLocalAccount(account);
+    emit({ t: 'reward_claimed', kind: 'hero_unlock', heroId, itemId: def.itemId, delta: { coins: 0, xp: 50, levelsGained: 0 }, account });
+  }
+
   let classroomFocus = null;
   function teacherSetFocus(payload) {
     if (!teacherToken || !isServerAvailable()) return;
@@ -1389,6 +1450,11 @@ QF.Net = (() => {
       account.mistakeCount = account.mistakes.length;
       if (summary.isTowerMode && (Number(summary.towerCleared) || 0) > (account.stats.bestTowerFloor || 0)) {
         account.stats.bestTowerFloor = Number(summary.towerCleared) || 0;
+      }
+      if (account.stats) {
+        account.stats.matches = (account.stats.matches || 0) + 1;
+        if (summary.won) account.stats.wins = (account.stats.wins || 0) + 1;
+        account.stats.correct = (account.stats.correct || 0) + (Number(summary.correct) || 0);
       }
       if (summary.fighterId) {
         if (!account.mastery || typeof account.mastery !== 'object') account.mastery = {};
@@ -1474,6 +1540,8 @@ QF.Net = (() => {
     claimPassTier,
     buyShopItem,
     equipShopItem,
+    submitHeroQuiz,
+    claimHeroUnlock,
     teacherBlitzCreate,
     teacherBlitzNext,
     teacherBlitzReveal,

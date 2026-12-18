@@ -662,6 +662,10 @@ QF.Battle = (() => {
     if (fid === 'ishowspeed') {
       return { text: s.fastStreak > 0 ? '⚡ HYPER SPEED ACTIVE!' : '⚡ <4s FAST HIT = +15% ⚡', active: s.fastStreak > 0 };
     }
+    if (fid === 'mrrene') {
+      const bonus = Math.min(10, (s.fastStreak || 0) * 2);
+      return { text: s.fastStreak > 0 ? `📚 DISCIPLINE ×${s.fastStreak} (+${bonus} / -6%⚡)` : '📚 <4.5s = +2 DMG & -6% RIVAL ⚡', active: s.fastStreak > 0 };
+    }
     return { text: s.fighter.passiveName || '', active: false };
   }
 
@@ -1741,6 +1745,27 @@ QF.Battle = (() => {
         }
         QF.Effects.spawnPopup(actor.x, m.popupY, '🐶 RUFF! SWAP + -25% +15% ⚡!', '#fbbf24', 0.95);
       }
+    } else if (f.skillType === 'rene_wakeup') {
+      // Mr. Rene: Throat-Bass Wake-Up! +15% Chakra (or +20% Boss), +8 Sonic DMG, scrambles rival choices & cuts rival clock
+      const prevMeter = s.meter;
+      const rg = match.isBossRaid ? 20 : 15;
+      s.meter = Math.min(100, s.meter + rg);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(28, sideIdx);
+        s.powerBuff += 12;
+        match.boss.attackTimer += 4.0;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🎤 THROAT-BASS! +28% BREAK +4s!', '#38bdf8', 0.98);
+      } else {
+        applySabotage(oppIdx, 'shuffle');
+        const opp = match.sides[oppIdx];
+        if (opp && opp.question && opp.feedbackTimer <= 0) {
+          opp.qTimer = Math.max(2.5, opp.qTimer * 0.75);
+        }
+        dealDirectHit(sideIdx, 8, 'light', 0, { customLabel: '🎤 THROAT-BASS WAKE-UP!' });
+        QF.Effects.spawnPopup(actor.x, m.popupY - 12, '🎤 WAKE UP!! +8 SONIC!', '#38bdf8', 0.98);
+      }
     }
 
     actor.superReady = s.meter >= 100;
@@ -1766,7 +1791,8 @@ QF.Battle = (() => {
       sabotage_overclock: { icon: '🟩', short: 'OVERCLK 4s',   desc: '+14 Next Hit, +24% Break & +4.0s Boss Delay' },
       sabotage_curse:     { icon: '🎭', short: 'SHATTER 26%',  desc: '50/50 Hint, Shatter Ward, +14 Pierce & +26% Break' },
       beast_vault:        { icon: '💰', short: 'VAULT +22HP',  desc: '+22 HP Team Vault Heal & 70% Guard' },
-      speed_bark:         { icon: '🐶', short: 'HYPER 28%⚡',  desc: '+28% Break, +10 DMG, +4.0s Delay & +20% Chakra' }
+      speed_bark:         { icon: '🐶', short: 'HYPER 28%⚡',  desc: '+28% Break, +10 DMG, +4.0s Delay & +20% Chakra' },
+      rene_wakeup:        { icon: '🎤', short: 'BASS 28%⚡',   desc: '+28% Break, +12 Next Hit, +4.0s Delay & +20% Chakra' }
     };
     return map[fighter.skillType] || { icon: fighter.skillIcon || '⚡', short: fighter.skillShort || 'SKILL', desc: fighter.skillDesc || '' };
   }
@@ -2435,6 +2461,24 @@ QF.Battle = (() => {
         else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
         QF.Effects.spawnPopup(actor.x, m.popupY - 24, '⚡ HYPER +15% ⚡!', '#fbbf24', 0.95);
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ HYPER STREAM: <4s +15% CHAKRA!', '#fbbf24');
+      } else if (f.id === 'mrrene') {
+        if (elapsed < 4.5) {
+          s.fastStreak++;
+          const rDmg = Math.min(10, s.fastStreak * 2);
+          totalDmg += rDmg;
+          if (!match.isBossRaid) {
+            const defS = match.sides[1 - sideIdx];
+            const drain = Math.min(6, defS.meter);
+            defS.meter = Math.max(0, defS.meter - drain);
+            match.actors[1 - sideIdx].superReady = defS.meter >= 100;
+          } else {
+            s.bossBreakBonus = Math.max(s.bossBreakBonus || 0, 6);
+          }
+          QF.Effects.spawnPopup(actor.x, m.popupY - 24, `📚 DISCIPLINE +${rDmg}!`, '#38bdf8', 0.92);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `📚 DISCIPLINE FIRST ×${s.fastStreak} (+${rDmg} / -6%⚡)!`, '#38bdf8');
+        } else {
+          s.fastStreak = 0;
+        }
       }
 
       if (f.id === 'ishowspeed' && elapsed >= 4.0) {
@@ -2638,6 +2682,16 @@ QF.Battle = (() => {
             }
             s.meter = Math.min(100, s.meter + 10);
           }
+        } else if (fid === 'mrrene') {
+          pierceShield = true;
+          totalDmg += 6;
+          if (!match.isBossRaid) {
+            const defSide = match.sides[1 - sideIdx];
+            if (defSide && defSide.question && defSide.feedbackTimer <= 0) {
+              defSide.qTimer = Math.max(2.0, defSide.qTimer - 1.5);
+            }
+          }
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🃏 IRON-FIST PIERCE +6!', '#60a5fa', 0.96);
         } else if (fid === 'stevenhe') {
           let drain = 0;
           if (!match.isBossRaid) {
@@ -2988,6 +3042,7 @@ QF.Battle = (() => {
     if (fighterId === 'stevenhe') return isSuper ? 'emotional_super' : 'slipper_toss';
     if (fighterId === 'mrbeast') return isSuper ? 'beast_vault_drop' : 'beast_cash';
     if (fighterId === 'ishowspeed') return isSuper ? 'speed_siuuu' : 'speed_comet';
+    if (fighterId === 'mrrene') return isSuper ? 'symphony_super' : 'symphony_wave';
     return 'quill';
   }
 

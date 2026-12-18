@@ -470,8 +470,9 @@ QF.UI = (() => {
     const fillUnique = (p, side) => {
       for (let i = 0; i < teamSize; i++) {
         let id = p.team[i] || (i === 0 ? p.fighterId : '');
-        if (!QF.FIGHTERS.some(f => f.id === id) || used.has(id)) {
-          const fallback = QF.FIGHTERS.find(f => !used.has(f.id));
+        const fObj = QF.FIGHTERS.find(f => f.id === id);
+        if (!fObj || !isFighterUnlocked(fObj) || used.has(id)) {
+          const fallback = QF.FIGHTERS.find(f => !used.has(f.id) && isFighterUnlocked(f));
           id = fallback ? fallback.id : QF.FIGHTERS[(i + side * 3) % QF.FIGHTERS.length].id;
         }
         p.team[i] = id;
@@ -592,7 +593,26 @@ QF.UI = (() => {
   let lbAccNoticeMsg = '';
   let lbAccDelArmedKey = '';
   let activeLbTab = 'classes';
-  let activeShopCategory = 'skin';
+  let activeShopCategory = 'hero';
+  let shopHeroPreviewPose = {};
+  let activeHeroQuizId = '';
+  let heroQuizSelections = {};
+  let heroQuizFeedback = {};
+
+  function isFighterUnlocked(fighter) {
+    if (!fighter || !fighter.unlockItemId) return true;
+    if (teacherGuestUnlocked) return true;
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    if (!acc) return false;
+    if (acc.isTeacher) return true;
+    return Array.isArray(acc.ownedItems) && acc.ownedItems.includes(fighter.unlockItemId);
+  }
+
+  function openHeroUnlockShop(heroId = 'mrrene') {
+    activeShopCategory = 'hero';
+    if (heroId) activeHeroQuizId = '';
+    openRewardsModal('shop');
+  }
   let vouchersCache = [];
   let myRedemptionsCache = [];
   let teacherVouchersData = { vouchers: [], redemptions: [] };
@@ -838,7 +858,7 @@ QF.UI = (() => {
     const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '⚖️', label: 'BALANCE', color: '#10b981' };
     if ($('hubHeroImg')) {
       $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
-      $('hubHeroImg').style.filter = '';
+      $('hubHeroImg').style.filter = isFighterUnlocked(f) ? '' : 'brightness(0.84) saturate(0.82)';
     }
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const eqPetId = (acc && acc.equippedPet) || 'pet_none';
@@ -866,13 +886,24 @@ QF.UI = (() => {
     }
     const mEl = $('hubHeroMastery');
     if (mEl) {
-      const mInfo = getMasteryInfoForFighter(f.id);
-      if (acc && !acc.isTeacher && mInfo.xp > 0) {
+      const unlocked = isFighterUnlocked(f);
+      if (!unlocked) {
         mEl.style.display = 'inline-flex';
-        mEl.style.setProperty('--mc', mInfo.color || '#facc15');
-        mEl.textContent = `${mInfo.icon} ${mInfo.label} • ${mInfo.xp} XP`;
+        mEl.classList.add('hub-lock-pill');
+        mEl.style.setProperty('--mc', f.accent || '#60a5fa');
+        mEl.textContent = '🔒 LOCKED • UNLOCK FREE IN SHOP →';
+        mEl.onclick = () => { QF.Audio.unlock(); QF.Audio.select(); openHeroUnlockShop(f.id); };
       } else {
-        mEl.style.display = 'none';
+        mEl.classList.remove('hub-lock-pill');
+        mEl.onclick = null;
+        const mInfo = getMasteryInfoForFighter(f.id);
+        if (acc && !acc.isTeacher && mInfo.xp > 0) {
+          mEl.style.display = 'inline-flex';
+          mEl.style.setProperty('--mc', mInfo.color || '#facc15');
+          mEl.textContent = `${mInfo.icon} ${mInfo.label} • ${mInfo.xp} XP`;
+        } else {
+          mEl.style.display = 'none';
+        }
       }
     }
     if (QF.Stage3D) {
@@ -1352,6 +1383,7 @@ QF.UI = (() => {
       const owned = new Set(acc.ownedItems || []);
       const allShop = (prog.SHOP_ITEMS || []).filter(it => !it.teacherOnly || acc.isTeacher || owned.has(it.id));
       const catTabs = [
+        { k: 'hero',     lbl: '👨‍🏫 HEROES' },
         { k: 'skin',     lbl: '🎨 SKINS' },
         { k: 'pet',      lbl: '🐾 PETS' },
         { k: 'finisher', lbl: '💥 FINISHERS' },
@@ -1359,6 +1391,121 @@ QF.UI = (() => {
         { k: 'frame',    lbl: '🖼️ FRAMES' },
         { k: 'title',    lbl: '🏷️ TITLES' }
       ];
+      const heroUnlocks = prog.HERO_UNLOCKS || [];
+      const totalCorrect = Math.max(0, Number(acc.stats && acc.stats.correct) || 0);
+      const heroQuizzes = (acc.heroQuizzes && typeof acc.heroQuizzes === 'object') ? acc.heroQuizzes : {};
+      const heroDropHtml = `
+          <div class="skin-drop-banner hero-drop-banner">
+            <span>👨‍🏫 <b>SPECIAL SENSEI HEROES</b> (Unlock FREE by Completing Fun Classroom Tasks!)</span>
+            <small>No Coins needed — answer grammar questions &amp; pass the quick Sensei Quiz!</small>
+          </div>
+          <div class="hero-unlock-list">
+            ${heroUnlocks.map(def => {
+              const f = (QF.FIGHTERS || []).find(x => x.id === def.fighterId);
+              if (!f) return '';
+              const isUnlocked = Boolean(acc.isTeacher || owned.has(def.itemId));
+              const pose = shopHeroPreviewPose[f.id] || 'idle';
+              const poseMap = { idle: '🧍 IDLE', awakened: '🃏 AWAKEN', skill: '🎤 SKILL', attack: '⚔️ ATK' };
+              const artUrl = QF.Characters.getSpriteUrl(f.id, pose, pose === 'awakened', '');
+              const gCur = acc.isTeacher ? def.grammarTarget : Math.min(def.grammarTarget, totalCorrect);
+              const gPct = Math.round((gCur / Math.max(1, def.grammarTarget)) * 100);
+              const gDone = gCur >= def.grammarTarget;
+              const qState = heroQuizzes[f.id] || { bestScore: 0, passed: false };
+              const qScore = acc.isTeacher ? def.quizTarget : Math.min(def.quizTarget, Number(qState.bestScore) || 0);
+              const qPct = Math.round((qScore / Math.max(1, def.quizTarget)) * 100);
+              const qDone = Boolean(acc.isTeacher || qState.passed || qScore >= def.quizTarget);
+              const canClaim = !isUnlocked && gDone && qDone;
+              const quizOpen = activeHeroQuizId === f.id;
+              const ansArr = heroQuizSelections[f.id] || [];
+              const answeredCnt = ansArr.filter(v => v !== undefined && v !== null && v >= 0).length;
+              const fb = heroQuizFeedback[f.id] || null;
+              const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '🎲', label: 'TRICK', color: '#a855f7' };
+              return `
+                <div class="hero-unlock-card ${isUnlocked ? 'unlocked' : canClaim ? 'claimable' : ''}" style="--hc:${f.color || '#2563eb'}">
+                  <div class="hu-top">
+                    <div class="hu-stage">
+                      <img class="hu-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(f.name)}">
+                      <button type="button" class="sk-pose-btn hero-pose-btn" data-heroid="${escapeAttr(f.id)}" title="Preview Combat Pose">${poseMap[pose] || '🧍 IDLE'} ↻</button>
+                    </div>
+                    <div class="hu-info">
+                      <div class="hu-badges">
+                        <span class="sk-rarity">${arch.icon} ${escapeHtml(arch.label)}</span>
+                        <span class="sk-fighter">${escapeHtml(f.element)}</span>
+                        <span class="hu-status ${isUnlocked ? 'on' : ''}">${isUnlocked ? '✓ UNLOCKED' : canClaim ? '🎉 READY TO CLAIM!' : '🔒 TASK UNLOCK'}</span>
+                      </div>
+                      <h4>${escapeHtml(f.name)} <small>${escapeHtml(f.title)}</small></h4>
+                      <p class="hu-quote">"${escapeHtml(f.quote)}"</p>
+                      <div class="hu-kit">
+                        <span><b>${f.skillIcon} ${escapeHtml(f.skillName)}</b>: ${escapeHtml(f.skillDesc)}</span>
+                        <span><b>${escapeHtml(f.awaken.badge)} ${escapeHtml(f.awaken.name)}</b>: ${escapeHtml(f.awaken.desc)}</span>
+                      </div>
+                      <div class="hu-tasks">
+                        <div class="hu-task-row ${gDone ? 'done' : ''}">
+                          <div class="hu-tmeta">
+                            <b>${gDone ? '✅' : '📚'} Task 1: Answer ${def.grammarTarget} Grammar Qs</b>
+                            <span>${gCur} / ${def.grammarTarget}</span>
+                          </div>
+                          <div class="hu-task-bar"><i style="width:${gPct}%"></i></div>
+                        </div>
+                        <div class="hu-task-row ${qDone ? 'done' : ''}">
+                          <div class="hu-tmeta">
+                            <b>${qDone ? '✅' : '🎯'} Task 2: ${escapeHtml(def.quizTitle)}</b>
+                            <span>${qScore} / ${def.quizTarget}</span>
+                          </div>
+                          <div class="hu-task-bar"><i style="width:${qPct}%"></i></div>
+                        </div>
+                      </div>
+                      <div class="hu-actions">
+                        <button type="button" class="btn small ${qDone ? 'alt' : ''} hu-toggle-quiz" data-heroid="${escapeAttr(f.id)}">
+                          ${quizOpen ? '▲ HIDE QUIZ' : qDone ? '🔄 RETAKE 5-Q QUIZ' : '🎯 TAKE 5-Q QUIZ'}
+                        </button>
+                        ${isUnlocked
+                          ? `<button type="button" class="btn small on hu-play-hero" data-heroid="${escapeAttr(f.id)}">▶ PLAY AS ${escapeHtml(f.short)}</button>`
+                          : canClaim
+                            ? `<button type="button" class="btn small on hu-claim-btn" data-heroid="${escapeAttr(f.id)}">🔓 UNLOCK ${escapeHtml(f.short)} FREE!</button>`
+                            : !gDone
+                              ? `<button type="button" class="btn small alt hu-practice-btn">⚔️ PLAY GRAMMAR (${def.grammarTarget - gCur} LEFT)</button>`
+                              : ''}
+                      </div>
+                    </div>
+                  </div>
+                  ${quizOpen ? `
+                    <div class="hu-quiz-box">
+                      <div class="hu-qhead">
+                        <b>🎯 ${escapeHtml(def.quizTitle)}</b>
+                        <small>${escapeHtml(def.quizSubtitle)}</small>
+                      </div>
+                      <div class="hu-qlist">
+                        ${def.quizQuestions.map((qq, qIdx) => {
+                          const picked = ansArr[qIdx];
+                          const flagOk = fb && Array.isArray(fb.correctFlags) ? fb.correctFlags[qIdx] : null;
+                          return `
+                            <div class="hu-q-item ${flagOk === true ? 'q-right' : flagOk === false ? 'q-wrong' : ''}">
+                              <div class="hu-qtxt"><b>Q${qIdx + 1}.</b> ${escapeHtml(qq.q)} ${flagOk === true ? '✅' : flagOk === false ? '❌ Try again!' : ''}</div>
+                              <div class="hu-q-opts">
+                                ${qq.choices.map((ch, cIdx) => `
+                                  <button type="button" class="hu-opt-btn ${picked === cIdx ? 'selected' : ''}" data-hq-hero="${escapeAttr(f.id)}" data-hq-q="${qIdx}" data-hq-c="${cIdx}">
+                                    ${String.fromCharCode(65 + cIdx)}. ${escapeHtml(ch)}
+                                  </button>
+                                `).join('')}
+                              </div>
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                      <div class="hu-qfoot">
+                        <button type="button" class="btn small ${answeredCnt === def.quizQuestions.length ? 'on' : 'disabled'} hu-submit-quiz" data-heroid="${escapeAttr(f.id)}">
+                          ✓ SUBMIT QUIZ (${answeredCnt}/${def.quizQuestions.length})
+                        </button>
+                        <button type="button" class="btn small alt hu-toggle-quiz" data-heroid="${escapeAttr(f.id)}">CLOSE</button>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
       const eqSkins = (acc.equippedSkins && typeof acc.equippedSkins === 'object') ? acc.equippedSkins : {};
       const prevF = (QF.FIGHTERS && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
       const prevSkinId = prevF ? (eqSkins[prevF.id] || '') : '';
@@ -1458,11 +1605,13 @@ QF.UI = (() => {
             }).join('')}
           </div>
         `;
-      const listHtml = activeShopCategory === 'skin'
-        ? skinDropHtml
-        : activeShopCategory === 'pet'
-          ? petDropHtml
-          : `
+      const listHtml = activeShopCategory === 'hero'
+        ? heroDropHtml
+        : activeShopCategory === 'skin'
+          ? skinDropHtml
+          : activeShopCategory === 'pet'
+            ? petDropHtml
+            : `
           <div class="shop-grid">
             ${items.map(it => {
               const isOwned = owned.has(it.id);
@@ -1512,6 +1661,79 @@ QF.UI = (() => {
           }).join('')}
         </div>
       `;
+      shopView.querySelectorAll('.hero-pose-btn[data-heroid]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          const hid = btn.dataset.heroid;
+          const order = ['idle', 'awakened', 'skill', 'attack'];
+          const cur = shopHeroPreviewPose[hid] || 'idle';
+          shopHeroPreviewPose[hid] = order[(order.indexOf(cur) + 1) % order.length];
+          renderRewardsModal();
+        });
+      });
+      shopView.querySelectorAll('.hu-toggle-quiz[data-heroid]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          const hid = btn.dataset.heroid;
+          activeHeroQuizId = (activeHeroQuizId === hid) ? '' : hid;
+          renderRewardsModal();
+        });
+      });
+      shopView.querySelectorAll('.hu-opt-btn[data-hq-hero]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          const hid = btn.dataset.hqHero;
+          const qi = Number(btn.dataset.hqQ);
+          const ci = Number(btn.dataset.hqC);
+          if (!heroQuizSelections[hid]) heroQuizSelections[hid] = [];
+          heroQuizSelections[hid][qi] = ci;
+          delete heroQuizFeedback[hid];
+          renderRewardsModal();
+        });
+      });
+      shopView.querySelectorAll('.hu-submit-quiz[data-heroid]').forEach(btn => {
+        onTap(btn, () => {
+          const hid = btn.dataset.heroid;
+          const def = (prog.HERO_UNLOCKS || []).find(u => u && u.fighterId === hid);
+          const ansArr = heroQuizSelections[hid] || [];
+          const answered = ansArr.filter(v => v !== undefined && v !== null && v >= 0).length;
+          if (!def || answered < def.quizQuestions.length) {
+            QF.Audio.wrong();
+            showTipToast('Answer all 5 questions first!');
+            return;
+          }
+          QF.Audio.unlock();
+          QF.Audio.select();
+          if (QF.Net && QF.Net.submitHeroQuiz) QF.Net.submitHeroQuiz(hid, ansArr);
+        });
+      });
+      shopView.querySelectorAll('.hu-claim-btn[data-heroid]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.unlock();
+          QF.Audio.select();
+          if (QF.Net && QF.Net.claimHeroUnlock) QF.Net.claimHeroUnlock(btn.dataset.heroid);
+        });
+      });
+      shopView.querySelectorAll('.hu-practice-btn').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          $('rewardsModal')?.classList.remove('show');
+          showTipToast('📚 Play any battle to answer Grammar questions!');
+        });
+      });
+      shopView.querySelectorAll('.hu-play-hero[data-heroid]').forEach(btn => {
+        onTap(btn, () => {
+          const hid = btn.dataset.heroid;
+          const idx = (QF.FIGHTERS || []).findIndex(x => x.id === hid);
+          if (idx >= 0) hubHeroIdx = idx;
+          QF.STATE.players[0].fighterId = hid;
+          if (Array.isArray(QF.STATE.players[0].team)) QF.STATE.players[0].team[0] = hid;
+          $('rewardsModal')?.classList.remove('show');
+          renderHubHero();
+          QF.Audio.select();
+          showTipToast('🎸 MR. RENE SELECTED FOR BATTLE!');
+        });
+      });
       shopView.querySelectorAll('.sk-pose-btn[data-skinid]').forEach(btn => {
         onTap(btn, () => {
           QF.Audio.blip();
@@ -2312,6 +2534,12 @@ QF.UI = (() => {
       QF.Audio.select();
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
       const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter && !isFighterUnlocked(showcaseFighter)) {
+        QF.Audio.blip();
+        showTipToast(`🔒 Unlock ${showcaseFighter.short} FREE in Shop → HEROES!`);
+        openHeroUnlockShop(showcaseFighter.id);
+        return;
+      }
       if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
       QF.Battle.startCloudRevengeDrill();
     });
@@ -2319,9 +2547,15 @@ QF.UI = (() => {
     if ($('startSprintBtn')) onTap($('startSprintBtn'), () => {
       QF.Audio.unlock();
       if (!requireAccountUnlocked()) return;
+      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter && !isFighterUnlocked(showcaseFighter)) {
+        QF.Audio.blip();
+        showTipToast(`🔒 Unlock ${showcaseFighter.short} FREE in Shop → HEROES!`);
+        openHeroUnlockShop(showcaseFighter.id);
+        return;
+      }
       QF.Audio.select();
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
-      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
       if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
       QF.STATE.settings.bossMode = false;
       QF.STATE.settings.playMode = 'solo';
@@ -2332,9 +2566,15 @@ QF.UI = (() => {
     if ($('startTowerBtn')) onTap($('startTowerBtn'), () => {
       QF.Audio.unlock();
       if (!requireAccountUnlocked()) return;
+      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
+      if (showcaseFighter && !isFighterUnlocked(showcaseFighter)) {
+        QF.Audio.blip();
+        showTipToast(`🔒 Unlock ${showcaseFighter.short} FREE in Shop → HEROES!`);
+        openHeroUnlockShop(showcaseFighter.id);
+        return;
+      }
       QF.Audio.select();
       if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) QF.Net.leaveRoom();
-      const showcaseFighter = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[hubHeroIdx % QF.FIGHTERS.length]) || QF.FIGHTERS[0];
       if (showcaseFighter) QF.STATE.players[0].fighterId = showcaseFighter.id;
       QF.STATE.settings.bossMode = false;
       QF.STATE.settings.playMode = 'solo';
@@ -2633,7 +2873,7 @@ QF.UI = (() => {
       QF.STATE.players[0].ready = false;
       QF.STATE.players[1].ready = false;
       if (!isFirst && kothState) {
-        const pool = (QF.FIGHTERS || []).filter(f => f.id !== QF.STATE.players[0].fighterId);
+        const pool = (QF.FIGHTERS || []).filter(f => f.id !== QF.STATE.players[0].fighterId && isFighterUnlocked(f));
         const pick = pool.length ? pool[Math.floor(Math.random() * pool.length)] : QF.FIGHTERS[1];
         if (pick) QF.STATE.players[1].fighterId = pick.id;
       }
@@ -3750,10 +3990,32 @@ QF.UI = (() => {
         };
         vouchersCache = teacherVouchersData.vouchers.slice();
         if (activeLbTab === 'vouchers') renderTeacherVouchers();
+      } else if (evt.t === 'hero_quiz_result') {
+        if (evt.account) applyAccountToSettings(evt.account);
+        if (evt.heroId) heroQuizFeedback[evt.heroId] = evt;
+        if (evt.passed) {
+          if (QF.Audio.win) QF.Audio.win();
+        } else {
+          QF.Audio.wrong();
+        }
+        if ($('rmNotice')) {
+          $('rmNotice').textContent = evt.passed
+            ? `🎉 ${evt.score}/${evt.total} PERFECT! Quiz Task Complete — finish Task 1 & click UNLOCK FREE!`
+            : `📝 Scored ${evt.score}/${evt.total} — fix the highlighted red question(s) and submit again!`;
+          $('rmNotice').style.display = 'block';
+        }
+        if ($('rewardsModal')?.classList.contains('show')) renderRewardsModal();
       } else if (evt.t === 'reward_claimed') {
         if (evt.account) applyAccountToSettings(evt.account);
         if (QF.Audio.win) QF.Audio.win();
-        if ($('rmNotice') && evt.delta) {
+        if (evt.kind === 'hero_unlock') {
+          activeHeroQuizId = '';
+          if ($('rmNotice')) {
+            $('rmNotice').textContent = '🎸 MR. RENE UNLOCKED (+50 XP)! Tap PLAY NOW or select him in Arena!';
+            $('rmNotice').style.display = 'block';
+          }
+          if (QF.STATE.screen === 'select') renderSelectScreen();
+        } else if ($('rmNotice') && evt.delta) {
           $('rmNotice').textContent = `🎉 Claimed +${evt.delta.coins || 0} 🪙 & +${evt.delta.xp || 0} XP!${evt.delta.levelsGained ? ` (+${evt.delta.levelsGained} LEVEL UP!)` : ''}`;
           $('rmNotice').style.display = 'block';
         }
@@ -4173,8 +4435,13 @@ QF.UI = (() => {
     if (isRelay) sanitizeTeamSelection();
 
     const activeSlot = isRelay ? Math.min(teamSize - 1, p.activeSlot || 0) : 0;
-    const currentId = isRelay ? p.team[activeSlot] : p.fighterId;
+    const currentRawId = isRelay ? p.team[activeSlot] : p.fighterId;
+    const rawFighter = QF.FIGHTERS.find(f => f.id === currentRawId) || QF.FIGHTERS[0];
+    const currentId = (!isFighterUnlocked(rawFighter) && sideIdx === (QF.getLocalSide ? QF.getLocalSide() : 0))
+      ? (QF.FIGHTERS.find(f => isFighterUnlocked(f)) || QF.FIGHTERS[0]).id
+      : currentRawId;
     p.fighterId = currentId;
+    if (isRelay && p.team) p.team[activeSlot] = currentId;
 
     const fighter = QF.FIGHTERS.find(f => f.id === currentId) || QF.FIGHTERS[0];
     const localIdx = QF.getLocalSide ? QF.getLocalSide() : 0;
@@ -4298,20 +4565,29 @@ QF.UI = (() => {
       const t = document.createElement('button');
       const isSelected = f.id === fighter.id;
       const isTaken = activeIds.has(f.id);
+      const isLocked = !isFighterUnlocked(f);
       const archKey = f.archetype || 'balance';
       const fArch = (QF.ARCHETYPES && QF.ARCHETYPES[archKey]) || (QF.ARCHETYPES && QF.ARCHETYPES.balance) || { icon: '⚖️', label: 'BALANCE' };
       t.type = 'button';
-      t.className = `thumb ${isSelected ? 'on' : ''} ${isTaken ? 'taken' : ''}`;
+      t.className = `thumb ${isSelected ? 'on' : ''} ${isTaken ? 'taken' : ''} ${isLocked ? 'locked' : ''}`;
       t.dataset.arch = archKey;
       t.innerHTML = `
         <span class="thumb-arch" title="${escapeAttr(fArch.label)}">${fArch.icon}</span>
-        ${(() => { const m = getMasteryInfoForFighter(f.id); return m.id !== 'none' ? `<span class="thumb-mastery" title="${escapeAttr(m.label + ' Mastery')}">${m.icon}</span>` : ''; })()}
+        ${isLocked
+          ? `<span class="thumb-lock" title="Unlock FREE in Shop → HEROES">🔒</span>`
+          : (() => { const m = getMasteryInfoForFighter(f.id); return m.id !== 'none' ? `<span class="thumb-mastery" title="${escapeAttr(m.label + ' Mastery')}">${m.icon}</span>` : ''; })()}
         <span class="thumb-pic face-crop">${faceImgHtml(f)}</span>
         <span class="thumb-name">${escapeHtml(f.short)}</span>
       `;
       onTap(t, () => {
         QF.Audio.unlock();
         if (QF.Net && QF.Net.isOnline && QF.Net.isOnline() && sideIdx !== QF.getLocalSide()) return;
+        if (isLocked) {
+          QF.Audio.blip();
+          showTipToast(`🔒 Unlock ${f.short} FREE in Shop → HEROES!`);
+          openHeroUnlockShop(f.id);
+          return;
+        }
         if (p.ready) p.ready = false;
         if (isTaken && !isSelected) {
           QF.Audio.wrong();

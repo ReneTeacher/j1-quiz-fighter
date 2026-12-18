@@ -983,6 +983,71 @@ QF.FIGHTERS = [
     callouts: ['SIUUUUU!!', 'Are you serious right now?!', 'W Speed!'],
     skillCallout: 'RUFF! RUFF! RUFF! Catch this swap!',
     stats: { hp: 78, atk: 95, spd: 99 }
+  },
+  {
+    id: 'mrrene',
+    name: 'MR. RENE',
+    short: 'MR. RENE',
+    seal: 'RN',
+    element: 'SONIC LIT',
+    archetype: 'trick',
+    unlockItemId: 'hero_mrrene',
+    hpMult: 0.96,
+    atkMult: 1.04,
+    spdBonusMult: 1.35,
+    chakraMult: 1.15,
+    superDmg: 30,
+    lockoutMult: 0.95,
+    passiveIcon: '📚',
+    passiveName: 'DISCIPLINE FIRST',
+    passiveDesc: 'Fast hits (<4.5s) drain -6% rival ⚡ & stack +2 sonic DMG!',
+    title: 'The Iron-Fist Jester Sensei',
+    color: '#2563eb',
+    accent: '#60a5fa',
+    glow: '#38bdf8',
+    facePos: '46% 12%',
+    faceSize: '250%',
+    faceX: '48%',
+    faceY: '11%',
+    faceZoom: '390%',
+    sprites: {
+      idle: 'assets/characters/mrrene_idle.png',
+      attack: 'assets/characters/mrrene_attack.png',
+      skill: 'assets/characters/mrrene_skill.png',
+      hit: 'assets/characters/mrrene_hit.png',
+      awakened: 'assets/characters/mrrene_awakened.png',
+      guard: 'assets/characters/mrrene_guard.png',
+      super: 'assets/characters/mrrene_super.png',
+      victory: 'assets/characters/mrrene_victory.png'
+    },
+    awaken: {
+      name: 'IRON-FIST JESTER DOMAIN',
+      short: 'IRON-FIST MODE',
+      kind: 'domain_rene',
+      type: 'domain',
+      duration: 15,
+      callout: 'CLOWN MODE OFF — DISCIPLINE FIRST!! WAKE UP!!',
+      desc: 'Strict Iron-Fist Mode • Sonic Wake-Up Pierces Guards & Drains Rival Clock!',
+      color: '#1d4ed8',
+      glow: '#38bdf8',
+      badge: '🃏 DOMAIN'
+    },
+    attackName: 'POETRY CHORD SLASH',
+    attackDesc: 'Cobalt guitar riff & flying classic literature pages',
+    skillName: 'THROAT-BASS WAKE-UP!',
+    skillIcon: '🎤',
+    skillShort: 'BASS WAKE-UP',
+    skillDesc: 'Throat-Bass Shockwave: +8 Sonic DMG, Scrambles Choices & -25% Timer',
+    skillType: 'rene_wakeup',
+    superName: 'BUILDING-WIDE ROAR!',
+    superIcon: '📢',
+    superShort: 'SCHOOL ROAR',
+    superDesc: 'Thunderous lecture roar heard on every floor with guitar & poetry shockwaves!',
+    quote: 'Discipline comes before study — wait, am I the only jester talking here?!',
+    winQuote: 'Success is not final, failure is not fatal: it is the courage to continue that counts.',
+    callouts: ['Discipline first!', 'WHO IS SLEEPING?!', 'THROAT-BASS DROP!'],
+    skillCallout: 'BOOM-TSK-GRRR!! WAKE UP, EVERY FLOOR CAN HEAR ME!',
+    stats: { hp: 82, atk: 91, spd: 95 }
   }
 ];
 
@@ -1111,7 +1176,60 @@ QF.PROGRESSION = {
     { id: 'frame_none',    kind: 'frame', price: 0,    icon: '⬜', name: 'Classic Frame',         desc: 'Standard arena portrait border',    color: '#94a3b8' },
     { id: 'frame_hextech', kind: 'frame', price: 650,  icon: '💠', name: 'Hextech Cyan Frame',    desc: 'Glowing cyber ring (or Pass Lv.2!)', color: '#00e5ff' },
     { id: 'frame_dragon',  kind: 'frame', price: 950,  icon: '🐉', name: 'Imperial Dragon Frame', desc: 'Golden crest aura (or Pass Lv.4!)', color: '#facc15' },
-    { id: 'frame_mythic',  kind: 'frame', price: 1400, icon: '👑', name: 'Mythic Cosmic Crown',   desc: 'Prismatic crown border (or Pass Lv.5!)', color: '#c084fc' }
+    { id: 'frame_mythic',  kind: 'frame', price: 1400, icon: '👑', name: 'Mythic Cosmic Crown',   desc: 'Prismatic crown border (or Pass Lv.5!)', color: '#c084fc' },
+    { id: 'hero_mrrene',   kind: 'hero',  price: 0,    icon: '🎸', fighterId: 'mrrene', rarity: 'MYTHIC', name: 'MR. RENE', desc: 'The Iron-Fist Jester Sensei — Unlock FREE via 2 Fun Tasks!', color: '#2563eb' }
+  ],
+  HERO_UNLOCKS: [
+    {
+      fighterId: 'mrrene',
+      itemId: 'hero_mrrene',
+      grammarTarget: 10,
+      quizTarget: 5,
+      quizTitle: 'HOW WELL DO YOU KNOW MR. RENE?',
+      quizSubtitle: 'Score 5/5 on facts about your teacher + answer 10 grammar questions to unlock FREE!',
+      quizQuestions: [
+        {
+          q: "What is Mr. Rene's signature favorite color?",
+          choices: ['Crimson Red', 'Royal Blue', 'Neon Green', 'Bright Yellow'],
+          answer: 1
+        },
+        {
+          q: 'What classroom rule does Mr. Rene stress BEFORE studying?',
+          choices: ['Finish homework at midnight', 'Discipline comes before study', 'Always whisper in class', 'Skip every quiz'],
+          answer: 1
+        },
+        {
+          q: "Which Winston Churchill quote is Mr. Rene's favorite?",
+          choices: [
+            'Success is not final, failure is not fatal: it is the courage to continue that counts.',
+            'To be, or not to be, that is the question.',
+            'Be water, my friend.',
+            'Imagination is more important than knowledge.'
+          ],
+          answer: 0
+        },
+        {
+          q: "Which musical talents & props power Mr. Rene's wake-up attacks?",
+          choices: [
+            'Violin & opera singing',
+            'Drums & referee whistle',
+            'Guitar, literature books & beatbox throat-bass',
+            'Piano & magic wand'
+          ],
+          answer: 2
+        },
+        {
+          q: "Why is Mr. Rene called 'The Iron-Fist Jester Sensei'?",
+          choices: [
+            'He only tells jokes and never teaches',
+            'He stays friendly until students act rude or stay silent like he is a jester on stage',
+            'He dresses as a circus clown every Friday',
+            'He teaches juggling instead of English'
+          ],
+          answer: 1
+        }
+      ]
+    }
   ],
   STORM_PASS_TIERS: [
     { tier: 1, stars: 60,  coins: 80,  frameId: '',              title: 'Apprentice Crate',   rewardLabel: '🪙 +80 Storm Coins' },
