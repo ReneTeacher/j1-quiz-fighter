@@ -612,6 +612,11 @@ QF.Net = (() => {
         emit({ t: 'teacher_accounts', accounts: Array.isArray(msg.accounts) ? msg.accounts : [] });
         return;
       }
+      if (msg.t === 'class_focus') {
+        classroomFocus = msg.focus || null;
+        emit({ t: 'class_focus', focus: classroomFocus });
+        return;
+      }
       if (msg.t === 'teacher_action_ok') {
         emit({ t: 'teacher_action_ok', message: msg.message || '' });
         return;
@@ -1303,6 +1308,12 @@ QF.Net = (() => {
     }
   }
 
+  let classroomFocus = null;
+  function teacherSetFocus(payload) {
+    if (!teacherToken || !isServerAvailable()) return;
+    rawSend({ t: 'teacher_set_focus', ...(payload || {}) });
+  }
+
   function teacherRestoreBackup(backup) {
     if (!backup || typeof backup !== 'object') return;
     if (isServerAvailable()) {
@@ -1439,6 +1450,8 @@ QF.Net = (() => {
     teacherResetStudentPin,
     teacherGrantCoins,
     teacherDeleteAccount,
+    teacherSetFocus,
+    getClassFocus: () => classroomFocus,
     requestVouchers,
     redeemVoucher,
     teacherGetVouchers,

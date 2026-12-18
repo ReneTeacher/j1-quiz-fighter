@@ -1139,6 +1139,7 @@ QF.Battle = (() => {
     match.phase = 'intro';
     match.roundTimeLeft = match.roundTimeMax;
     match.roundFightElapsed = 0;
+    match.firstStrikeDone = false;
     match.clashTriggeredThisRound = false;
     match.clashState = null;
     match.arenaEvent = null;
@@ -2642,6 +2643,15 @@ QF.Battle = (() => {
       if (QF.UI.pulsePanel) QF.UI.pulsePanel(sideIdx, true, isSuper || isCrit || isAwk);
 
       match.actors[sideIdx].superReady = s.meter >= 100;
+      if (!match.firstStrikeDone) {
+        match.firstStrikeDone = true;
+        totalDmg += 3;
+        QF.UI.showBanner('⚡ FIRST STRIKE! +3 BONUS DMG!', 1050);
+      } else if (!isSuper) {
+        if (s.streak === 3) QF.UI.showBanner('🔥 3× ON FIRE!', 950);
+        else if (s.streak === 5) QF.UI.showBanner('⚡ 5× UNSTOPPABLE!!', 1100);
+        else if (s.streak >= 8 && s.streak % 4 === 0) QF.UI.showBanner(`👑 ${s.streak}× GODLIKE!!`, 1250);
+      }
       QF.UI.showCombo(sideIdx, s.streak, isSuper);
       if (!isSuper) {
         const subLbl = isAwk ? (f.awaken?.short || 'AWAKENED!') : (isHeavy ? 'FAST STRIKE!' : 'DIRECT HIT!');

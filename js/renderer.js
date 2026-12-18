@@ -480,9 +480,17 @@ QF.Renderer = (() => {
     ctx.drawImage(flashCanvas, -w * 0.5, -h, w, h);
   }
 
-  function drawChakraGroundRing(sx, floorY, radius, fighter, meter, time) {
+  function getSkinAccentColor(skinId) {
+    if (!skinId || skinId === 'skin_classic') return '';
+    const items = (QF.PROGRESSION && QF.PROGRESSION.SHOP_ITEMS) || [];
+    const hit = items.find(it => it.id === skinId && it.kind === 'skin');
+    return (hit && hit.color) || '';
+  }
+
+  function drawChakraGroundRing(sx, floorY, radius, fighter, meter, time, skinId) {
     const awakened = meter >= 100;
     const charged = meter >= 50;
+    const skinColor = getSkinAccentColor(skinId);
     const ringImg = vfxCache.ground_magic_ring || loadImage(VFX_SPEC.ground_magic_ring.src);
     if (isImageReady(ringImg)) {
       const speed = awakened ? 2.4 : charged ? 1.3 : 0.45;
@@ -491,6 +499,17 @@ QF.Renderer = (() => {
       ctx.save();
       ctx.translate(sx, floorY + 4);
       ctx.scale(1, 0.27);
+      if (skinColor) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = awakened ? 0.56 : 0.34;
+        ctx.strokeStyle = skinColor;
+        ctx.lineWidth = awakened ? 8 : 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, ringSize * 0.44, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
       ctx.rotate(time * speed);
@@ -504,7 +523,7 @@ QF.Renderer = (() => {
       return;
     }
 
-    const baseColor = awakened ? '#ffd23f' : charged ? '#00e5ff' : fighter.glow;
+    const baseColor = skinColor || (awakened ? '#ffd23f' : charged ? '#00e5ff' : fighter.glow);
     const alpha = awakened ? 0.92 : charged ? 0.68 : 0.34;
     const speed = awakened ? 2.8 : charged ? 1.4 : 0.55;
     ctx.save();
@@ -1196,7 +1215,8 @@ QF.Renderer = (() => {
     const sy = floorY + actor.yOffset;
 
     if (actor.state !== 'ko') {
-      drawChakraGroundRing(sx, floorY, spriteHeight * 0.36, fighter, sideState ? sideState.meter : 0, time);
+      const skinTint = getSkinAccentColor(skinId);
+      drawChakraGroundRing(sx, floorY, spriteHeight * 0.36, fighter, sideState ? sideState.meter : 0, time, skinId);
 
       // Distinct Attribute ground crests + All-In Bet flame ring (zero banned assets)
       ctx.save();
@@ -1204,7 +1224,7 @@ QF.Renderer = (() => {
       const gw = spriteHeight * 0.34;
       const gh = spriteHeight * 0.085;
       if (arch === 'defense') {
-        ctx.strokeStyle = 'rgba(59, 130, 246, 0.78)';
+        ctx.strokeStyle = skinTint || 'rgba(59, 130, 246, 0.78)';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
@@ -1217,7 +1237,7 @@ QF.Renderer = (() => {
         ctx.closePath();
         ctx.stroke();
       } else if (arch === 'attack') {
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.84)';
+        ctx.strokeStyle = skinTint || 'rgba(239, 68, 68, 0.84)';
         ctx.lineWidth = 2.6;
         for (let a = 0; a < 2; a++) {
           const base = time * 4.2 + a * Math.PI;
@@ -1226,7 +1246,7 @@ QF.Renderer = (() => {
           ctx.stroke();
         }
       } else if (arch === 'balance') {
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.78)';
+        ctx.strokeStyle = skinTint || 'rgba(16, 185, 129, 0.78)';
         ctx.lineWidth = 2;
         ctx.setLineDash([7, 7]);
         ctx.beginPath();

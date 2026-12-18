@@ -1819,3 +1819,354 @@ body.single-view .panel {
     font-size: clamp(13px, 1.9vh, 17px) !important;
   }
 }
+
+/* =====================================================
+   TRACKS 2–5: BOOT SPLASH, BATTLE EMOTES, MASTERY,
+   GRAMMAR CHEAT SHEET & TEACHER LIVE FOCUS BANNER
+   ===================================================== */
+.boot-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: radial-gradient(circle at 50% 42%, #13254a 0%, #060b19 72%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: opacity 0.36s ease, transform 0.36s ease;
+  pointer-events: none;
+}
+.boot-splash.hide {
+  opacity: 0;
+  transform: scale(1.03);
+}
+.boot-splash .bs-icon {
+  width: 92px;
+  height: 92px;
+  border-radius: 22px;
+  box-shadow: 0 0 32px rgba(0, 229, 255, 0.45), 0 8px 24px rgba(0, 0, 0, 0.65);
+  border: 2px solid rgba(250, 204, 21, 0.55);
+}
+.boot-splash .bs-title {
+  font-family: var(--font-head, 'Barlow Condensed', system-ui, sans-serif);
+  font-weight: 900;
+  font-size: 28px;
+  letter-spacing: 0.14em;
+  color: #facc15;
+  text-shadow: 0 2px 14px rgba(250, 204, 21, 0.4);
+}
+.boot-splash .bs-sub {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: #93c5fd;
+  font-weight: 700;
+}
+.boot-splash .bs-bar {
+  width: min(210px, 60vw);
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.boot-splash .bs-bar i {
+  display: block;
+  width: 55%;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #00e5ff, #facc15);
+  animation: bsSlide 0.85s ease-in-out infinite alternate;
+}
+@keyframes bsSlide {
+  from { transform: translateX(-15%); }
+  to   { transform: translateX(95%); }
+}
+
+/* Battle Emotes */
+.emote-tray {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  max-width: min(94vw, 440px);
+  background: rgba(8, 15, 34, 0.94);
+  border: 1.5px solid rgba(0, 229, 255, 0.52);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+}
+.emote-tray.show { display: flex; }
+.emote-tray .em-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  font-weight: 800;
+  font-size: 12.5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.emote-tray .em-btn:hover,
+.emote-tray .em-btn:active {
+  transform: scale(1.06);
+  border-color: #facc15;
+  background: rgba(56, 189, 248, 0.28);
+}
+
+.emote-pop {
+  position: absolute;
+  top: 88px;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 58, 138, 0.92));
+  border: 2px solid #facc15;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+  opacity: 0;
+  transform: translateY(10px) scale(0.85);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.emote-pop.p1 { left: 16px; }
+.emote-pop.p2 { right: 16px; }
+.emote-pop.show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.emote-pop .ep-ico { font-size: 17px; }
+
+/* VS Intro Mastery Flex Pill */
+.vs-mastery-pill {
+  display: inline-block;
+  margin-top: 4px;
+  margin-bottom: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #facc15;
+  background: rgba(15, 23, 42, 0.88);
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+/* Account Modal Student Player Mastery Card */
+.alb-mastery-card {
+  width: 100%;
+  background: rgba(10, 18, 38, 0.86);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+.alb-mastery-card .amc-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+.alb-mastery-card .amc-row > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.58);
+}
+.alb-mastery-card .amc-row b {
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  color: #94a3b8;
+}
+.alb-mastery-card .amc-row small {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #f8fafc;
+  margin-top: 2px;
+}
+
+/* J1 Grammar Units 1–5 Cheat Sheet Modal */
+.cheat-card {
+  width: min(95vw, 760px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cs-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-tabs button {
+  flex: 1 1 120px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.86);
+  color: #cbd5e1;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.cs-tabs button.on {
+  border-color: #facc15;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(56, 189, 248, 0.22));
+  color: #ffffff;
+}
+.cs-body {
+  overflow-y: auto;
+  max-height: 55vh;
+  padding-right: 2px;
+}
+.cs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(10, 17, 36, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 14px;
+  padding: 13px 15px;
+}
+.cs-card-head .cs-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.16);
+  color: #38bdf8;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.09em;
+}
+.cs-card-head h3 {
+  margin: 5px 0 0;
+  font-size: 16px;
+  color: #fde047;
+}
+.cs-block label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #93c5fd;
+  margin-bottom: 4px;
+}
+.cs-formula {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(30, 41, 59, 0.78);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cs-chips span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.42);
+  color: #a7f3d0;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cs-ex {
+  margin: 0;
+  padding-left: 18px;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.48;
+}
+.cs-trap {
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.cs-trap b { color: #fde047; margin-right: 4px; }
+
+/* Teacher Live Push Focus Banner + Student Diagnostic CSV Head */
+.class-focus-banner {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(94vw, 560px);
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 58, 138, 0.94));
+  border: 1.5px solid #38bdf8;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58);
+}
+body.in-battle .class-focus-banner { display: none !important; }
+.cfb-text {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cfb-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.cfb-x {
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 2px 5px;
+}
+.lb-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lb-acc-head > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+#tPushFocusBtn.on {
+  border-color: #38bdf8;
+  background: rgba(14, 165, 233, 0.25);
+  color: #e0f2fe;
+}
+@media (max-width: 640px) {
+  .emote-tray { top: 68px; gap: 5px; padding: 6px 8px; }
+  .emote-tray .em-btn { font-size: 11.5px; padding: 4px 8px; }
+  .emote-pop { top: 72px; font-size: 12px; padding: 5px 10px; }
+  .class-focus-banner { top: 52px; padding: 6px 9px; }
+}

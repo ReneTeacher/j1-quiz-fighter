@@ -134,8 +134,20 @@ window.QF = window.QF || {};
     if (QF.STATE.screen === 'battle') e.preventDefault();
   });
 
+  let bootSplashDone = false;
+  function dismissBootSplash() {
+    if (bootSplashDone) return;
+    bootSplashDone = true;
+    const sp = document.getElementById('bootSplash');
+    if (!sp) return;
+    sp.classList.add('hide');
+    setTimeout(() => { try { sp.style.display = 'none'; } catch {} }, 420);
+  }
+  setTimeout(dismissBootSplash, 850);
+
   let lastTime = performance.now();
   function frame(now) {
+    dismissBootSplash();
     const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 

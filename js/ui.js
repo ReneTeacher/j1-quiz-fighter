@@ -287,6 +287,7 @@ QF.UI = (() => {
     document.body.classList.toggle('in-battle', name === 'battle');
     if (name !== 'battle') {
       document.body.classList.remove('boss-raid', 'boss-solo');
+      $('emoteTray')?.classList.remove('show');
     }
     const nav = $('bottomNav');
     if (nav) {
@@ -1032,6 +1033,7 @@ QF.UI = (() => {
       $('accLoggedBar').style.display = loggedIn ? 'flex' : 'none';
       $('accLoggedBar').classList.toggle('is-teacher', isTeacherAcc);
     }
+    if (!loggedIn && $('albMasteryCard')) $('albMasteryCard').style.display = 'none';
     if ($('accTeacherQuickPanel')) $('accTeacherQuickPanel').style.display = isTeacherAcc ? 'flex' : 'none';
     if ($('accGuestBar')) $('accGuestBar').style.display = inTeacherGuest ? 'flex' : 'none';
     if ($('accModeTabs')) $('accModeTabs').style.display = (loggedIn || inTeacherGuest) ? 'none' : '';
@@ -1055,6 +1057,44 @@ QF.UI = (() => {
         $('albXpText').textContent = isTeacherAcc
           ? 'ALL ADMIN TOOLS & AURAS UNLOCKED'
           : `${acc.xp || 0} / ${acc.xpNext || 100} XP`;
+      }
+      const mCard = $('albMasteryCard');
+      if (mCard) {
+        if (isTeacherAcc) {
+          mCard.style.display = 'none';
+          mCard.innerHTML = '';
+        } else {
+          const st = acc.stats || {};
+          const matches = Number(st.matches) || 0;
+          const wins = Number(st.wins) || 0;
+          const wr = matches > 0 ? Math.round((wins / matches) * 100) : 0;
+          const bestCombo = Number(st.bestCombo) || 0;
+          const mistakeCnt = Array.isArray(acc.mistakes) ? acc.mistakes.length : (Number(acc.mistakeCount) || 0);
+          const prog = QF.PROGRESSION || {};
+          const totalSkins = (prog.SHOP_ITEMS || []).filter(it => it.kind === 'skin' && it.fighterId).length || 15;
+          const ownedSkins = (Array.isArray(acc.ownedItems) ? acc.ownedItems : []).filter(id => String(id).startsWith('skin_') && id !== 'skin_classic').length;
+          const mObj = (acc.mastery && typeof acc.mastery === 'object') ? acc.mastery : {};
+          const ranked = Object.entries(mObj)
+            .filter(([, m]) => m && (m.xp > 0 || m.matches > 0))
+            .sort((a, b) => (Number(b[1].xp) || 0) - (Number(a[1].xp) || 0));
+          let topHeroHtml = '<span><b>TOP HERO</b><small>Play 1 match to unlock</small></span>';
+          if (ranked.length) {
+            const [fid, fm] = ranked[0];
+            const fObj = (QF.FIGHTERS || []).find(f => f.id === fid);
+            const tier = prog.getMasteryInfo ? prog.getMasteryInfo(fm.xp) : { icon: '🌱', label: 'ROOKIE', color: '#94a3b8' };
+            topHeroHtml = `<span><b>TOP HERO</b><small style="color:${tier.color}">${tier.icon} ${escapeHtml(fObj ? fObj.short : fid.toUpperCase())} (${tier.label})</small></span>`;
+          }
+          mCard.innerHTML = `
+            <div class="amc-row">
+              <span><b>WIN RATE</b><small>${wr}% (${wins}/${matches})</small></span>
+              <span><b>BEST STREAK</b><small>🔥 ${bestCombo}×</small></span>
+              <span><b>MISTAKES</b><small>📝 ${mistakeCnt}</small></span>
+              <span><b>SKINS</b><small>🎨 ${ownedSkins}/${totalSkins}</small></span>
+              ${topHeroHtml}
+            </div>
+          `;
+          mCard.style.display = 'block';
+        }
       }
       if ($('accLoginFields')) $('accLoginFields').style.display = 'none';
       if ($('accTeacherFields')) $('accTeacherFields').style.display = 'none';
@@ -1261,8 +1301,8 @@ QF.UI = (() => {
       const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
       const skinDropHtml = `
           <div class="skin-drop-banner">
-            <span>🔥 <b>SEASON DROPS 1 &amp; 2: CYBER, COSMIC &amp; ICON LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
-            <small>10 Ultra-HD custom outfits &amp; multi-pose combat animations!</small>
+            <span>🔥 <b>SEASON DROPS 1–3: ALL 15 FIGHTER LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
+            <small>All 15 fighters unlocked with Ultra-HD bespoke skins &amp; multi-pose combat animations!</small>
           </div>
           <div class="shop-grid skins-showcase">
             ${items.map(it => {
@@ -1994,12 +2034,12 @@ QF.UI = (() => {
     };
 
     const closeAllModals = () => {
-      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'kbModal'].forEach(id => {
+      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'kbModal'].forEach(id => {
         dismissModalEl($(id));
       });
     };
 
-    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal'].forEach(id => {
+    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal'].forEach(id => {
       const m = $(id);
       if (!m) return;
       m.addEventListener('pointerdown', e => {
@@ -2018,9 +2058,122 @@ QF.UI = (() => {
     if ($('guideCloseBtn')) onTap($('guideCloseBtn'), closeGuide);
     if ($('guideOkBtn')) onTap($('guideOkBtn'), closeGuide);
 
+    const CHEAT_SHEET_UNITS = {
+      U1: {
+        title: 'Unit 1 — Simple Present & Adverbs of Frequency',
+        badge: 'HABITS • FACTS • ROUTINES',
+        formula: 'He / She / It + Verb-s / -es / -ies • I / You / We / They + Base Verb • Negatives: do not / does not + Base Verb',
+        signals: ['always', 'usually', 'often', 'sometimes', 'seldom', 'never', 'every day', 'on Mondays'],
+        examples: [
+          'Water boils at 100°C. (General truth)',
+          'Does Tom play basketball? Yes, he plays every Friday.',
+          'She is always cheerful, and she rarely arrives late.'
+        ],
+        trap: 'Never add -s after does / doesn’t! Frequency adverbs go AFTER am/is/are, but BEFORE main verbs.'
+      },
+      U2: {
+        title: 'Unit 2 — Present Continuous Tense',
+        badge: 'HAPPENING RIGHT NOW',
+        formula: 'am / is / are + Verb-ing (Questions: Am / Is / Are + Subject + Verb-ing?)',
+        signals: ['now', 'right now', 'at the moment', 'at present', 'Look!', 'Listen!'],
+        examples: [
+          'Look! The students are cheering in the arena right now.',
+          'I am writing my revision notes at the moment.',
+          'Why is he running so fast?'
+        ],
+        trap: 'Drop silent -e (write → writing) & double short CVC endings (sit → sitting). Stative verbs (know, like, want, need, believe) normally do NOT use -ing!'
+      },
+      U3: {
+        title: 'Unit 3 — Simple Past Tense',
+        badge: 'FINISHED PAST ACTIONS',
+        formula: 'Regular: Verb-ed / Irregular: V2 (ate, went, saw, taught) • Neg/Q: did not (didn’t) / Did + Base Verb • Be: was / were',
+        signals: ['yesterday', 'last night / week', 'two days ago', 'in 2022', 'this morning (finished)'],
+        examples: [
+          'Did you finish the grammar worksheet last night? Yes, I finished it early.',
+          'Ms. Chan taught us ten new irregular verbs yesterday.',
+          'They weren’t late for the competition.'
+        ],
+        trap: 'After did or didn’t, ALWAYS reset the verb back to Base Form (Did he went? ❌ → Did he go? ✓)!'
+      },
+      U4: {
+        title: 'Unit 4 — Past Continuous Tense',
+        badge: 'IN PROGRESS AT A PAST MOMENT',
+        formula: 'was / were + Verb-ing (Interrupted action: Past Continuous + WHEN + Simple Past)',
+        signals: ['at 8 p.m. yesterday', 'all afternoon', 'while (+ long action)', 'when (+ short interruption)'],
+        examples: [
+          'I was studying English when the doorbell rang.',
+          'While Dad was cooking dinner, Mum was marking papers.',
+          'What were you doing at 9 o’clock last night?'
+        ],
+        trap: 'Use WHILE for the longer ongoing action (was/were + V-ing). Use Simple Past for the sudden short action!'
+      },
+      U5: {
+        title: 'Unit 5 — Future Tense: will & be going to',
+        badge: 'PREDICTIONS • PLANS • INSTANT DECISIONS',
+        formula: 'will / won’t + Base Verb  •  am / is / are + going to + Base Verb',
+        signals: ['tomorrow', 'next week / year', 'soon', 'in the future', 'I think / probably', 'Look at those dark clouds!'],
+        examples: [
+          'Look at the dark clouds! It is going to rain soon. (Visible evidence)',
+          'Oh, your bag looks heavy — I will carry it for you! (Instant decision)',
+          'We are going to visit the Science Museum next Saturday. (Prior plan)'
+        ],
+        trap: 'Use WILL for instant decisions, promises, or "I think..." guesses. Use BE GOING TO for existing plans or visible clues happening right in front of you!'
+      }
+    };
+    let activeCheatUnit = 'U1';
+    function renderCheatSheet(unitCode) {
+      if (unitCode && CHEAT_SHEET_UNITS[unitCode]) activeCheatUnit = unitCode;
+      const u = CHEAT_SHEET_UNITS[activeCheatUnit] || CHEAT_SHEET_UNITS.U1;
+      const tabsEl = $('cheatSheetTabs');
+      if (tabsEl) {
+        tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.cs === activeCheatUnit));
+      }
+      const body = $('cheatSheetBody');
+      if (!body) return;
+      body.innerHTML = `
+        <div class="cs-card">
+          <div class="cs-card-head">
+            <span class="cs-badge">${escapeHtml(u.badge)}</span>
+            <h3>${escapeHtml(u.title)}</h3>
+          </div>
+          <div class="cs-block">
+            <label>⚡ KEY FORMULA</label>
+            <p class="cs-formula">${escapeHtml(u.formula)}</p>
+          </div>
+          <div class="cs-block">
+            <label>🔎 SIGNAL TIME WORDS</label>
+            <div class="cs-chips">${u.signals.map(s => `<span>${escapeHtml(s)}</span>`).join('')}</div>
+          </div>
+          <div class="cs-block">
+            <label>✅ MODEL EXAMPLES</label>
+            <ul class="cs-ex">${u.examples.map(ex => `<li>${escapeHtml(ex)}</li>`).join('')}</ul>
+          </div>
+          <div class="cs-trap">
+            <b>⚠️ EXAM TRAP TO AVOID:</b>
+            <span>${escapeHtml(u.trap)}</span>
+          </div>
+        </div>
+      `;
+    }
+    const openCheatSheet = (unitOpt) => {
+      QF.Audio.unlock(); QF.Audio.blip();
+      renderCheatSheet(unitOpt || activeCheatUnit);
+      $('cheatSheetModal')?.classList.add('show');
+    };
+    const closeCheatSheet = () => { QF.Audio.blip(); $('cheatSheetModal')?.classList.remove('show'); };
+    if ($('openCheatSheetBtn')) onTap($('openCheatSheetBtn'), () => openCheatSheet());
+    if ($('resCheatSheetBtn')) onTap($('resCheatSheetBtn'), () => openCheatSheet());
+    if ($('cheatSheetCloseBtn')) onTap($('cheatSheetCloseBtn'), closeCheatSheet);
+    if ($('cheatSheetOkBtn')) onTap($('cheatSheetOkBtn'), closeCheatSheet);
+    if ($('cheatSheetTabs')) {
+      $('cheatSheetTabs').querySelectorAll('button').forEach(b => {
+        onTap(b, () => { QF.Audio.blip(); renderCheatSheet(b.dataset.cs); });
+      });
+    }
+
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        const order = ['pasteModal', 'kbModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
+        const order = ['pasteModal', 'kbModal', 'cheatSheetModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
         for (const id of order) {
           if (dismissModalEl($(id))) {
             QF.Audio.blip();
@@ -2226,8 +2379,62 @@ QF.UI = (() => {
 
     if ($('tSmartboardVsBtn')) onTap($('tSmartboardVsBtn'), () => { kothState = null; launchSmartboard(false); });
     if ($('tSmartboardRaidBtn')) onTap($('tSmartboardRaidBtn'), () => { kothState = null; launchSmartboard(true); });
+    if ($('tPushFocusBtn')) onTap($('tPushFocusBtn'), () => {
+      QF.Audio.unlock(); QF.Audio.select();
+      if (!QF.Net || !QF.Net.isTeacher || !QF.Net.isTeacher()) {
+        openAccountGate();
+        return;
+      }
+      const curFocus = QF.Net.getClassFocus ? QF.Net.getClassFocus() : null;
+      const sel = QF.getSelectedDeck ? QF.getSelectedDeck(QF.STATE.settings) : { name: 'All J1 Units' };
+      const tIdx = Number(QF.STATE.settings.topicIndex) || 0;
+      const parts = Array.isArray(QF.STATE.settings.selectedParts) ? QF.STATE.settings.selectedParts.slice() : [];
+      if (curFocus && curFocus.topicIndex === tIdx && JSON.stringify(curFocus.selectedParts || []) === JSON.stringify(parts)) {
+        QF.Net.teacherSetFocus({ clear: true });
+        showStageToast('📡 Cleared live Teacher Focus Deck');
+      } else {
+        QF.Net.teacherSetFocus({ topicIndex: tIdx, topicName: sel.name, selectedParts: parts, message: 'Teacher Focus Deck' });
+        showStageToast(`📡 Pushed Focus Deck: ${sel.name}`);
+      }
+    });
+    if ($('applyFocusDeckBtn')) onTap($('applyFocusDeckBtn'), () => {
+      const f = QF.Net && QF.Net.getClassFocus ? QF.Net.getClassFocus() : null;
+      if (!f) return;
+      QF.Audio.unlock(); QF.Audio.select();
+      const topics = QF.getTopics ? QF.getTopics() : [];
+      if (typeof f.topicIndex === 'number' && topics[f.topicIndex]) {
+        QF.STATE.settings.topicIndex = f.topicIndex;
+      }
+      QF.STATE.settings.selectedParts = Array.isArray(f.selectedParts) ? f.selectedParts.slice() : [];
+      renderTopicControls();
+      if ($('classFocusBanner')) $('classFocusBanner').style.display = 'none';
+      const sel = QF.getSelectedDeck ? QF.getSelectedDeck(QF.STATE.settings) : { name: f.topicName };
+      showStageToast(`📚 Deck synced to Teacher Focus: ${sel.name}`);
+    });
+    if ($('dismissFocusDeckBtn')) onTap($('dismissFocusDeckBtn'), () => {
+      QF.Audio.blip();
+      if ($('classFocusBanner')) $('classFocusBanner').style.display = 'none';
+    });
     if ($('tKeyboardToggleBtn')) onTap($('tKeyboardToggleBtn'), toggleKeyboardMode);
     if ($('kbHudBtn')) onTap($('kbHudBtn'), toggleKeyboardMode);
+    if ($('emoteHudBtn')) onTap($('emoteHudBtn'), () => {
+      QF.Audio.unlock();
+      QF.Audio.blip();
+      $('emoteTray')?.classList.toggle('show');
+    });
+    document.querySelectorAll('#emoteTray .em-btn').forEach(btn => {
+      onTap(btn, () => {
+        QF.Audio.unlock();
+        const emoji = btn.dataset.em || '🔥';
+        const text = btn.dataset.txt || 'NICE!';
+        const localSide = (QF.Net && QF.Net.isGuest && QF.Net.isGuest()) ? 1 : 0;
+        showEmoteBubble(localSide, emoji, text);
+        $('emoteTray')?.classList.remove('show');
+        if (QF.Net && QF.Net.isOnline && QF.Net.isOnline()) {
+          QF.Net.sendRelay({ ev: 'emote', side: localSide, emoji, text });
+        }
+      });
+    });
     if ($('kbLegendHideBtn')) onTap($('kbLegendHideBtn'), () => {
       QF.Audio.blip();
       document.body.classList.add('kb-legend-hidden');
@@ -2634,10 +2841,14 @@ QF.UI = (() => {
     }
     const filterCls = $('lbFilterClass') ? $('lbFilterClass').value : 'all';
     const rows = (teacherAccountsCache || []).filter(a => filterCls === 'all' || a.className === filterCls || a.streamClass === filterCls);
+    const tTok = (QF.Net && QF.Net.getTeacherToken && QF.Net.getTeacherToken()) || '';
     view.innerHTML = `
       <div class="lb-acc-head">
-        <span>👥 ${rows.length} STUDENT ACCOUNT${rows.length === 1 ? '' : 'S'}${filterCls === 'all' ? '' : ` IN ${escapeHtml(filterCls)}`}</span>
-        <small>Reset forgotten PINs, award Storm Coins, or remove duplicate accounts.</small>
+        <div>
+          <span>👥 ${rows.length} STUDENT ACCOUNT${rows.length === 1 ? '' : 'S'}${filterCls === 'all' ? '' : ` IN ${escapeHtml(filterCls)}`}</span>
+          <small>Reset forgotten PINs, award Storm Coins, or export full class diagnostics.</small>
+        </div>
+        <a id="lbStudentsCsvBtn" class="btn small alt" href="/api/students-report.csv?token=${encodeURIComponent(tTok)}" download="j1_students_diagnostic_report.csv">📊 DIAGNOSTIC CSV</a>
       </div>
       ${lbAccNoticeMsg ? `<div id="lbAccNotice" class="lb-acc-notice">✓ ${escapeHtml(lbAccNoticeMsg)}</div>` : ''}
       ${pinResetTarget ? `
@@ -3306,6 +3517,22 @@ QF.UI = (() => {
         }
       } else if (evt.t === 'teacher_accounts') {
         renderTeacherAccounts(evt.accounts || []);
+      } else if (evt.t === 'class_focus') {
+        const focus = evt.focus || null;
+        const banner = $('classFocusBanner');
+        const btn = $('tPushFocusBtn');
+        if (btn) {
+          btn.classList.toggle('on', Boolean(focus));
+          btn.textContent = focus ? '📡 FOCUS LIVE' : '📡 PUSH DECK';
+        }
+        if (banner) {
+          if (focus && focus.topicName) {
+            if ($('cfbText')) $('cfbText').textContent = `📡 TEACHER FOCUS: ${focus.topicName}`;
+            banner.style.display = 'flex';
+          } else {
+            banner.style.display = 'none';
+          }
+        }
       } else if (evt.t === 'teacher_action_ok') {
         QF.Audio.select();
         if (activeLbTab === 'vouchers') renderTeacherVouchers(evt.message || '');
@@ -3582,6 +3809,9 @@ QF.UI = (() => {
       QF.Battle.applyRemoteSnapshot(data.snap);
     } else if (data.ev === 'fx' && QF.Net.isGuest()) {
       QF.Battle.handleRemoteFX(data.fx);
+    } else if (data.ev === 'emote') {
+      const emSide = data.side === 1 ? 1 : 0;
+      showEmoteBubble(emSide, data.emoji || '🔥', data.text || 'NICE!');
     } else if (data.ev === 'action' && QF.Net.isHost()) {
       QF.Battle.handleRemoteAction(data);
     } else if (data.ev === 'req_snap' && QF.Net.isHost()) {
@@ -3949,12 +4179,22 @@ QF.UI = (() => {
     const f0 = QF.FIGHTERS.find(f => f.id === (isRelay ? p0.team[0] : p0.fighterId)) || QF.FIGHTERS[0];
     const f1 = QF.FIGHTERS.find(f => f.id === (isRelay ? p1.team[0] : p1.fighterId)) || QF.FIGHTERS[1];
     const sel = QF.getSelectedDeck(QF.STATE.settings);
+    const accForVs = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
+    const vsMasteryEntry = accForVs && accForVs.mastery ? accForVs.mastery[f0.id] : null;
+    let vsMasteryBadge = '';
+    if (vsMasteryEntry && (vsMasteryEntry.wins > 0 || vsMasteryEntry.matches > 0)) {
+      const mInfo = (QF.PROGRESSION && QF.PROGRESSION.getMasteryInfo)
+        ? QF.PROGRESSION.getMasteryInfo(vsMasteryEntry.xp || 0)
+        : { icon: '🥉', label: 'BRONZE', color: '#f97316' };
+      vsMasteryBadge = `<div class="vs-mastery-pill" style="border-color:${mInfo.color};color:${mInfo.color}">${mInfo.icon} ${mInfo.label} MASTERY • ${vsMasteryEntry.wins || 0}W / ${vsMasteryEntry.matches || 0}M</div>`;
+    }
 
     $('vsLeft').innerHTML = `
       <img src="${QF.Characters.getSpriteUrl(f0.id, 'attack')}" alt="${f0.name}">
       <div class="vs-meta">
         <h3>${escapeHtml(p0.name)}</h3>
         <p>${f0.name} • ${f0.element}</p>
+        ${vsMasteryBadge}
         ${getSquadNames(p0)}
         <div class="vsq">“${escapeHtml(f0.quote)}”</div>
       </div>
@@ -5013,6 +5253,19 @@ QF.UI = (() => {
     panel.classList.toggle('locked', locked);
     const lockEl = panel.querySelector('.lock');
     if (lockEl && label) lockEl.textContent = label;
+  }
+
+  let emoteTimers = [null, null];
+  function showEmoteBubble(sideIdx, emoji, text) {
+    const el = $(sideIdx === 1 ? 'emotePop1' : 'emotePop0');
+    if (!el) return;
+    if (QF.Audio && QF.Audio.emoteChime) QF.Audio.emoteChime();
+    el.innerHTML = `<span class="ep-ico">${escapeHtml(emoji)}</span><b>${escapeHtml(text)}</b>`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(emoteTimers[sideIdx]);
+    emoteTimers[sideIdx] = setTimeout(() => el.classList.remove('show'), 2200);
   }
 
   function showCombo(sideIdx, streak, isSuper) {

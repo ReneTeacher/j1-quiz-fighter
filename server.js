@@ -80,6 +80,11 @@ const SHOP_ITEMS = [
   { id: 'skin_zhuge_cyber',     kind: 'skin', price: 1500, fighterId: 'zhugeliang', name: 'Cyber-Strategist Prime' },
   { id: 'skin_jensen_overlord', kind: 'skin', price: 1600, fighterId: 'jensen',     name: 'AI Titan Overlord' },
   { id: 'skin_beethoven_phantom', kind: 'skin', price: 1300, fighterId: 'beethoven', name: 'Phantom Symphony Maestro' },
+  { id: 'skin_libai_immortal',      kind: 'skin', price: 1700, fighterId: 'libai',       name: 'Moonlit Sword Immortal' },
+  { id: 'skin_shakespeare_monarch', kind: 'skin', price: 1600, fighterId: 'shakespeare', name: 'Phantom Globe Monarch' },
+  { id: 'skin_jobs_visionary',      kind: 'skin', price: 1650, fighterId: 'stevejobs',   name: 'Holographic Visionary Prime' },
+  { id: 'skin_churchill_dreadnought', kind: 'skin', price: 1500, fighterId: 'churchill', name: 'Iron Lion Dreadnought' },
+  { id: 'skin_luther_paladin',      kind: 'skin', price: 1350, fighterId: 'luther',      name: 'Radiant Cathedral Paladin' },
   { id: 'pet_none',     kind: 'pet',   price: 0,    name: 'No Companion' },
   { id: 'pet_drone',    kind: 'pet',   price: 450,  name: 'Cyber Mini-Drone' },
   { id: 'pet_cat',      kind: 'pet',   price: 550,  name: 'Lucky Maneki Cat' },
@@ -138,6 +143,7 @@ const MIME_TYPES = {
 
 const clients = new Set();
 const rooms = new Map();
+let classroomFocus = null;
 const quickQueue = [];
 let leaderboardState = { players: {}, totalMatches: 0, partStats: { all: {}, byClass: {} }, questionStats: {}, updatedAt: Date.now() };
 let accountsState = { users: {}, sessions: {}, vouchers: DEFAULT_VOUCHERS.map(v => ({ ...v })), redemptions: [], updatedAt: Date.now() };
@@ -1028,6 +1034,46 @@ function buildLeaderboardCsv() {
       csvCell(p.fighterShort)
     ].join(','));
   });
+  return rows.join('\r\n');
+}
+
+function buildStudentsReportCsv() {
+  const rows = ['Username,ClassNo,OriginalClass,StreamingClass,Level,XP,Coins,LoginStreak,Matches,Wins,WinRatePct,BossClears,CorrectAnswers,BestCombo,MistakeBankCount,TopHero,SkinsOwned,LastActive'];
+  const users = Object.entries(accountsState.users || {})
+    .filter(([k, u]) => k !== TEACHER_KEY && u && !u.isTeacher)
+    .map(([, u]) => u)
+    .sort((a, b) => (Number(b.level) || 1) - (Number(a.level) || 1) || (Number(b.xp) || 0) - (Number(a.xp) || 0));
+  for (const u of users) {
+    const st = u.stats || {};
+    const matches = Number(st.matches) || 0;
+    const wins = Number(st.wins) || 0;
+    const winPct = matches > 0 ? Math.round((wins / matches) * 100) : 0;
+    const mEntries = Object.entries(u.mastery || {}).filter(([, m]) => m && (m.xp > 0 || m.matches > 0));
+    mEntries.sort((a, b) => (Number(b[1].xp) || 0) - (Number(a[1].xp) || 0));
+    const topHero = mEntries.length ? `${mEntries[0][0].toUpperCase()} (${(mEntries[0][1].tier || 'rookie').toUpperCase()})` : 'NONE';
+    const ownedSkins = (Array.isArray(u.ownedItems) ? u.ownedItems : []).filter(id => String(id).startsWith('skin_') && id !== 'skin_classic').length;
+    const lastActive = u.updatedAt ? new Date(Number(u.updatedAt)).toISOString() : '';
+    rows.push([
+      csvCell(u.username || ''),
+      csvCell(u.classNo || ''),
+      csvCell(u.className || 'Junior 1A'),
+      csvCell(u.streamClass || 'J1 Class 1'),
+      Number(u.level) || 1,
+      Number(u.xp) || 0,
+      Number(u.coins) || 0,
+      Number(u.loginStreak) || 1,
+      matches,
+      wins,
+      `${winPct}%`,
+      Number(st.bossClears) || 0,
+      Number(st.correct) || 0,
+      Number(st.bestCombo) || 0,
+      Array.isArray(u.mistakes) ? u.mistakes.length : 0,
+      csvCell(topHero),
+      ownedSkins,
+      csvCell(lastActive)
+    ].join(','));
+  }
   return rows.join('\r\n');
 }
 
@@ -2361,6 +2407,31 @@ function handleWsMessage(client, rawText) {
     return;
   }
 
+  if (msg.t === 'teacher_set_focus') {
+    if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
+      sendJson(client, { t: 'err', message: 'Teacher login required.' });
+      return;
+    }
+    if (msg.clear) {
+      classroomFocus = null;
+    } else {
+      classroomFocus = {
+        topicIndex: clampInt(msg.topicIndex !== undefined ? msg.topicIndex : 0, 0, 30),
+        topicName: String(msg.topicName || 'Active Grammar Deck').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 64),
+        selectedParts: Array.isArray(msg.selectedParts) ? msg.selectedParts.slice(0, 20).map(x => String(x).slice(0, 24)) : [],
+        message: String(msg.message || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 90),
+        updatedAt: Date.now(),
+        by: client.accountName || 'Teacher'
+      };
+    }
+    const notice = classroomFocus ? `📡 Pushed focus deck: ${classroomFocus.topicName}` : 'Cleared live classroom focus deck.';
+    for (const c of clients) {
+      sendJson(c, { t: 'class_focus', focus: classroomFocus });
+    }
+    sendJson(client, { t: 'teacher_action_ok', message: notice });
+    return;
+  }
+
   if (msg.t === 'teacher_get_vouchers' || msg.t === 'teacher_upsert_voucher' || msg.t === 'teacher_delete_voucher' || msg.t === 'teacher_resolve_redemption') {
     if (!client.isTeacher || !isValidTeacherToken(client.teacherToken)) {
       sendJson(client, { t: 'err', message: 'Teacher login required.' });
@@ -3001,6 +3072,9 @@ function attachWebSocket(req, socket, head) {
   clients.add(client);
   sendJson(client, { t: 'welcome', online: clients.size });
   sendJson(client, { t: 'open_rooms', rooms: getOpenRoomsPayload() });
+  if (classroomFocus) {
+    sendJson(client, { t: 'class_focus', focus: classroomFocus });
+  }
   broadcastStats();
 
   const pingInterval = setInterval(() => {
@@ -3255,6 +3329,25 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': 'attachment; filename="quiz-fighter-hall-of-fame.csv"',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(csv);
+    return;
+  }
+  if (urlPath === '/api/students-report.csv') {
+    const qStr = (req.url || '').split('?')[1] || '';
+    const qTok = new URLSearchParams(qStr).get('token') || '';
+    const hTok = String(req.headers['x-teacher-token'] || '');
+    const tok = qTok || hTok;
+    if (!isValidTeacherToken(tok)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end('403 Forbidden: Teacher login required to download Student Diagnostic CSV.');
+      return;
+    }
+    const csv = buildStudentsReportCsv();
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="j1_students_diagnostic_report.csv"',
       'Cache-Control': 'no-cache'
     });
     res.end(csv);

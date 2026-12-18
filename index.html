@@ -4,10 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Quiz Fighter — Storm Arena (J1 Grammar)</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#060b19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/wildrift.css">
 </head>
 <body>
+  <div id="bootSplash" class="boot-splash" aria-hidden="true">
+    <img class="bs-icon" src="assets/icon-192.png" alt="Quiz Fighter Icon">
+    <div class="bs-title">QUIZ FIGHTER</div>
+    <div class="bs-sub">STORM ARENA • J1 GRAMMAR</div>
+    <div class="bs-bar"><i></i></div>
+  </div>
   <canvas id="stage3d"></canvas>
   <canvas id="stage"></canvas>
 
@@ -30,6 +42,7 @@
         <button id="rewardsBtn" class="btn small alt rewards-chip" type="button" title="Daily Rewards, Missions &amp; Shop">
           🎁 <span id="rewardsCoinsNum">0</span><i id="rewardsDot" class="rew-dot" style="display:none"></i>
         </button>
+        <button id="openCheatSheetBtn" class="btn small alt icon-only" type="button" title="Units 1–5 Grammar Cheat Sheet">📖</button>
         <button id="guideBtn" class="btn small alt icon-only" type="button" title="How to Play Guide">❓</button>
         <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
         <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
@@ -39,6 +52,13 @@
     </header>
 
     <div id="stageToast" class="stage-toast"></div>
+    <div id="classFocusBanner" class="class-focus-banner" style="display:none">
+      <span id="cfbText" class="cfb-text">📡 TEACHER FOCUS DECK READY</span>
+      <div class="cfb-btns">
+        <button id="applyFocusDeckBtn" class="btn small" type="button">APPLY DECK</button>
+        <button id="dismissFocusDeckBtn" class="cfb-x" type="button" aria-label="Dismiss">✕</button>
+      </div>
+    </div>
 
     <!-- =====================================================
          HOME LOBBY (WILD RIFT / HONOR OF KINGS MOBILE HUD)
@@ -92,6 +112,7 @@
           <button id="tSmartboardVsBtn" class="btn small" type="button">📺 2P SMARTBOARD</button>
           <button id="tSmartboardRaidBtn" class="btn small alt" type="button">👹 2P RAID BOARD</button>
           <button id="tKothBtn" class="btn small alt" type="button">👑 KOTH</button>
+          <button id="tPushFocusBtn" class="btn small alt" type="button">📡 PUSH DECK</button>
           <button id="tKeyboardToggleBtn" class="btn small alt" type="button">⌨️ KEYBOARD: OFF</button>
         </div>
 
@@ -404,6 +425,7 @@
             <button id="bgmBtn" class="btn tool-btn" type="button" title="Toggle BGM">🎵</button>
             <button id="muteBtn" class="btn tool-btn" type="button" title="Mute All">🔊</button>
             <button id="kbHudBtn" class="btn tool-btn" type="button" title="Toggle Keyboard Mode">⌨️</button>
+            <button id="emoteHudBtn" class="btn tool-btn" type="button" title="Quick Battle Emotes">💬</button>
             <button id="battleFullscreenBtn" class="btn tool-btn" type="button" title="Toggle Fullscreen">⛶</button>
           </div>
         </div>
@@ -478,6 +500,16 @@
       <div id="banner"></div>
       <div id="actionPop1" class="action-pop p1"></div>
       <div id="actionPop2" class="action-pop p2"></div>
+      <div id="emotePop0" class="emote-pop p1"></div>
+      <div id="emotePop1" class="emote-pop p2"></div>
+      <div id="emoteTray" class="emote-tray" role="group" aria-label="Classroom Battle Emotes">
+        <button type="button" class="em-btn" data-em="👏" data-txt="GG!">👏 GG!</button>
+        <button type="button" class="em-btn" data-em="🔥" data-txt="NICE!">🔥 NICE!</button>
+        <button type="button" class="em-btn" data-em="⚡" data-txt="PRO!">⚡ PRO!</button>
+        <button type="button" class="em-btn" data-em="😂" data-txt="LOL!">😂 LOL!</button>
+        <button type="button" class="em-btn" data-em="🧠" data-txt="200 IQ">🧠 200 IQ</button>
+        <button type="button" class="em-btn" data-em="💪" data-txt="GL!">💪 GL!</button>
+      </div>
       <div id="kbLegendBar" class="kb-legend-bar">
         <span class="kb-leg-p1"><b>P1:</b> <kbd>Q</kbd><kbd>W</kbd><kbd>E</kbd><kbd>R</kbd> Ans • <kbd>T</kbd> Skill • <kbd>Y</kbd> Super • <kbd>G</kbd> Awaken • <kbd>H</kbd> Heal • <kbd>B</kbd> Bet • <kbd>V</kbd> Stance • <kbd>F</kbd> Tag</span>
         <span class="kb-leg-p2"><b>P2:</b> <kbd>U</kbd><kbd>I</kbd><kbd>O</kbd><kbd>P</kbd> Ans • <kbd>[</kbd> Skill • <kbd>]</kbd> Super • <kbd>\</kbd> Awaken • <kbd>'</kbd> Heal • <kbd>;</kbd> Bet • <kbd>.</kbd> Stance • <kbd>/</kbd> Tag</span>
@@ -516,6 +548,7 @@
       <div class="res-btns">
         <button id="kothNextBtn" class="btn big koth-next-btn" type="button" style="display:none">👑 NEXT CHALLENGER →</button>
         <button id="retryMistakesBtn" class="btn big retry-btn" type="button" style="display:none">🔁 RETRY MY MISTAKES</button>
+        <button id="resCheatSheetBtn" class="btn big alt" type="button">📖 GRAMMAR CHEAT SHEET</button>
         <button id="rematchBtn" class="btn big" type="button">REMATCH</button>
         <button id="reselectBtn" class="btn big alt" type="button">CHANGE FIGHTERS</button>
         <button id="resLeaderboardBtn" class="btn big alt" type="button">🏆 HALL OF FAME</button>
@@ -770,6 +803,7 @@ Player 6</textarea>
               <div class="alb-xp-bar"><i id="albXpFill" style="width:0%"></i></div>
               <span id="albXpText">0 / 100 XP</span>
             </div>
+            <div id="albMasteryCard" class="alb-mastery-card" style="display:none"></div>
             <div class="alb-actions">
               <button id="profileOpenRewardsBtn" class="btn small" type="button">🎁 DAILY REWARDS &amp; SHOP</button>
               <button id="profileLogoutBtn" class="btn small alt lb-danger" type="button">🚪 LOG OUT</button>
@@ -946,6 +980,24 @@ Player 6</textarea>
           </div>
         </div>
         <button id="guideOkBtn" class="btn big" type="button">⚔️ GOT IT — LET'S FIGHT!</button>
+      </div>
+    </div>
+
+    <div id="cheatSheetModal" class="overlay">
+      <div class="lb-card cheat-card">
+        <div class="kb-head">
+          <span>📖 J1 GRAMMAR CHEAT SHEET (UNITS 1–5)</span>
+          <button id="cheatSheetCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div id="cheatSheetTabs" class="cs-tabs">
+          <button type="button" class="on" data-cs="U1">U1 • SIMPLE PRESENT</button>
+          <button type="button" data-cs="U2">U2 • PRES. CONTINUOUS</button>
+          <button type="button" data-cs="U3">U3 • SIMPLE PAST</button>
+          <button type="button" data-cs="U4">U4 • PAST CONTINUOUS</button>
+          <button type="button" data-cs="U5">U5 • FUTURE (WILL/GOING TO)</button>
+        </div>
+        <div id="cheatSheetBody" class="cs-body"></div>
+        <button id="cheatSheetOkBtn" class="btn big" type="button">✓ BACK TO ARENA</button>
       </div>
     </div>
 

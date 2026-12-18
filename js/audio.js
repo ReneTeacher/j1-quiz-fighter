@@ -421,6 +421,12 @@ QF.Audio = (() => {
       const rate = streakBoost * jitter;
       const fid = opts.fighterId || '';
 
+      try {
+        if (!cfg.muted && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(isSuper ? [28, 18, 42] : (isCrit ? [22, 12, 24] : isHeavy ? 18 : 10));
+        }
+      } catch {}
+
       if (opts.shielded && !opts.pierced) {
         playSfx('shield', { vol: 0.95, rate });
         playSfx(pick(['hitLight1', 'hitLight2']), { vol: 0.65, rate: rate * 0.92 });
@@ -449,6 +455,7 @@ QF.Audio = (() => {
       duck(1.25);
       playSfx('awaken', { vol: 0.95, rate: 1.04 });
       setTimeout(() => playSfx('explosion', { vol: 1.05, rate: 0.94 }), 150);
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([30, 15, 45]); } catch {}
     },
 
     awakenReady() {
@@ -460,6 +467,7 @@ QF.Audio = (() => {
       duck(1.35);
       playSfx('awaken', { vol: 1.05, rate: 0.98 });
       setTimeout(() => playSfx('explosion', { vol: 0.95, rate: 0.90 }), 140);
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([35, 20, 50]); } catch {}
     },
 
     domainClash() {
@@ -471,12 +479,19 @@ QF.Audio = (() => {
 
     wrong() {
       playSfx('wrong', { vol: 0.92, rate: 0.96 });
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([24, 18, 24]); } catch {}
     },
 
     ko() {
       duck(1.55);
       playSfx('hitHeavy1', { vol: 1.1, rate: 0.86 });
       playSfx('explosion', { vol: 1.1, rate: 0.82 });
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([60, 25, 90]); } catch {}
+    },
+
+    emoteChime() {
+      playSfx('select', { vol: 0.72, rate: 1.24 });
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate(8); } catch {}
     },
 
     win() {
