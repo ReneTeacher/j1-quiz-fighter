@@ -1531,8 +1531,8 @@ QF.UI = (() => {
       const skinsTotalCount = allShop.filter(it => it.kind === 'skin' && it.fighterId).length;
       const skinDropHtml = `
           <div class="skin-drop-banner">
-            <span>🔥 <b>SEASON DROPS 1–3: ALL 15 FIGHTER LEGENDS</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
-            <small>All 15 fighters unlocked with Ultra-HD bespoke skins &amp; multi-pose combat animations!</small>
+            <span>🔥 <b>ALL ${skinsTotalCount} FIGHTER LEGENDS COLLECTED</b> (${skinsOwnedCount}/${skinsTotalCount} Owned)</span>
+            <small>100% roster unlocked with Ultra-HD bespoke skins &amp; multi-pose combat animations!</small>
           </div>
           <div class="shop-grid skins-showcase">
             ${items.map(it => {
@@ -3289,7 +3289,7 @@ QF.UI = (() => {
               </div>
               ${matrixRows.map(r => `
                 <div class="hm-row">
-                  <span class="hm-part" title="${escapeAttr(ANALYTICS_PART_NAMES[r.part] || r.part)}">${escapeHtml(r.part)}</span>
+                  <button type="button" class="hm-part hm-part-btn" data-pushpart="${escapeAttr(r.part)}" title="Click to push ${escapeAttr(ANALYTICS_PART_NAMES[r.part] || r.part)} to students Live!">📡 ${escapeHtml(r.part)}</button>
                   ${matrixCols.map(c => {
                     const v = r.cells && r.cells[c];
                     const cls = v === null || v === undefined ? 'empty' : v < 60 ? 'weak' : v < 80 ? 'mid' : 'strong';
@@ -3328,8 +3328,11 @@ QF.UI = (() => {
         aView.innerHTML = `
           ${weakest ? `
             <div class="lb-radar-focus">
-              <span>🎯 PRIORITY FOCUS (${escapeHtml(filterCls === 'all' ? 'ALL J1 CLASSES' : filterCls)}):</span>
-              <b>${escapeHtml(weakName)} — ${weakest.accuracy}% (${weakest.correct}/${weakest.total})</b>
+              <div class="lrf-text">
+                <span>🎯 PRIORITY FOCUS (${escapeHtml(filterCls === 'all' ? 'ALL J1 CLASSES' : filterCls)}):</span>
+                <b>${escapeHtml(weakName)} — ${weakest.accuracy}% (${weakest.correct}/${weakest.total})</b>
+              </div>
+              <button type="button" class="btn small lbr-push-btn" data-pushpart="${escapeAttr(weakest.part)}">📡 PUSH FOCUS DRILL</button>
             </div>
           ` : ''}
           ${matrixHtml}
@@ -3344,6 +3347,7 @@ QF.UI = (() => {
                       <span class="lbr-code">${escapeHtml(item.part)}</span>
                       <span class="lbr-name">${escapeHtml(title)}</span>
                       <span class="lbr-score">${item.accuracy}% <small>(${item.correct}/${item.total})</small></span>
+                      <button type="button" class="lbr-push-btn mini" data-pushpart="${escapeAttr(item.part)}" title="Push this topic live to student decks">📡 DRILL</button>
                     </div>
                     <div class="lbr-bar"><i style="width:${item.accuracy}%"></i></div>
                   </div>
@@ -3353,6 +3357,43 @@ QF.UI = (() => {
           ` : ''}
           ${topMissedHtml}
         `;
+        const pushWeakPartFocus = (partCode, triggerBtn) => {
+          const code = String(partCode || '').trim().toUpperCase();
+          if (!code || !QF.Net || !QF.Net.isTeacher || !QF.Net.isTeacher()) return;
+          const topics = QF.getTopics ? QF.getTopics() : [];
+          let tIdx = -1;
+          let selectedParts = [];
+          if (/^U[1-5]$/.test(code)) {
+            const idx = Number(code.slice(1)) - 1;
+            if (topics[idx]) tIdx = idx;
+          } else {
+            tIdx = topics.findIndex(t => Array.isArray(t.parts) && t.parts.some(p => String(p.id).toUpperCase() === code));
+            if (tIdx >= 0) selectedParts = [code];
+          }
+          if (tIdx < 0) tIdx = 0;
+          const selTopic = topics[tIdx] || { name: 'J1 Grammar' };
+          const partLabel = ANALYTICS_PART_NAMES[code] || selTopic.name || code;
+          QF.STATE.settings.topicIndex = tIdx;
+          QF.STATE.settings.selectedParts = selectedParts.slice();
+          renderTopicControls();
+          if (QF.Net.teacherSetFocus) {
+            QF.Net.teacherSetFocus({
+              topicIndex: tIdx,
+              topicName: selTopic.name || partLabel,
+              selectedParts,
+              message: `Weak-Spot Drill: ${partLabel}`
+            });
+          }
+          QF.Audio.select();
+          showStageToast(`📡 Pushed Weak-Spot Drill: ${partLabel}`);
+          if (triggerBtn) {
+            triggerBtn.textContent = '✓ PUSHED!';
+            triggerBtn.classList.add('pushed');
+          }
+        };
+        aView.querySelectorAll('[data-pushpart]').forEach(btn => {
+          onTap(btn, () => pushWeakPartFocus(btn.dataset.pushpart, btn));
+        });
         const hmTog = aView.querySelector('#hmTrackToggle');
         if (hmTog) {
           onTap(hmTog, () => {

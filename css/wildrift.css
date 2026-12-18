@@ -2711,3 +2711,54 @@ body.in-battle .blitz-join-banner { display: none !important; }
   .hu-art { max-height: 175px; }
   .hu-q-opts { grid-template-columns: 1fr; }
 }
+
+/* 1-Click Teacher Heatmap Weak-Spot Drill Push */
+.lb-radar-focus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lrf-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lbr-push-btn {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.72);
+  background: linear-gradient(135deg, rgba(14, 116, 144, 0.85), rgba(37, 99, 235, 0.85));
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lbr-push-btn.mini {
+  padding: 2px 7px;
+  font-size: 10px;
+  margin-left: 6px;
+}
+.lbr-push-btn.pushed {
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.9), rgba(22, 163, 74, 0.9));
+  border-color: #4ade80;
+  color: #dcfce7;
+}
+.hm-part-btn {
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(30, 58, 138, 0.45);
+  color: #bae6fd;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.hm-part-btn:hover,
+.lbr-push-btn:hover {
+  filter: brightness(1.18);
+}

@@ -86,6 +86,7 @@ const SHOP_ITEMS = [
   { id: 'skin_jobs_visionary',      kind: 'skin', price: 1650, fighterId: 'stevejobs',   name: 'Holographic Visionary Prime' },
   { id: 'skin_churchill_dreadnought', kind: 'skin', price: 1500, fighterId: 'churchill', name: 'Iron Lion Dreadnought' },
   { id: 'skin_luther_paladin',      kind: 'skin', price: 1350, fighterId: 'luther',      name: 'Radiant Cathedral Paladin' },
+  { id: 'skin_rene_sovereign',      kind: 'skin', price: 1650, fighterId: 'mrrene',      name: 'Rockstar Iron-Fist Sovereign' },
   { id: 'pet_none',     kind: 'pet',   price: 0,    name: 'No Companion' },
   { id: 'pet_drone',    kind: 'pet',   price: 450,  name: 'Cyber Mini-Drone' },
   { id: 'pet_cat',      kind: 'pet',   price: 550,  name: 'Lucky Maneki Cat' },

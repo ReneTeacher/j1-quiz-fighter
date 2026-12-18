@@ -15,6 +15,8 @@ QF.Effects = (() => {
 
   const cam = {
     shake: 0,
+    kickX: 0,
+    kickY: 0,
     zoom: 1,
     targetZoom: 1,
     focusX: 0,
@@ -47,6 +49,8 @@ QF.Effects = (() => {
     cutin = null;
     koStamp = null;
     cam.shake = 0;
+    cam.kickX = 0;
+    cam.kickY = 0;
     cam.zoom = 1;
     cam.targetZoom = 1;
     cam.focusX = 0;
@@ -407,6 +411,9 @@ QF.Effects = (() => {
     const isHeavy = power === 'heavy' || isCrit || isSuper;
 
     cam.shake = Math.max(cam.shake, isSuper ? 34 : isCrit ? 25 : isHeavy ? 19 : 11);
+    const kickMag = isSuper ? 26 : isCrit ? 18 : isHeavy ? 12 : 6;
+    cam.kickX = Math.max(-34, Math.min(34, (cam.kickX || 0) + (dir || 1) * kickMag));
+    cam.kickY = Math.max(-16, Math.min(16, (cam.kickY || 0) - (isSuper ? 10 : isHeavy ? 5 : 2)));
     cam.hitStop = Math.max(cam.hitStop, isSuper ? 0.145 : isCrit ? 0.105 : isHeavy ? 0.08 : 0.045);
     cam.flashAlpha = Math.max(cam.flashAlpha, isSuper ? 0.56 : isCrit ? 0.36 : isHeavy ? 0.24 : 0.12);
     cam.flashColor = isSuper || isCrit ? fighter.accent : '#ffffff';
@@ -514,6 +521,7 @@ QF.Effects = (() => {
       spriteImg,
       eyebrow: 'SECRET TECHNIQUE // ULTIMATE',
       title: fighter.superName,
+      subtitle: fighter.skillCallout || fighter.quote || '',
       life: 0,
       maxLife: 0.92
     };
@@ -532,6 +540,7 @@ QF.Effects = (() => {
       spriteImg,
       eyebrow: aw.type === 'domain' ? 'DOMAIN EXPANSION // REALM UNLEASHED' : 'ARMOR OVERDRIVE // FULL TRANSFORMATION',
       title: aw.name || fighter.superName,
+      subtitle: aw.callout || fighter.quote || '',
       life: 0,
       maxLife: 1.05
     };
@@ -589,6 +598,10 @@ QF.Effects = (() => {
 
     cam.shake *= Math.pow(0.002, rawDt);
     if (cam.shake < 0.2) cam.shake = 0;
+    cam.kickX = (cam.kickX || 0) * Math.pow(0.0012, rawDt);
+    cam.kickY = (cam.kickY || 0) * Math.pow(0.0012, rawDt);
+    if (Math.abs(cam.kickX) < 0.15) cam.kickX = 0;
+    if (Math.abs(cam.kickY) < 0.15) cam.kickY = 0;
     cam.zoom += (cam.targetZoom - cam.zoom) * Math.min(1, rawDt * 8);
     cam.focusX += (cam.targetFocusX - cam.focusX) * Math.min(1, rawDt * 7);
     cam.dimAlpha += (cam.targetDim - cam.dimAlpha) * Math.min(1, rawDt * 8);
@@ -1873,41 +1886,55 @@ QF.Effects = (() => {
         ctx.stroke();
       }
 
-      // Aspect-ratio-preserving upper-body portrait framing (never squished)
+      // Eye-locked dynamic portrait framing (zero cropped heads or knee focus)
       if (cutin.spriteImg) {
         const img = cutin.spriteImg;
         const natW = img.naturalWidth || 400;
         const natH = img.naturalHeight || 500;
         const aspect = natW / natH;
-        const drawH = bandH * 2.45;
+        const drawH = bandH * 2.55;
         const drawW = drawH * aspect;
-        const px = cutin.side === 0 ? w * 0.22 * slide : w - w * 0.22 * slide;
+        const px = cutin.side === 0 ? w * 0.21 * slide : w - w * 0.21 * slide;
+        const facePct = Math.max(6, Math.min(26, parseFloat(cutin.fighter.faceY) || 12));
+        const eyeAnchorY = bandY + bandH * 0.44 - drawH * (facePct / 100) - drawH * 0.05;
         ctx.save();
-        ctx.translate(px, bandY + bandH * 1.38);
+        ctx.translate(px, eyeAnchorY);
         if (cutin.side === 1) ctx.scale(-1, 1);
         ctx.shadowColor = cutin.fighter.glow || '#ffd23f';
-        ctx.shadowBlur = 22;
-        ctx.drawImage(img, -drawW * 0.5, -drawH * 0.62, drawW, drawH);
+        ctx.shadowBlur = 24;
+        ctx.drawImage(img, -drawW * 0.5, 0, drawW, drawH);
         ctx.restore();
       }
 
-      // SECRET TECHNIQUE eyebrow + super move title
+      // SECRET TECHNIQUE eyebrow + super move title + fighter callout line
       const alignRight = cutin.side === 0;
       ctx.textAlign = alignRight ? 'right' : 'left';
       ctx.textBaseline = 'middle';
       const tx = alignRight ? w * 0.94 - (1 - slide) * 180 : w * 0.06 + (1 - slide) * 180;
-      const ty = bandY + bandH * 0.56;
+      const ty = bandY + bandH * 0.48;
 
-      ctx.font = `900 ${Math.round(Math.min(19, h * 0.025))}px "Arial Black", "PingFang TC", sans-serif`;
+      ctx.font = `900 ${Math.round(Math.min(18, h * 0.024))}px "Arial Black", "PingFang TC", sans-serif`;
       ctx.fillStyle = '#ffd23f';
-      ctx.fillText(cutin.eyebrow || 'SECRET TECHNIQUE // ULTIMATE', tx, ty - Math.min(34, h * 0.042));
+      ctx.fillText(cutin.eyebrow || 'SECRET TECHNIQUE // ULTIMATE', tx, ty - Math.min(36, h * 0.046));
 
-      ctx.font = `900 ${Math.round(Math.min(52, h * 0.056))}px Impact, "Arial Black", sans-serif`;
+      ctx.font = `900 ${Math.round(Math.min(50, h * 0.054))}px Impact, "Arial Black", sans-serif`;
       ctx.lineWidth = 8;
       ctx.strokeStyle = '#070812';
-      ctx.strokeText(cutin.title || cutin.fighter.superName, tx, ty + 6);
+      ctx.strokeText(cutin.title || cutin.fighter.superName, tx, ty + 4);
       ctx.fillStyle = '#fff9d6';
-      ctx.fillText(cutin.title || cutin.fighter.superName, tx, ty + 6);
+      ctx.fillText(cutin.title || cutin.fighter.superName, tx, ty + 4);
+
+      if (cutin.subtitle) {
+        ctx.font = `800 italic ${Math.round(Math.min(16, h * 0.021))}px "Trebuchet MS", sans-serif`;
+        ctx.fillStyle = cutin.fighter.accent || '#bae6fd';
+        ctx.fillText(`"${cutin.subtitle}"`, tx, ty + Math.min(38, h * 0.048));
+      }
+
+      // Anime initial impact flash sweep on cut-in onset
+      if (t < 0.10) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${(1 - t / 0.10) * 0.55})`;
+        ctx.fillRect(0, bandY - 28, w, bandH + 56);
+      }
       ctx.restore();
 
       // Crimson-gold glowing slash borders

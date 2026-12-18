@@ -1282,12 +1282,13 @@ QF.Renderer = (() => {
     const skinId = (sideState && sideState.cosmeticSkin) || '';
     const img = getPoseImage(fighter, pose, Boolean(actor.awakened), skinId);
 
-    // Smooth dual-harmonic Live-2D idle breathing
-    const idleBob = actor.state === 'idle'
-      ? (Math.sin(time * 3.8 + actor.side * 1.4) + Math.sin(time * 7.6 + actor.side * 1.4) * 0.25)
+    // Grounded subtle battle poise (replaces rubbery PNG squash/stretch & wobble)
+    const idlePoiseY = actor.state === 'idle' ? Math.sin(time * 2.8 + actor.side * 1.4) * 1.5 : 0;
+    const hitStopShakeX = (actor.flash > 0.35 && QF.Effects.cam && QF.Effects.cam.hitStop > 0)
+      ? Math.sin(performance.now() * 0.24) * 5.0
       : 0;
-    const sx = actor.x;
-    const sy = floorY + actor.yOffset;
+    const sx = actor.x + hitStopShakeX;
+    const sy = floorY + actor.yOffset + idlePoiseY;
 
     if (actor.state !== 'ko') {
       const skinTint = getSkinAccentColor(skinId);
@@ -1610,15 +1611,15 @@ QF.Renderer = (() => {
       ctx.restore();
     }
 
-    const totalSkew = (actor.skewX || 0) + (actor.state === 'idle' ? Math.sin(time * 2.2 + actor.side) * 0.024 : 0);
-    const arrivalPop = blend < 1 ? (1 + (1 - blend) * 0.045) : 1;
+    const totalSkew = actor.skewX || 0;
+    const arrivalPop = blend < 1 ? (1 + (1 - blend) * 0.032) : 1;
 
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(actor.rot || 0);
     if (totalSkew) ctx.transform(1, 0, -totalSkew, 1, 0, 0);
-    const stretchY = (1 + idleBob * 0.024 + (actor.scaleYOffset || 0)) * arrivalPop;
-    const stretchX = (1 - idleBob * 0.016 + (actor.scaleXOffset || 0)) * arrivalPop;
+    const stretchY = (1 + (actor.scaleYOffset || 0)) * arrivalPop;
+    const stretchX = (1 + (actor.scaleXOffset || 0)) * arrivalPop;
     ctx.scale(facing * stretchX, stretchY);
 
     if (actor.state === 'attack' || actor.state === 'super' || actor.state === 'victory' || actor.state === 'skill' || actor.awakened || (sideState && sideState.shield > 0) || skinItem) {
@@ -2046,8 +2047,8 @@ QF.Renderer = (() => {
     const cam = QF.Effects.cam;
 
     ctx.save();
-    const sx = (Math.random() - 0.5) * cam.shake * 2;
-    const sy = (Math.random() - 0.5) * cam.shake * 2;
+    const sx = (Math.random() - 0.5) * cam.shake * 2 + (cam.kickX || 0);
+    const sy = (Math.random() - 0.5) * cam.shake * 2 + (cam.kickY || 0);
     const pivotX = w * 0.5 + (cam.focusX ? (cam.focusX - w * 0.5) * 0.35 : 0);
     const pivotY = inBattle ? (m.arenaTop + m.floorY) * 0.55 : floorY * 0.65;
     ctx.translate(pivotX + sx, pivotY + sy);
