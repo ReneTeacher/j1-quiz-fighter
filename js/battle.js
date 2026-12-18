@@ -53,7 +53,7 @@ QF.Battle = (() => {
 
   function runSkirmishMove(kind, nextWorldId = '') {
     if (!match || match.phase !== 'fight' || match.paused) return;
-    const { w } = QF.Renderer.getSize();
+    const w = (QF.Renderer && QF.Renderer.getArenaMetrics && QF.Renderer.getArenaMetrics().stageW) || QF.Renderer.getSize().w;
     const a0 = match.actors[0];
     const a1 = match.actors[1];
     const boss = match.boss;
@@ -719,9 +719,14 @@ QF.Battle = (() => {
     };
   }
 
+  function getStageW() {
+    const m = QF.Renderer && QF.Renderer.getArenaMetrics ? QF.Renderer.getArenaMetrics() : null;
+    return (m && m.stageW) || (QF.Renderer ? QF.Renderer.getSize().w : 1280);
+  }
+
   function resetPositions() {
     if (!match) return;
-    const { w } = QF.Renderer.getSize();
+    const w = getStageW();
     if (match.isBossRaid && match.boss) {
       match.boss.x = match.isBossSolo ? w * 0.72 : w * 0.75;
       match.actors.forEach((a, i) => {
@@ -1269,12 +1274,13 @@ QF.Battle = (() => {
       s.question = null;
       s.qSeq = 0;
 
+      const sw = getStageW();
       const a = match.actors[i];
       a.fighter = s.fighter;
       if (match.isBossRaid) {
-        a.homeX = match.isBossSolo ? (i === 0 ? w * 0.24 : -w * 0.4) : (i === 0 ? w * 0.17 : w * 0.34);
+        a.homeX = match.isBossSolo ? (i === 0 ? sw * 0.24 : -sw * 0.4) : (i === 0 ? sw * 0.17 : sw * 0.34);
       } else {
-        a.homeX = i === 0 ? w * 0.28 : w * 0.72;
+        a.homeX = i === 0 ? sw * 0.28 : sw * 0.72;
       }
       a.x = a.homeX;
       a.yOffset = 0;
@@ -1294,7 +1300,8 @@ QF.Battle = (() => {
     });
 
     if (match.isBossRaid && match.boss) {
-      match.boss.x = match.isBossSolo ? w * 0.72 : w * 0.75;
+      const sw = getStageW();
+      match.boss.x = match.isBossSolo ? sw * 0.72 : sw * 0.75;
       match.boss.hp = match.boss.maxHp;
       match.boss.phase = 1;
       match.boss.breakMeter = 0;
@@ -4042,7 +4049,7 @@ QF.Battle = (() => {
     const defActor = match.actors[defenderIdx];
     const isBossTarget = Boolean(match.isBossRaid && match.boss);
     const m = QF.Renderer.getArenaMetrics();
-    const w = m.w;
+    const w = m.stageW || m.w;
     const dir = isBossTarget ? 1 : (attackerIdx === 0 ? 1 : -1);
     const targetX = isBossTarget ? match.boss.x : defActor.x;
     const dashTargetX = isBossTarget ? (match.boss.x - w * 0.16) : (defActor.homeX - dir * (w * 0.14));
@@ -5547,6 +5554,7 @@ QF.Battle = (() => {
     submitClashAnswer,
     getPassiveStatus,
     update,
+    syncActorPositions: resetPositions,
     setPaused,
     stopMatch,
     getMatch: () => match

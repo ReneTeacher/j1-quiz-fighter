@@ -32,6 +32,7 @@ QF.Renderer = (() => {
     targetTop: null,
     smoothTop: null,
     arenaBottom: null,
+    arenaRight: null,
     p1Bottom: null,
     p2Bottom: null
   };
@@ -46,6 +47,9 @@ QF.Renderer = (() => {
     if (bounds.arenaBottom === null || typeof bounds.arenaBottom === 'number') {
       arenaBounds.arenaBottom = bounds.arenaBottom;
     }
+    if (bounds.arenaRight === null || typeof bounds.arenaRight === 'number') {
+      arenaBounds.arenaRight = bounds.arenaRight;
+    }
     if (typeof bounds.p1Bottom === 'number') arenaBounds.p1Bottom = bounds.p1Bottom;
     if (typeof bounds.p2Bottom === 'number') arenaBounds.p2Bottom = bounds.p2Bottom;
   }
@@ -53,18 +57,28 @@ QF.Renderer = (() => {
   function getArenaMetrics() {
     const w = viewW;
     const h = viewH;
+    const stageW = (typeof arenaBounds.arenaRight === 'number' && arenaBounds.arenaRight > 200)
+      ? Math.min(w, arenaBounds.arenaRight)
+      : w;
+    const isLandscapeSplit = stageW < w;
     const isPhoneWindow = typeof arenaBounds.arenaBottom === 'number' && arenaBounds.arenaBottom > 0;
-    const floorY = isPhoneWindow
-      ? Math.max(h * 0.24, Math.min(h * 0.96, arenaBounds.arenaBottom))
-      : h * 0.97;
+    const floorY = isLandscapeSplit
+      ? Math.max(h * 0.65, Math.min(h * 0.96, arenaBounds.arenaBottom || h * 0.94))
+      : isPhoneWindow
+        ? Math.max(h * 0.24, Math.min(h * 0.96, arenaBounds.arenaBottom))
+        : h * 0.97;
     const rawTop = arenaBounds.smoothTop !== null ? arenaBounds.smoothTop : (isPhoneWindow ? h * 0.12 : h * 0.54);
-    const arenaTop = isPhoneWindow
-      ? Math.max(40, Math.min(floorY - 76, rawTop))
-      : Math.max(h * 0.34, Math.min(floorY - 90, rawTop));
-    const availableH = Math.max(76, floorY - arenaTop);
-    const spriteHeight = isPhoneWindow
-      ? Math.min(h * 0.28, w * 0.42, availableH * 0.92)
-      : Math.min(h * 0.44, w * 0.36, availableH * 0.94);
+    const arenaTop = isLandscapeSplit
+      ? Math.max(44, Math.min(floorY - 90, rawTop))
+      : isPhoneWindow
+        ? Math.max(40, Math.min(floorY - 76, rawTop))
+        : Math.max(h * 0.34, Math.min(floorY - 90, rawTop));
+    const availableH = Math.max(isLandscapeSplit ? 90 : 76, floorY - arenaTop);
+    const spriteHeight = isLandscapeSplit
+      ? Math.min(h * 0.46, stageW * 0.44, availableH * 0.88)
+      : isPhoneWindow
+        ? Math.min(h * 0.28, stageW * 0.42, availableH * 0.92)
+        : Math.min(h * 0.44, w * 0.36, availableH * 0.94);
     const fighterHeadY = floorY - spriteHeight;
     const fighterMidY = floorY - spriteHeight * 0.52;
     const quoteY = Math.max(arenaTop + 24, fighterHeadY + 14);
@@ -72,6 +86,7 @@ QF.Renderer = (() => {
     const hitY = fighterMidY;
     return {
       w,
+      stageW,
       h,
       floorY,
       arenaTop,

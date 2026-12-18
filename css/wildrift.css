@@ -4673,10 +4673,10 @@ body.in-battle .fight-invite-banner { display: none !important; }
     font-size: 18.5px !important;
   }
   .class-war-strip {
-    top: calc(97px + env(safe-area-inset-top)) !important;
+    top: calc(103px + env(safe-area-inset-top)) !important;
   }
   .wr-left-rail {
-    top: calc(139px + env(safe-area-inset-top)) !important;
+    top: calc(146px + env(safe-area-inset-top)) !important;
     gap: 3px !important;
   }
   .wr-rail-btn {
@@ -4830,3 +4830,631 @@ body.in-battle .fight-invite-banner { display: none !important; }
     -webkit-text-stroke: 3px #6b1400 !important;
   }
 }
+
+/* =====================================================
+   COLLAPSIBLE TEACHER DRAWER ON PHONES (PORTRAIT + LANDSCAPE)
+   ===================================================== */
+.teacher-drawer-btn {
+  border-color: rgba(250, 204, 21, 0.6) !important;
+  color: #fde047 !important;
+}
+body.teacher-drawer-open .teacher-drawer-btn {
+  background: linear-gradient(135deg, #facc15, #f59e0b) !important;
+  color: #0b1120 !important;
+  border-color: #fef08a !important;
+}
+body.phone-compact .wr-teacher-bar {
+  display: none !important;
+}
+body.phone-compact.is-teacher-bar .wr-left-rail {
+  top: calc(146px + env(safe-area-inset-top)) !important;
+}
+body.phone-compact.is-teacher-bar .hub-pet-float {
+  top: calc(146px + env(safe-area-inset-top)) !important;
+}
+body.phone-compact.teacher-drawer-open .wr-teacher-bar {
+  display: flex !important;
+  position: fixed !important;
+  top: calc(46px + env(safe-area-inset-top)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 68 !important;
+  width: min(94vw, 560px) !important;
+  max-width: min(94vw, 560px) !important;
+  padding: 7px 8px !important;
+  gap: 5px !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  border-radius: 12px !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.88), 0 0 22px rgba(250, 204, 21, 0.25) !important;
+}
+body.phone-compact.teacher-drawer-open .wr-teacher-bar .tcb-lbl {
+  display: none !important;
+}
+body.phone-compact.teacher-drawer-open .wr-teacher-bar .btn.small {
+  font-size: 10px !important;
+  padding: 4px 8px !important;
+}
+
+/* =====================================================
+   LANDSCAPE PHONE LAYOUT (844x390, 932x430, 667x375)
+   ===================================================== */
+body.phone-landscape .kb-legend-bar,
+body.phone-landscape .kb-cap,
+body.phone-landscape #kbHudBtn {
+  display: none !important;
+}
+body.phone-landscape .app-header {
+  height: 40px !important;
+  padding: 3px max(10px, env(safe-area-inset-right)) 3px max(10px, env(safe-area-inset-left)) !important;
+  gap: 5px !important;
+}
+body.phone-landscape .profile-chip {
+  padding: 2px 8px 2px 5px !important;
+}
+body.phone-landscape .pc-text b {
+  max-width: 96px;
+  font-size: 11px;
+}
+body.phone-landscape .pc-text small,
+body.phone-landscape #guideBtn {
+  display: none !important;
+}
+body.phone-landscape .deck-chip {
+  padding: 2px 8px !important;
+}
+body.phone-landscape .deck-chip b {
+  max-width: 140px;
+  font-size: 10.5px;
+}
+body.phone-landscape .hdr-tools .icon-only,
+body.phone-landscape #settingsBtn {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 12px !important;
+}
+
+/* Landscape Home Hub */
+body.phone-landscape .wr-brand,
+body.phone-landscape .hub-world-tag,
+body.phone-landscape .class-war-strip,
+body.phone-landscape .hub-friends-dock {
+  display: none !important;
+}
+body.phone-landscape .wr-left-rail {
+  position: fixed !important;
+  left: max(10px, env(safe-area-inset-left)) !important;
+  top: 44px !important;
+  bottom: 48px !important;
+  transform: none !important;
+  width: clamp(184px, 26vw, 232px) !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  align-content: center !important;
+  gap: 5px !important;
+  z-index: 12 !important;
+}
+body.phone-landscape .wr-rail-minis {
+  display: contents !important;
+}
+body.phone-landscape .wr-rail-btn,
+body.phone-landscape .wr-rail-mini {
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-align: center !important;
+  padding: 6px 4px !important;
+  gap: 2px !important;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%) !important;
+}
+body.phone-landscape .wr-rail-btn .mc-icon,
+body.phone-landscape .wr-rail-mini .mc-icon {
+  font-size: 16px !important;
+}
+body.phone-landscape .wr-rail-btn .mc-tag,
+body.phone-landscape .wr-rail-btn .mc-body small,
+body.phone-landscape .wr-rail-btn .mc-go,
+body.phone-landscape .wr-rail-mini .mc-body small {
+  display: none !important;
+}
+body.phone-landscape .wr-rail-btn .mc-body b,
+body.phone-landscape .wr-rail-mini .mc-body b {
+  font-size: 9.5px !important;
+  line-height: 1.08 !important;
+}
+body.phone-landscape .wr-hero-showcase .hub-hero-stage {
+  height: 100dvh !important;
+  padding: 40px 0 50px !important;
+  justify-content: flex-end !important;
+}
+body.phone-landscape .wr-hero-showcase .hub-hero-img {
+  height: min(56dvh, 215px) !important;
+  max-width: 32vw !important;
+  margin-left: 0 !important;
+}
+body.phone-landscape .wr-pedestal-ring {
+  bottom: 56px !important;
+  width: 165px !important;
+  height: 36px !important;
+}
+body.phone-landscape .wr-hero-showcase .hub-hero-info {
+  padding: 3px 10px !important;
+  margin: 2px 0 0 !important;
+  gap: 6px !important;
+}
+body.phone-landscape .wr-hero-showcase .hub-hero-info b {
+  font-size: 12px !important;
+}
+body.phone-landscape .hub-hero-info small {
+  display: none !important;
+}
+body.phone-landscape .hub-pet-float {
+  left: calc(50% + 52px) !important;
+  right: auto !important;
+  top: 20% !important;
+  bottom: auto !important;
+}
+body.phone-landscape .hub-pet-float img {
+  height: 48px !important;
+}
+body.phone-landscape .hub-pet-float span {
+  display: none !important;
+}
+body.phone-landscape .wr-hero-showcase .hub-arrow {
+  width: 30px !important;
+  height: 42px !important;
+  font-size: 18px !important;
+}
+body.phone-landscape .wr-arrow-l {
+  left: calc(max(10px, env(safe-area-inset-left)) + clamp(190px, 27vw, 238px)) !important;
+}
+body.phone-landscape .wr-arrow-r {
+  right: calc(max(10px, env(safe-area-inset-right)) + clamp(186px, 25.5vw, 228px)) !important;
+}
+body.phone-landscape .wr-play-cluster {
+  position: fixed !important;
+  right: max(10px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  width: clamp(180px, 24.5vw, 220px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+  z-index: 12 !important;
+}
+body.phone-landscape .wr-play-cluster .mode-card {
+  padding: 8px 10px !important;
+  gap: 6px !important;
+}
+body.phone-landscape .wr-play-cluster .mc-tag,
+body.phone-landscape .wr-play-cluster .mc-body small {
+  display: none !important;
+}
+body.phone-landscape .wr-play-cluster .mc-icon {
+  font-size: 19px !important;
+}
+body.phone-landscape .wr-play-cluster .mc-body b {
+  font-size: 12.5px !important;
+}
+body.phone-landscape .wr-play-cluster .mc-go {
+  padding: 4px 7px !important;
+  font-size: 9.5px !important;
+}
+body.phone-landscape .bottom-nav {
+  height: 40px !important;
+  bottom: 4px !important;
+  width: min(440px, 56vw) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  border-radius: 11px !important;
+  padding: 2px 6px !important;
+}
+body.phone-landscape .bn-btn span { font-size: 14px !important; }
+body.phone-landscape .bn-btn small { font-size: 8.5px !important; }
+
+/* Landscape Subscreens, Select, VS, VN & Modals */
+body.phone-landscape .hub-subscreen.active {
+  padding: 44px max(10px, env(safe-area-inset-right)) 48px max(10px, env(safe-area-inset-left)) !important;
+  align-items: flex-start !important;
+}
+body.phone-landscape .sub-card {
+  max-height: calc(100dvh - 96px) !important;
+  overflow-y: auto !important;
+  padding: 9px 11px !important;
+}
+body.phone-landscape #select.active {
+  padding: 4px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)) !important;
+  overflow-y: auto !important;
+}
+body.phone-landscape .sel-side {
+  width: 100% !important;
+  max-width: min(780px, 100%) !important;
+  padding: 5px 9px !important;
+  gap: 4px !important;
+  overflow: hidden !important;
+}
+body.phone-landscape .sel-side .quote-bubble,
+body.phone-landscape .sel-side .arch-legend {
+  display: none !important;
+}
+body.phone-landscape .sel-side .pn b,
+body.phone-landscape .sel-side input {
+  font-size: 14px !important;
+}
+body.phone-landscape .sel-hero {
+  height: 108px !important;
+  min-height: 0 !important;
+  max-height: 108px !important;
+  flex: 0 0 auto !important;
+  grid-template-columns: 112px minmax(0, 1fr) !important;
+  grid-template-rows: 100% !important;
+  align-items: stretch !important;
+  overflow: hidden !important;
+}
+body.phone-landscape .sel-side .preview {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 108px !important;
+  overflow: hidden !important;
+}
+body.phone-landscape .sel-side .preview img {
+  max-height: 100px !important;
+  max-width: 100% !important;
+}
+body.phone-landscape .cinfo {
+  max-height: 108px !important;
+  overflow-y: auto !important;
+  padding: 3px 7px !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+}
+body.phone-landscape .cinfo h3 {
+  font-size: 13.5px !important;
+}
+body.phone-landscape .cinfo .ctitle {
+  font-size: 10px !important;
+}
+body.phone-landscape .cinfo .mv {
+  font-size: 9.5px !important;
+  padding: 1.5px 5px !important;
+  line-height: 1.08 !important;
+}
+body.phone-landscape .thumbs {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  grid-template-columns: repeat(9, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  align-content: start !important;
+}
+body.phone-landscape .thumb {
+  height: 40px !important;
+}
+body.phone-landscape .vs-meta {
+  padding: 6px 10px !important;
+  max-width: 90% !important;
+}
+body.phone-landscape .vs-meta h3 {
+  font-size: clamp(16px, 4.8vh, 24px) !important;
+}
+body.phone-landscape .vs-meta p {
+  font-size: 11px !important;
+}
+body.phone-landscape .vs-meta .vsq {
+  font-size: 10px !important;
+}
+body.phone-landscape .vs-topic {
+  top: 6px !important;
+  bottom: auto !important;
+  clip-path: none !important;
+  border-radius: 99px !important;
+  font-size: 10.5px !important;
+  padding: 3px 14px !important;
+  max-width: 84vw !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+body.phone-landscape .vs-badge {
+  font-size: clamp(46px, 14vh, 72px) !important;
+}
+body.phone-landscape .story-run-card,
+body.phone-landscape .kb-card,
+body.phone-landscape .lb-card,
+body.phone-landscape .rewards-card,
+body.phone-landscape .profile-card {
+  max-height: 94dvh !important;
+  overflow-y: auto !important;
+}
+body.phone-landscape .vn-stage {
+  min-height: 215px !important;
+}
+body.phone-landscape .vn-actors {
+  min-height: 100px !important;
+  margin-bottom: -10px !important;
+}
+body.phone-landscape .vn-actor img {
+  height: 112px !important;
+}
+body.phone-landscape .vn-textbox {
+  padding: 7px 11px !important;
+  margin: 0 8px 6px !important;
+}
+body.phone-landscape .vn-line {
+  font-size: 12px !important;
+  min-height: 24px !important;
+  margin-bottom: 4px !important;
+}
+
+/* Landscape Split Battle (Left 44% Arena + Boss HUD | Right 54% Full Quiz + Answers + Skills) */
+body.phone-landscape.single-view #battle.active {
+  position: relative;
+  height: 100dvh;
+  padding: 3px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left)) !important;
+  gap: 0 !important;
+  overflow: hidden !important;
+}
+body.phone-landscape.single-view #battle .hud {
+  gap: 4px !important;
+}
+body.phone-landscape.single-view .hp-wing {
+  padding: 2px 5px !important;
+  border-radius: 7px !important;
+}
+body.phone-landscape.single-view .hud-portrait {
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+}
+body.phone-landscape.single-view .hp-name {
+  margin-bottom: 1px !important;
+  gap: 4px !important;
+}
+body.phone-landscape.single-view .hp-titles b {
+  font-size: 10.5px !important;
+}
+body.phone-landscape.single-view .bar {
+  height: 12px !important;
+}
+body.phone-landscape.single-view .bar .num {
+  font-size: 9px !important;
+}
+body.phone-landscape.single-view .chakra-row {
+  margin-top: 1px !important;
+  gap: 4px !important;
+}
+body.phone-landscape.single-view .ck-lbl {
+  display: none !important;
+}
+body.phone-landscape.single-view .ck-pct {
+  font-size: 9px !important;
+  min-width: 26px !important;
+}
+body.phone-landscape.single-view .chakra-bar {
+  height: 6px !important;
+}
+body.phone-landscape.single-view .buffs {
+  min-height: 0 !important;
+  margin-top: 1px !important;
+}
+body.phone-landscape.single-view .hud-seal {
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 8px !important;
+  bottom: -2px !important;
+  right: -2px !important;
+}
+body.phone-landscape.single-view .clock-wrap {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding-top: 1px !important;
+  flex: 0 0 auto !important;
+}
+body.phone-landscape.single-view .hud-tools {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 3px !important;
+  margin-top: 0 !important;
+}
+body.phone-landscape.single-view .clock {
+  width: 38px !important;
+  height: 28px !important;
+}
+body.phone-landscape.single-view .clock span {
+  font-size: 14px !important;
+}
+body.phone-landscape.single-view .btn.tool-btn {
+  padding: 0 !important;
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  font-size: 11px !important;
+}
+body.phone-landscape.single-view .boss-hud {
+  position: absolute !important;
+  top: 48px !important;
+  left: max(8px, env(safe-area-inset-left)) !important;
+  width: calc(43vw - max(8px, env(safe-area-inset-left))) !important;
+  margin: 0 !important;
+  padding: 3px 7px !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 2px !important;
+  border-width: 1.5px !important;
+  border-radius: 8px !important;
+}
+body.phone-landscape.single-view .boss-hud-icon { font-size: 16px !important; }
+body.phone-landscape.single-view .boss-hud-top b { font-size: 10.5px !important; }
+body.phone-landscape.single-view .boss-sub-tag { display: none !important; }
+body.phone-landscape.single-view .boss-phase-tag { font-size: 8.5px !important; padding: 1px 4px !important; margin-left: auto; }
+body.phone-landscape.single-view .boss-hp-bar { height: 11px !important; }
+body.phone-landscape.single-view .boss-hp-num { font-size: 9px !important; }
+body.phone-landscape.single-view .boss-hud-right {
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+body.phone-landscape.single-view .boss-gauge-row { flex: 1 1 auto !important; gap: 4px !important; }
+body.phone-landscape.single-view .boss-break-bar { flex: 1 1 50px !important; min-width: 40px !important; height: 5px !important; }
+body.phone-landscape.single-view .boss-break-lbl,
+body.phone-landscape.single-view .boss-strike-num { font-size: 8.5px !important; }
+
+body.phone-landscape.single-view .arena-safe-zone {
+  display: none !important;
+}
+body.phone-landscape.single-view .battle-panels {
+  position: absolute !important;
+  top: 46px !important;
+  bottom: max(4px, env(safe-area-inset-bottom)) !important;
+  right: max(8px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+  width: calc(54vw - max(8px, env(safe-area-inset-right))) !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+body.phone-landscape.single-view .panel {
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  padding: 4px 7px !important;
+  gap: 3px !important;
+  overflow: hidden !important;
+}
+body.phone-landscape.single-view .panel-top { gap: 4px !important; }
+body.phone-landscape.single-view .pstat { font-size: 11px !important; }
+body.phone-landscape.single-view .stance-btn,
+body.phone-landscape.single-view .bet-btn,
+body.phone-landscape.single-view .tag-btn {
+  font-size: 9.5px !important;
+  padding: 1.5px 5px !important;
+  min-height: 20px !important;
+}
+body.phone-landscape.single-view .panel-identity-bar {
+  padding: 1px 6px !important;
+  min-height: 17px !important;
+  font-size: 9px !important;
+}
+body.phone-landscape.single-view .sabotage-banner.bet {
+  display: none !important;
+}
+body.phone-landscape.single-view .boss-task-pill {
+  padding: 2px 6px !important;
+  font-size: 9.5px !important;
+  flex-wrap: nowrap !important;
+}
+body.phone-landscape.single-view .boss-task-pill small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 9px !important;
+}
+body.phone-landscape.single-view .panel > .qbox {
+  flex: 0 1 auto !important;
+  min-height: 24px !important;
+  gap: 3px !important;
+  overflow-y: auto !important;
+}
+body.phone-landscape.single-view .ex-card {
+  padding: 3px 7px 4px !important;
+  gap: 2px !important;
+  border-width: 1.5px !important;
+}
+body.phone-landscape.single-view .ex-credit { display: none !important; }
+body.phone-landscape.single-view .ex-slet { min-width: 18px; height: 17px; font-size: 9.5px; padding: 0 4px; }
+body.phone-landscape.single-view .ex-part { font-size: 10px !important; }
+body.phone-landscape.single-view .q-speak-btn {
+  margin-left: auto;
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  font-size: 11px !important;
+  padding: 0 !important;
+}
+body.phone-landscape.single-view .ex-wprompt { font-size: 10.5px !important; line-height: 1.12 !important; }
+body.phone-landscape.single-view .ex-esent { font-size: 13px !important; line-height: 1.2 !important; }
+body.phone-landscape.single-view .ex-esent.med { font-size: 12px !important; }
+body.phone-landscape.single-view .ex-esent.long { font-size: 11.5px !important; }
+body.phone-landscape.single-view .qtext { font-size: 14px !important; line-height: 1.18 !important; min-height: 1.4em !important; }
+body.phone-landscape.single-view .answers {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: minmax(34px, auto) !important;
+  gap: 4px !important;
+}
+body.phone-landscape.single-view .answers button {
+  clip-path: none !important;
+  border-radius: 7px !important;
+  min-height: 34px !important;
+  padding: 3px 6px !important;
+  font-size: 11.5px !important;
+  line-height: 1.14 !important;
+  border-width: 1.5px !important;
+}
+body.phone-landscape.single-view .answers button.long { font-size: 10.8px !important; }
+body.phone-landscape.single-view .answers button.xlong { font-size: 10px !important; }
+body.phone-landscape.single-view .answers button b { width: 1.45em !important; height: 1.45em !important; font-size: 10px !important; }
+body.phone-landscape.single-view .skill-bar {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 4px !important;
+  min-height: 34px !important;
+  margin-top: 1px !important;
+}
+body.phone-landscape.single-view .skill-bar.has-heal {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+body.phone-landscape.single-view .skill-bar .awaken-btn {
+  grid-column: auto !important;
+  min-height: 34px !important;
+}
+body.phone-landscape.single-view .act-btn {
+  min-height: 34px !important;
+  padding: 2px !important;
+  gap: 1px !important;
+  border-width: 1.5px !important;
+  border-radius: 6px !important;
+}
+body.phone-landscape.single-view .act-btn .act-label {
+  font-size: 8.8px !important;
+  line-height: 1.04 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+body.phone-landscape.single-view .act-btn .tap-badge { font-size: 8px !important; padding: 0 4px !important; }
+body.phone-landscape.single-view #banner {
+  left: 22vw !important;
+  right: auto !important;
+  width: 42vw !important;
+  transform: translateX(-50%) skewX(-8deg) !important;
+  top: 46dvh !important;
+  font-size: clamp(20px, 5.5vh, 32px) !important;
+  -webkit-text-stroke: 2px #2a0600 !important;
+  white-space: normal !important;
+}
+body.phone-landscape.single-view .story-battle-cutin {
+  left: 22vw !important;
+  transform: translate(-50%, 0) !important;
+  width: 42vw !important;
+  top: 112px !important;
+}
+body.phone-landscape.single-view .story-battle-cutin .sbc-card {
+  grid-template-columns: 40px 1fr !important;
+  padding: 4px 7px !important;
+}
+body.phone-landscape.single-view .story-battle-cutin .sbc-portrait.ally {
+  display: none !important;
+}
+body.phone-landscape.single-view .story-battle-cutin .sbc-portrait { height: 40px !important; }
+body.phone-landscape.single-view .story-battle-cutin .sbc-portrait img { max-height: 40px !important; }
+body.phone-landscape.single-view .story-battle-cutin .sbc-line { font-size: 10px !important; }
+body.phone-landscape.single-view .story-battle-cutin .sbc-ally { font-size: 9.5px !important; }

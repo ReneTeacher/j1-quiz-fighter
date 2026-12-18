@@ -36,14 +36,27 @@ QF.UI = (() => {
     const topBarBottom = Math.max(hudRect.bottom || 0, bossRect ? bossRect.bottom : 0);
 
     if (document.body.classList.contains('single-view')) {
+      if (document.body.classList.contains('phone-landscape')) {
+        const aTop = (topBarBottom || 46) + 4;
+        const aBottom = viewH - 8;
+        const aRight = Math.round((window.innerWidth || 844) * 0.45);
+        battleEl.style.removeProperty('--panels-max-h');
+        battleEl.style.setProperty('--arena-top', `${Math.round(aTop)}px`);
+        if (QF.Renderer && QF.Renderer.setArenaBounds) {
+          QF.Renderer.setArenaBounds({ arenaTop: aTop, arenaBottom: aBottom, arenaRight: aRight, snap });
+        }
+        if (QF.Battle && QF.Battle.syncActorPositions) QF.Battle.syncActorPositions();
+        return;
+      }
       const wrapRect = panelsWrap.getBoundingClientRect();
       const aTop = (topBarBottom || viewH * 0.10) + 4;
       const aBottom = (wrapRect.top || viewH * 0.44) - 4;
       battleEl.style.removeProperty('--panels-max-h');
       battleEl.style.setProperty('--arena-top', `${Math.round(aTop)}px`);
       if (QF.Renderer && QF.Renderer.setArenaBounds) {
-        QF.Renderer.setArenaBounds({ arenaTop: aTop, arenaBottom: aBottom, snap });
+        QF.Renderer.setArenaBounds({ arenaTop: aTop, arenaBottom: aBottom, arenaRight: null, snap });
       }
+      if (QF.Battle && QF.Battle.syncActorPositions) QF.Battle.syncActorPositions();
       return;
     }
 
@@ -71,11 +84,16 @@ QF.UI = (() => {
     battleEl.style.setProperty('--arena-top', `${Math.round(arenaTop)}px`);
 
     if (QF.Renderer && QF.Renderer.setArenaBounds) {
-      QF.Renderer.setArenaBounds({ arenaTop, arenaBottom: null, p1Bottom, p2Bottom, snap });
+      QF.Renderer.setArenaBounds({ arenaTop, arenaBottom: null, arenaRight: null, p1Bottom, p2Bottom, snap });
     }
   }
 
   function syncViewportMode() {
+    const isPhoneLand = Boolean(QF.isPhoneLandscape && QF.isPhoneLandscape());
+    const isPhoneCompact = window.innerWidth <= 820 || isPhoneLand;
+    document.body.classList.toggle('phone-landscape', isPhoneLand);
+    document.body.classList.toggle('phone-compact', isPhoneCompact);
+    if (!isPhoneCompact) document.body.classList.remove('teacher-drawer-open');
     const single = Boolean(QF.isSingleView && QF.isSingleView());
     document.body.classList.toggle('single-view', single);
     const online = Boolean(QF.Net && QF.Net.isOnline && QF.Net.isOnline());
@@ -1000,13 +1018,35 @@ QF.UI = (() => {
 
   function syncClassroomControls() {
     const cfg = QF.STATE.settings || {};
-    const kbOn = Boolean(cfg.keyboardMode) && window.innerWidth > 820;
+    const isPhoneLand = Boolean(QF.isPhoneLandscape && QF.isPhoneLandscape());
+    const isPhoneCompact = window.innerWidth <= 820 || isPhoneLand;
+    const kbOn = Boolean(cfg.keyboardMode) && !isPhoneCompact;
     const sbOn = Boolean(cfg.smartboardMode);
+    const teacherActive = isTeacherPrivileged();
     document.body.classList.toggle('kb-mode', kbOn);
-    document.body.classList.toggle('is-teacher-bar', isTeacherPrivileged());
+    document.body.classList.toggle('is-teacher-bar', teacherActive);
 
+    const drawerBtn = $('teacherDrawerBtn');
+    if (drawerBtn) {
+      drawerBtn.style.display = (teacherActive && isPhoneCompact) ? 'inline-flex' : 'none';
+      if (!drawerBtn.dataset.bound) {
+        drawerBtn.dataset.bound = '1';
+        onTap(drawerBtn, () => {
+          QF.Audio.unlock(); QF.Audio.blip();
+          document.body.classList.toggle('teacher-drawer-open');
+        });
+      }
+    }
     const tBar = $('teacherClassBar');
-    if (tBar) tBar.style.display = isTeacherPrivileged() ? 'flex' : 'none';
+    if (tBar) {
+      tBar.style.display = teacherActive ? 'flex' : 'none';
+      if (!tBar.dataset.drawerCloseBound) {
+        tBar.dataset.drawerCloseBound = '1';
+        tBar.querySelectorAll('button').forEach(b => {
+          b.addEventListener('click', () => document.body.classList.remove('teacher-drawer-open'));
+        });
+      }
+    }
     if (isTeacherPrivileged() && $('blitzJoinBanner')) {
       $('blitzJoinBanner').style.display = 'none';
     }
@@ -2787,6 +2827,7 @@ QF.UI = (() => {
     const navigateTo = target => {
       QF.Audio.unlock(); QF.Audio.blip();
       if (!requireAccountUnlocked()) return;
+      document.body.classList.remove('teacher-drawer-open');
       closeAllModals();
       if (target === 'leaderboard') {
         openLeaderboardModal();

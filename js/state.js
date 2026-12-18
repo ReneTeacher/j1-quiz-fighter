@@ -2397,6 +2397,10 @@ QF.getTeamSize = function (settings) {
   return 1;
 };
 
+QF.isPhoneLandscape = function () {
+  return typeof window !== 'undefined' && window.innerHeight <= 540 && window.innerWidth >= 500;
+};
+
 QF.isSingleView = function () {
   const cfg = QF.STATE && QF.STATE.settings;
   if (!cfg) return false;
@@ -2404,7 +2408,7 @@ QF.isSingleView = function () {
   if (cfg.smartboardMode && cfg.playMode === '2p') return false;
   if (cfg.phoneView === 'phone') return true;
   if (cfg.phoneView === 'desktop') return false;
-  return typeof window !== 'undefined' && window.innerWidth <= 820;
+  return typeof window !== 'undefined' && (window.innerWidth <= 820 || QF.isPhoneLandscape());
 };
 
 QF.getLocalSide = function () {
