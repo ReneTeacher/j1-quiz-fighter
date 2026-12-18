@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const zlib = require('zlib');
 
 const ROOT_DIR = __dirname;
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT_DIR, 'data');
@@ -502,13 +503,140 @@ function isValidTeacherToken(tok) {
   return Boolean(exp && exp > Date.now());
 }
 
-function broadcastLeaderboard(opts = {}) {
-  const payload = buildLeaderboardPayload();
-  const packet = { t: 'leaderboard', data: payload };
-  if (opts && opts.explicitReset) packet.explicitReset = true;
-  for (const c of clients) {
-    sendJson(c, packet);
+// Batched persistence: many saves within 2.5s become ONE disk write + ONE Redis SET per store.
+// A save is never delayed more than SAVE_BATCH_MS, and SIGTERM/SIGINT flush everything before exit.
+const SAVE_BATCH_MS = 2500;
+const pendingSaves = { leaderboard: false, accounts: false, worldboss: false };
+let saveFlushTimer = null;
+let saveFlushInFlight = null;
+
+function scheduleSave(kind) {
+  pendingSaves[kind] = true;
+  if (!saveFlushTimer) {
+    saveFlushTimer = setTimeout(() => {
+      saveFlushTimer = null;
+      flushPendingSaves();
+    }, SAVE_BATCH_MS);
   }
+}
+
+function writeJsonFileAtomic(file, json) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  return fs.promises.mkdir(DATA_DIR, { recursive: true })
+    .then(() => fs.promises.writeFile(tmp, json, 'utf8'))
+    .then(() => fs.promises.rename(tmp, file))
+    .catch(() => {});
+}
+
+function redisSetAsync(key, json) {
+  return new Promise(resolve => {
+    if (!REDIS_URL || !REDIS_TOKEN) {
+      resolve(true);
+      return;
+    }
+    upstashRequest('/', JSON.stringify(['SET', key, json]), (err, data) => {
+      const ok = !err && typeof data === 'string' && !/"error"/i.test(data);
+      resolve(ok);
+    });
+  });
+}
+
+function flushPendingSaves() {
+  if (saveFlushInFlight) {
+    return saveFlushInFlight.then(() => (Object.values(pendingSaves).some(Boolean) ? flushPendingSaves() : undefined));
+  }
+  const stores = [
+    { kind: 'leaderboard', file: LEADERBOARD_FILE, key: REDIS_KEY, get: () => leaderboardState },
+    { kind: 'accounts', file: ACCOUNTS_FILE, key: REDIS_ACCOUNTS_KEY, get: () => accountsState },
+    { kind: 'worldboss', file: WORLDBOSS_FILE, key: REDIS_WORLDBOSS_KEY, get: () => worldBossState }
+  ];
+  const jobs = [];
+  let anyCloud = false;
+  for (const st of stores) {
+    if (!pendingSaves[st.kind]) continue;
+    pendingSaves[st.kind] = false;
+    const json = JSON.stringify(st.get());
+    jobs.push(writeJsonFileAtomic(st.file, json));
+    if (cloudReady && REDIS_URL && REDIS_TOKEN) {
+      jobs.push(redisSetAsync(st.key, json).then(ok => {
+        if (!ok) scheduleSave(st.kind);
+      }));
+    }
+    if (cloudReady) anyCloud = true;
+  }
+  if (anyCloud && GITHUB_TOKEN && GITHUB_GIST_ID) scheduleGithubGistSave();
+  saveFlushInFlight = Promise.all(jobs).finally(() => {
+    saveFlushInFlight = null;
+  });
+  return saveFlushInFlight;
+}
+
+let shuttingDown = false;
+function gracefulShutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`QF_SHUTDOWN ${signal}: flushing pending saves...`);
+  if (saveFlushTimer) {
+    clearTimeout(saveFlushTimer);
+    saveFlushTimer = null;
+  }
+  const exitNow = () => process.exit(0);
+  const guard = setTimeout(exitNow, 8000);
+  flushPendingSaves()
+    .catch(() => {})
+    .finally(() => {
+      clearTimeout(guard);
+      console.log('QF_SHUTDOWN_FLUSHED');
+      exitNow();
+    });
+}
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+function broadcastJson(obj) {
+  let frame;
+  try {
+    frame = wsFrame(0x1, Buffer.from(JSON.stringify(obj), 'utf8'));
+  } catch (_) {
+    return;
+  }
+  for (const c of clients) {
+    if (!c || c.closed || !c.socket || c.socket.destroyed || !c.socket.writable) continue;
+    try { c.socket.write(frame); } catch (_) {}
+  }
+}
+
+// Leaderboard pushes are coalesced to at most one every 3s (explicit teacher resets go out immediately).
+const LB_BROADCAST_MIN_MS = 3000;
+let lbLastBroadcastAt = 0;
+let lbBroadcastTimer = null;
+
+function sendLeaderboardBroadcastNow(explicitReset) {
+  lbLastBroadcastAt = Date.now();
+  const packet = { t: 'leaderboard', data: buildLeaderboardPayload() };
+  if (explicitReset) packet.explicitReset = true;
+  broadcastJson(packet);
+}
+
+function broadcastLeaderboard(opts = {}) {
+  if (opts && opts.explicitReset) {
+    if (lbBroadcastTimer) {
+      clearTimeout(lbBroadcastTimer);
+      lbBroadcastTimer = null;
+    }
+    sendLeaderboardBroadcastNow(true);
+    return;
+  }
+  if (lbBroadcastTimer) return;
+  const wait = LB_BROADCAST_MIN_MS - (Date.now() - lbLastBroadcastAt);
+  if (wait <= 0) {
+    sendLeaderboardBroadcastNow(false);
+    return;
+  }
+  lbBroadcastTimer = setTimeout(() => {
+    lbBroadcastTimer = null;
+    sendLeaderboardBroadcastNow(false);
+  }, wait);
 }
 
 function upstashRequest(pathname, bodyStr, cb) {
@@ -681,17 +809,7 @@ function loadWorldBoss() {
 
 function saveWorldBoss() {
   worldBossState.updatedAt = Date.now();
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(WORLDBOSS_FILE, JSON.stringify(worldBossState, null, 2), 'utf8');
-  } catch (_) {}
-  if (!cloudReady) return;
-  if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/', JSON.stringify(['SET', REDIS_WORLDBOSS_KEY, JSON.stringify(worldBossState)]));
-  }
-  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
-    scheduleGithubGistSave();
-  }
+  scheduleSave('worldboss');
 }
 
 function applyRemoteWorldBoss(remote) {
@@ -787,17 +905,7 @@ function damageWorldBoss(user, userKey, dmgAmount) {
 loadWorldBoss();
 
 function saveLeaderboard() {
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(LEADERBOARD_FILE, JSON.stringify(leaderboardState, null, 2), 'utf8');
-  } catch (_) {}
-  if (!cloudReady) return;
-  if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/', JSON.stringify(['SET', REDIS_KEY, JSON.stringify(leaderboardState)]));
-  }
-  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
-    scheduleGithubGistSave();
-  }
+  scheduleSave('leaderboard');
 }
 
 function resolvePlayerClasses(raw) {
@@ -1397,17 +1505,7 @@ function loadAccounts() {
 
 function saveAccounts() {
   accountsState.updatedAt = Date.now();
-  try {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsState, null, 2), 'utf8');
-  } catch (_) {}
-  if (!cloudReady) return;
-  if (REDIS_URL && REDIS_TOKEN) {
-    upstashRequest('/', JSON.stringify(['SET', REDIS_ACCOUNTS_KEY, JSON.stringify(accountsState)]));
-  }
-  if (GITHUB_TOKEN && GITHUB_GIST_ID) {
-    scheduleGithubGistSave();
-  }
+  scheduleSave('accounts');
 }
 
 function applyRemoteLeaderboard(remote) {
@@ -1647,10 +1745,7 @@ function sendJson(client, obj) {
 }
 
 function broadcastStats() {
-  const msg = { t: 'stats', online: clients.size };
-  for (const c of clients) {
-    sendJson(c, msg);
-  }
+  broadcastJson({ t: 'stats', online: clients.size });
 }
 
 function getOpenRoomsPayload() {
@@ -3676,10 +3771,27 @@ function attachWebSocket(req, socket, head) {
   socket.on('error', cleanup);
 }
 
+// Only the game client is public. Server code, package files, git metadata and data/ (accounts) are never served.
+const STATIC_ALLOW_RE = /^\/(?:index\.html|manifest\.json|(?:assets|js|css|topics)\/.+)$/;
+const GZIP_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg']);
+const gzipCache = new Map();
+
 function serveStatic(req, res) {
   const urlPath = (req.url || '/').split('?')[0];
-  let relPath = decodeURIComponent(urlPath);
+  let relPath;
+  try {
+    relPath = decodeURIComponent(urlPath);
+  } catch (_) {
+    res.writeHead(400);
+    res.end('Bad request');
+    return;
+  }
   if (relPath === '/' || relPath === '') relPath = '/index.html';
+  if (!STATIC_ALLOW_RE.test(relPath) || relPath.includes('\0') || relPath.split('/').some(seg => seg.startsWith('.'))) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
 
   const absPath = path.resolve(ROOT_DIR, '.' + relPath);
   if (absPath !== ROOT_DIR && !absPath.startsWith(ROOT_DIR + path.sep)) {
@@ -3697,10 +3809,61 @@ function serveStatic(req, res) {
 
     const ext = path.extname(absPath).toLowerCase();
     const mime = MIME_TYPES[ext] || 'application/octet-stream';
-    const isMedia = ext === '.mp3' || ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp';
-    const cacheHeader = isMedia ? 'public, max-age=3600' : 'no-cache';
+    const isMedia = ext === '.mp3' || ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp' || ext === '.wav';
+    // Media: reuse instantly for 1h, then serve the cached copy while revalidating in the background (304 = ~0 bytes).
+    // Code/HTML: always revalidate so updates appear on the next load, but unchanged files cost only a 304.
+    const cacheHeader = isMedia ? 'public, max-age=3600, stale-while-revalidate=86400' : 'no-cache';
     const size = stat.size;
     const range = req.headers.range;
+    const etag = `W/"${size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const baseHeaders = {
+      'Content-Type': mime,
+      'Cache-Control': cacheHeader,
+      ETag: etag,
+      'Last-Modified': stat.mtime.toUTCString()
+    };
+    if (GZIP_EXTS.has(ext)) baseHeaders.Vary = 'Accept-Encoding';
+
+    const inm = String(req.headers['if-none-match'] || '');
+    if (inm && inm.split(',').some(tag => tag.trim() === etag)) {
+      res.writeHead(304, { ETag: etag, 'Cache-Control': cacheHeader, 'Last-Modified': baseHeaders['Last-Modified'] });
+      res.end();
+      return;
+    }
+
+    const acceptsGzip = /\bgzip\b/i.test(String(req.headers['accept-encoding'] || ''));
+    if (!range && acceptsGzip && GZIP_EXTS.has(ext)) {
+      const sendGz = gz => {
+        res.writeHead(200, { ...baseHeaders, 'Content-Encoding': 'gzip', 'Content-Length': gz.length });
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
+        res.end(gz);
+      };
+      const cached = gzipCache.get(absPath);
+      if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === size) {
+        sendGz(cached.buf);
+        return;
+      }
+      fs.readFile(absPath, (rErr, raw) => {
+        if (rErr) {
+          res.writeHead(500);
+          res.end('Read error');
+          return;
+        }
+        zlib.gzip(raw, { level: 6 }, (zErr, gz) => {
+          if (zErr) {
+            res.writeHead(200, { ...baseHeaders, 'Content-Length': raw.length });
+            res.end(req.method === 'HEAD' ? undefined : raw);
+            return;
+          }
+          gzipCache.set(absPath, { mtimeMs: stat.mtimeMs, size, buf: gz });
+          sendGz(gz);
+        });
+      });
+      return;
+    }
 
     if (range) {
       const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
@@ -3724,11 +3887,10 @@ function serveStatic(req, res) {
         return;
       }
       res.writeHead(206, {
-        'Content-Type': mime,
+        ...baseHeaders,
         'Content-Length': end - start + 1,
         'Content-Range': `bytes ${start}-${end}/${size}`,
-        'Accept-Ranges': 'bytes',
-        'Cache-Control': cacheHeader
+        'Accept-Ranges': 'bytes'
       });
       if (req.method === 'HEAD') {
         res.end();
@@ -3739,10 +3901,9 @@ function serveStatic(req, res) {
     }
 
     res.writeHead(200, {
-      'Content-Type': mime,
+      ...baseHeaders,
       'Content-Length': size,
-      'Accept-Ranges': 'bytes',
-      'Cache-Control': cacheHeader
+      'Accept-Ranges': 'bytes'
     });
     if (req.method === 'HEAD') {
       res.end();

@@ -997,6 +997,10 @@ QF.Battle = (() => {
       match.sides.forEach(sd => (sd.roster || []).forEach(slot => { if (slot.fighter) ids.push(slot.fighter.id); }));
       QF.Renderer.preloadFighters(ids, match.sides[0]?.cosmeticSkins);
     }
+    if (match.boss && QF.Renderer && QF.Renderer.preloadUrls) {
+      const bDef = match.boss.def || (Array.isArray(QF.BOSSES) ? QF.BOSSES.find(b => b && b.id === match.boss.id) : null);
+      if (bDef) QF.Renderer.preloadUrls([bDef.sprite, ...Object.values(bDef.sprites || {})]);
+    }
     QF.UI.initBattleHUD(match);
     if (isHostMode()) {
       QF.Net.sendRelay({ ev: 'match_init', snap: buildSnapshot() });

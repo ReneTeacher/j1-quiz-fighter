@@ -137,7 +137,29 @@ QF.Renderer = (() => {
     }
   }
 
+  // Lean boot: draw paths already lazy-load every sprite/world on first use, so nothing heavy is fetched up front.
+  // Only the small VFX atlas is warmed once the browser is idle (skipped on Data Saver / 2G).
   function preloadAll() {
+    const conn = (typeof navigator !== 'undefined' && navigator.connection) || null;
+    const saveData = Boolean(conn && (conn.saveData || /(^|-)2g$/.test(String(conn.effectiveType || ''))));
+    if (saveData) return;
+    const warm = () => {
+      for (const [key, spec] of Object.entries(VFX_SPEC)) {
+        vfxCache[key] = loadImage(spec.src);
+      }
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(warm, { timeout: 5000 });
+    } else {
+      setTimeout(warm, 2500);
+    }
+  }
+
+  function preloadUrls(urls) {
+    (Array.isArray(urls) ? urls : []).forEach(u => { if (u) loadImage(u); });
+  }
+
+  function preloadAllLegacyUnused() {
     const urls = new Set();
     for (const f of QF.FIGHTERS) {
       const u = QF.Characters.getSpriteUrl(f.id, 'idle', false);
@@ -383,12 +405,13 @@ QF.Renderer = (() => {
     const rawBlend = frac > fadeStart ? Math.max(0, Math.min(1, (frac - fadeStart) / (1 - fadeStart))) : 0;
     const blend = rawBlend * rawBlend * (3 - 2 * rawBlend);
 
-    const classic0 = phases[idx0] ? (stagePhaseCache[phases[idx0]] || loadImage(phases[idx0])) : stageCache[stage.id];
-    const classic1 = phases[idx1] ? (stagePhaseCache[phases[idx1]] || loadImage(phases[idx1])) : null;
-
     const worldSt = (QF.Stage3D && QF.Stage3D.getWorldState) ? QF.Stage3D.getWorldState() : null;
     const worldImg = worldSt && worldSt.img ? (stagePhaseCache[worldSt.img] || loadImage(worldSt.img)) : null;
     const prevWorldImg = worldSt && worldSt.prevImg ? (stagePhaseCache[worldSt.prevImg] || loadImage(worldSt.prevImg)) : null;
+    // Classic stage phases are only needed when no painted world is assigned, so don't download them otherwise.
+    const worldReady = Boolean(worldSt && worldSt.img);
+    const classic0 = worldReady ? null : (phases[idx0] ? (stagePhaseCache[phases[idx0]] || loadImage(phases[idx0])) : stageCache[stage.id]);
+    const classic1 = (worldReady || !phases[idx1]) ? null : (stagePhaseCache[phases[idx1]] || loadImage(phases[idx1]));
 
     let drewWorld = false;
     if (worldImg && isImageReady(worldImg)) {
@@ -2080,6 +2103,7 @@ QF.Renderer = (() => {
 
   return {
     preloadAll,
+    preloadUrls,
     preloadFighters,
     getPoseImage,
     drawVfxFrame,

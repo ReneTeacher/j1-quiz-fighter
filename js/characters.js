@@ -54,12 +54,24 @@ QF.Characters = (() => {
     return p.sprites[pose] || p.sprites.idle || '';
   }
 
+  // Lightweight WebP previews (~30 KB instead of ~600 KB) for portraits, roster tiles and shop cards.
+  // Battle and Home Hub showcase keep the full-resolution PNGs.
+  const THUMB_RE = /^assets\/(?:characters\/[a-z0-9_]+_idle|skins\/skin_[a-z0-9_]+_(?:idle|attack|skill))\.png$/i;
+  function getThumbUrl(url) {
+    const u = String(url || '');
+    const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra)\.png$/i.exec(u);
+    if (bossM) return 'assets/thumbs/boss_' + bossM[1].toLowerCase() + '.webp';
+    if (!THUMB_RE.test(u)) return u;
+    return 'assets/thumbs/' + u.split('/').pop().replace(/\.png$/i, '.webp');
+  }
+
   return {
     getSkinDef,
     getEquippedSkinId,
     getSpriteUrl,
     getPetDef,
     getPetSpriteUrl,
+    getThumbUrl,
     getSvgDataUrl: getSpriteUrl
   };
 })();

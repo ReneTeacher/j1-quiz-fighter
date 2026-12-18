@@ -27,8 +27,10 @@ QF.Stage3D = (() => {
 
   const MOVIE_WORLDS = ['elon', 'brucelee', 'jensen', 'shakespeare', 'einstein', 'beethoven', 'stevejobs', 'zhugeliang', 'taylor', 'mrbeast', 'ishowspeed', 'cleopatra', 'tesla'];
 
-  let currentWorldId = 'elon';
-  let prevWorldId = 'elon';
+  // Start on the first Home Hub hero so boot only downloads one painted world.
+  const DEFAULT_WORLD = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[0] && WORLDS[QF.FIGHTERS[0].id]) ? QF.FIGHTERS[0].id : 'elon';
+  let currentWorldId = DEFAULT_WORLD;
+  let prevWorldId = DEFAULT_WORLD;
   let blendT = 1.0;
   let camYawTarget = 0;
   let camYaw = 0;

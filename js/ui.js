@@ -11,11 +11,13 @@ QF.UI = (() => {
   const toastTimers = [null, null];
 
   function faceImgHtml(f, seedActive = false) {
-    const url = QF.Characters.getSpriteUrl(f.id, 'idle', seedActive);
+    const full = QF.Characters.getSpriteUrl(f.id, 'idle', seedActive);
+    const url = (QF.Characters.getThumbUrl && !seedActive) ? QF.Characters.getThumbUrl(full) : full;
     const fx = f.faceX || '50%';
     const fy = f.faceY || '11%';
     const fz = f.faceZoom || '410%';
-    return `<img class="face-img" src="${url}" alt="" style="--fx:${fx};--fy:${fy};--fzoom:${fz}">`;
+    const fallback = url !== full ? ` onerror="this.onerror=null;this.src='${full}'"` : '';
+    return `<img class="face-img" src="${url}" alt="" decoding="async"${fallback} style="--fx:${fx};--fy:${fy};--fzoom:${fz}">`;
   }
 
   function syncArenaLayout(snap = false) {
@@ -1549,7 +1551,7 @@ QF.UI = (() => {
                     <span class="sk-fighter">${escapeHtml(fighterObj ? fighterObj.short : it.fighterId)}</span>
                   </div>
                   <div class="sk-stage">
-                    <img class="sk-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(it.name)}">
+                    <img class="sk-art" src="${escapeAttr(QF.Characters.getThumbUrl ? QF.Characters.getThumbUrl(artUrl) : artUrl)}" onerror="this.onerror=null;this.src='${escapeAttr(artUrl)}'" loading="lazy" decoding="async" alt="${escapeAttr(it.name)}">
                     <button type="button" class="sk-pose-btn" data-skinid="${escapeAttr(it.id)}" title="Preview Combat Pose">${poseLabel} ↻</button>
                   </div>
                   <div class="sk-title">
@@ -1587,7 +1589,7 @@ QF.UI = (() => {
                     <span class="sk-fighter">${escapeHtml(it.role || 'COMPANION')}</span>
                   </div>
                   <div class="sk-stage pet-stage" data-petstage="${escapeAttr(it.id)}">
-                    <img class="sk-art pet-art" src="${escapeAttr(artUrl)}" alt="${escapeAttr(it.name)}">
+                    <img class="sk-art pet-art" src="${escapeAttr(artUrl)}" loading="lazy" decoding="async" alt="${escapeAttr(it.name)}">
                     <button type="button" class="sk-pose-btn pet-pose-btn" data-petid="${escapeAttr(it.id)}" title="Play Gimmick Demo">${poseLabel} ↻</button>
                   </div>
                   <div class="sk-title">
@@ -1636,7 +1638,7 @@ QF.UI = (() => {
         `;
       shopView.innerHTML = `
         <div class="shop-preview-bar">
-          <img class="sp-avatar" src="${prevF ? QF.Characters.getSpriteUrl(prevF.id, 'idle', false) : ''}" alt="${escapeAttr(prevF ? prevF.short : 'Hero')}">
+          <img class="sp-avatar" src="${prevF ? QF.Characters.getThumbUrl(QF.Characters.getSpriteUrl(prevF.id, 'idle', false)) : ''}" decoding="async" alt="${escapeAttr(prevF ? prevF.short : 'Hero')}">
           <div class="sp-meta">
             <b>LOADOUT PREVIEW (${escapeHtml(prevF ? prevF.short : 'HERO')})</b>
             <div class="sp-pills">
@@ -1935,7 +1937,7 @@ QF.UI = (() => {
       const hp = Math.round(baseHp * (isHeroic ? 1.30 : 1.0));
       return `
         <button type="button" class="boss-card ${idx === curIdx ? 'on' : ''}" data-bidx="${idx}" style="--bc:${b.color};--bglow:${b.glow}">
-          <span class="bc-art"><img src="${b.sprite}" alt="${escapeAttr(b.short)}"></span>
+          <span class="bc-art"><img src="${QF.Characters.getThumbUrl(b.sprite)}" onerror="this.onerror=null;this.src='${b.sprite}'" loading="lazy" decoding="async" alt="${escapeAttr(b.short)}"></span>
           <span class="bc-meta">
             <b>${b.icon} ${escapeHtml(b.short)}</b>
             <small>${escapeHtml(b.subject)} • ${hp} HP${isHeroic ? ' 🔥' : ''}</small>
@@ -4657,7 +4659,7 @@ QF.UI = (() => {
         ? `<span class="rb-room">CO-OP ROOM ${escapeHtml(QF.Net.getRoomCode() || '----')}</span><span class="rb-status ${QF.STATE.players[1 - (QF.getLocalSide ? QF.getLocalSide() : 0)].ready ? 'ok' : ''}">${QF.STATE.players[1 - (QF.getLocalSide ? QF.getLocalSide() : 0)].ready ? '✓ PARTNER READY' : 'PARTNER PICKING...'}</span>`
         : `<span class="rb-mu weak">👹 BOSS ${hp} HP</span>`;
       bar.innerHTML = `
-        <span class="rb-pic boss-rb-pic"><img src="${b.sprite}" alt="${escapeAttr(b.name)}" style="width:100%;height:100%;object-fit:contain"></span>
+        <span class="rb-pic boss-rb-pic"><img src="${QF.Characters.getThumbUrl(b.sprite)}" onerror="this.onerror=null;this.src='${b.sprite}'" decoding="async" alt="${escapeAttr(b.name)}" style="width:100%;height:100%;object-fit:contain"></span>
         <span class="rb-info"><b>RAID BOSS: ${escapeHtml(b.name)}</b><small>${escapeHtml(b.subject)} • CO-OP READY</small></span>
         <span class="rb-right">${rightInfo}</span>
       `;
