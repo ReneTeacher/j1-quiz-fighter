@@ -39,6 +39,9 @@
         <b id="deckChipText">All J1 Units • 358 Qs</b>
       </button>
       <div class="hdr-tools">
+        <button id="friendsBtn" class="btn small alt friends-chip" type="button" title="Friends &amp; Live Battle Invites">
+          👥 <span id="friendsOnlineNum">0</span><i id="friendsDot" class="rew-dot" style="display:none"></i>
+        </button>
         <button id="rewardsBtn" class="btn small alt rewards-chip" type="button" title="Daily Rewards, Missions &amp; Shop">
           🎁 <span id="rewardsCoinsNum">0</span><i id="rewardsDot" class="rew-dot" style="display:none"></i>
         </button>
@@ -64,6 +67,22 @@
       <button id="joinBlitzBannerBtn" class="btn small" type="button">JOIN BLITZ →</button>
     </div>
 
+    <!-- Incoming Honor of Kings Style Battle Invite Banner -->
+    <div id="fightInviteBanner" class="fight-invite-banner" style="display:none" role="dialog" aria-label="Battle Invite">
+      <div class="fib-main">
+        <div class="fib-head">
+          <span class="fib-badge">⚔️ BATTLE INVITE</span>
+          <span id="fibModeTag" class="fib-mode">1v1 VERSUS</span>
+        </div>
+        <div id="fibFromTxt" class="fib-from">Classmate invited you to duel!</div>
+        <div class="fib-timer"><i id="fibTimerFill"></i></div>
+      </div>
+      <div class="fib-actions">
+        <button id="fibAcceptBtn" class="btn small on" type="button">✓ ACCEPT &amp; FIGHT</button>
+        <button id="fibDeclineBtn" class="btn small alt" type="button">✕ DECLINE</button>
+      </div>
+    </div>
+
     <!-- =====================================================
          HOME LOBBY (WILD RIFT / HONOR OF KINGS MOBILE HUD)
          ===================================================== -->
@@ -77,6 +96,20 @@
             <div class="cw-legend" id="cwLegend">🏆 CLASS WAR: Loading live J1 scores...</div>
           </div>
         </div>
+
+        <!-- Honor of Kings Right-Rail Online Friends Invite Dock (Desktop) -->
+        <aside id="hubFriendsDock" class="hub-friends-dock" style="display:none" aria-label="Online Friends">
+          <div class="hfd-head">
+            <span class="hfd-title">👥 FRIENDS <em id="hfdOnlineCount">(0)</em></span>
+            <div class="hfd-tools">
+              <button id="hfdFindBtn" class="hfd-mini-btn" type="button" title="Find Classmates">+ FIND</button>
+              <button id="hfdAllBtn" class="hfd-mini-btn" type="button" title="Open Friends Panel">ALL →</button>
+            </div>
+          </div>
+          <div id="hfdList" class="hfd-list">
+            <div class="hfd-empty">Add classmates to invite them to instant battles!</div>
+          </div>
+        </aside>
 
         <!-- Full-Bleed Centerpiece Champion + Companion Pet Stage -->
         <div class="hub-hero-col wr-stage-center">
@@ -794,6 +827,10 @@ Player 6</textarea>
           <div id="onlineRoomCode" class="online-code">----</div>
           <div id="onlineStatusMsg" class="online-status">Waiting for rival...</div>
           <button id="copyInviteBtn" class="btn alt" type="button" style="display:none">📋 COPY INVITE LINK</button>
+          <div id="onlineWaitFriends" class="ow-friends-box" style="display:none">
+            <div class="owf-head">👥 INVITE ONLINE FRIENDS DIRECTLY TO THIS ROOM</div>
+            <div id="onlineWaitFriendsList" class="owf-list"></div>
+          </div>
           <div id="quickFallbackBox" class="quick-fallback-box" style="display:none">
             <span>No classmate online yet — want to practice Solo instead?</span>
             <button id="quickFallbackSoloBtn" class="btn small" type="button">🤖 PLAY SOLO INSTEAD</button>
@@ -1133,6 +1170,51 @@ Player 6</textarea>
             <button id="lbRefreshBtn" class="btn small alt" type="button">↻ REFRESH</button>
             <button id="lbTeacherBtn" class="btn small alt" type="button">🔒 TEACHER</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Honor of Kings Style Friends, Classmate Finder & Battle Invite Modal -->
+    <div id="friendsModal" class="overlay">
+      <div class="kb-card friends-card">
+        <div class="kb-head">
+          <span>👥 FRIENDS &amp; SQUAD INVITES</span>
+          <button id="friendsCloseBtn" class="btn small" type="button">✕</button>
+        </div>
+        <div class="friends-tabs" id="friendsTabsRow">
+          <button type="button" class="lb-tab on" data-ftab="friends">👥 FRIENDS <em id="ftabFriendsNum">0</em></button>
+          <button type="button" class="lb-tab" data-ftab="requests">📩 REQUESTS <em id="ftabReqNum">0</em></button>
+          <button type="button" class="lb-tab" data-ftab="find">🔍 FIND CLASSMATES</button>
+        </div>
+        <div id="friendsModeBar" class="friends-mode-bar">
+          <span class="fmb-lbl">INVITE FORMAT:</span>
+          <div class="seg compact" id="friendsInviteModeSeg">
+            <button type="button" class="on" data-fmode="1v1">⚔️ 1v1</button>
+            <button type="button" data-fmode="2v2">👥 2v2</button>
+            <button type="button" class="fmode-boss" data-fmode="boss">👹 BOSS RAID</button>
+          </div>
+          <span id="friendsPresenceNote" class="fmb-note">Tap INVITE on any online friend!</span>
+        </div>
+        <div id="friendsListView" class="friends-body"></div>
+        <div id="friendsRequestsView" class="friends-body" style="display:none"></div>
+        <div id="friendsFindView" class="friends-body" style="display:none">
+          <div class="ff-search-row">
+            <input id="friendSearchInput" type="text" maxlength="24" placeholder="Search classmate name or class no...">
+            <button id="friendSearchBtn" class="btn small" type="button">SEARCH</button>
+          </div>
+          <div class="ff-class-pills" id="friendClassFilterRow">
+            <button type="button" class="fc-pill on" data-fclass="all">ALL J1</button>
+            <button type="button" class="fc-pill" data-fclass="my_class">MY CLASS</button>
+            <button type="button" class="fc-pill" data-fclass="Junior 1A">1A</button>
+            <button type="button" class="fc-pill" data-fclass="Junior 1B">1B</button>
+            <button type="button" class="fc-pill" data-fclass="Junior 1C">1C</button>
+            <button type="button" class="fc-pill" data-fclass="Junior 1D">1D</button>
+            <button type="button" class="fc-pill" data-fclass="J1 Class 1">C1</button>
+            <button type="button" class="fc-pill" data-fclass="J1 Class 2">C2</button>
+            <button type="button" class="fc-pill" data-fclass="J1 Class 3">C3</button>
+            <button type="button" class="fc-pill" data-fclass="J1 Class 4">C4</button>
+          </div>
+          <div id="friendFindList" class="ff-results-list"></div>
         </div>
       </div>
     </div>

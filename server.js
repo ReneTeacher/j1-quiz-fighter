@@ -172,6 +172,7 @@ const MIME_TYPES = {
 
 const clients = new Set();
 const rooms = new Map();
+const activeInvites = new Map();
 let classroomFocus = null;
 let liveBlitz = null;
 const quickQueue = [];
@@ -1720,6 +1721,142 @@ function getAuthenticatedUser(msg, client) {
   return user;
 }
 
+function ensureUserSocial(user) {
+  if (!user || typeof user !== 'object') return user;
+  if (!Array.isArray(user.friends)) user.friends = [];
+  if (!Array.isArray(user.friendRequestsIn)) user.friendRequestsIn = [];
+  if (!Array.isArray(user.friendRequestsOut)) user.friendRequestsOut = [];
+  return user;
+}
+
+function getUserTitleName(user) {
+  if (!user) return 'Grammar Rookie';
+  const titleObj = SHOP_ITEMS.find(x => x.id === user.equippedTitle);
+  return titleObj ? titleObj.name : (user.role === 'teacher' ? 'Master Teacher' : 'Grammar Rookie');
+}
+
+function getUserPresence(userKey) {
+  if (!userKey) return { status: 'offline', roomCode: '' };
+  let status = 'offline';
+  let roomCode = '';
+  for (const c of clients) {
+    if (!c || c.closed || c.accountKey !== userKey) continue;
+    if (c.roomCode) {
+      const rm = rooms.get(c.roomCode);
+      if (rm && rm.host && rm.guest) {
+        return { status: 'in_battle', roomCode: c.roomCode };
+      }
+      if (status !== 'in_battle') {
+        status = 'in_lobby';
+        roomCode = c.roomCode;
+      }
+    } else if (status === 'offline') {
+      status = 'online';
+    }
+  }
+  return { status, roomCode };
+}
+
+function formatFriendCard(userKey, user) {
+  if (!user) return null;
+  const resolved = resolvePlayerClasses(user);
+  const pres = getUserPresence(userKey);
+  return {
+    key: userKey,
+    username: user.username,
+    role: user.role === 'teacher' ? 'teacher' : 'student',
+    classNo: user.role === 'teacher' ? '' : sanitizeClassNo(user.classNo),
+    className: user.role === 'teacher' ? 'Staff' : resolved.orig,
+    streamClass: user.role === 'teacher' ? 'Teacher' : resolved.stream,
+    level: Math.max(1, Number(user.level) || 1),
+    titleName: getUserTitleName(user),
+    status: pres.status,
+    roomCode: pres.roomCode
+  };
+}
+
+const PRESENCE_RANK = { online: 0, in_lobby: 1, in_battle: 2, offline: 3 };
+
+function buildFriendsPayload(userKey) {
+  const user = userKey ? accountsState.users[userKey] : null;
+  if (!user) return { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+  ensureUserSocial(user);
+  const friends = [];
+  for (const fk of user.friends) {
+    const fu = accountsState.users[fk];
+    if (!fu || fk === userKey) continue;
+    const card = formatFriendCard(fk, fu);
+    if (card) friends.push(card);
+  }
+  friends.sort((a, b) =>
+    (PRESENCE_RANK[a.status] - PRESENCE_RANK[b.status]) ||
+    (b.level - a.level) ||
+    String(a.username || '').localeCompare(String(b.username || ''))
+  );
+  const incoming = [];
+  for (const req of user.friendRequestsIn) {
+    if (!req || !req.fromKey) continue;
+    const fu = accountsState.users[req.fromKey];
+    if (!fu) continue;
+    const card = formatFriendCard(req.fromKey, fu);
+    if (card) incoming.push({ ...card, createdAt: Number(req.createdAt) || 0 });
+  }
+  const outgoing = [];
+  for (const req of user.friendRequestsOut) {
+    if (!req || !req.toKey) continue;
+    const fu = accountsState.users[req.toKey];
+    if (!fu) continue;
+    const card = formatFriendCard(req.toKey, fu);
+    if (card) outgoing.push({ ...card, createdAt: Number(req.createdAt) || 0 });
+  }
+  const onlineCount = friends.filter(f => f.status !== 'offline').length;
+  return {
+    friends,
+    incoming,
+    outgoing,
+    onlineCount,
+    pendingCount: incoming.length
+  };
+}
+
+function sendToUserSockets(userKey, payload) {
+  if (!userKey) return 0;
+  let count = 0;
+  for (const c of clients) {
+    if (c && !c.closed && c.accountKey === userKey) {
+      sendJson(c, payload);
+      count++;
+    }
+  }
+  return count;
+}
+
+function pushFriendsState(userKey) {
+  if (!userKey || !accountsState.users[userKey]) return;
+  const data = buildFriendsPayload(userKey);
+  sendToUserSockets(userKey, { t: 'friends_state', data });
+}
+
+function notifyFriendsPresence(userKey) {
+  if (!userKey) return;
+  const user = accountsState.users[userKey];
+  if (!user) return;
+  ensureUserSocial(user);
+  pushFriendsState(userKey);
+  for (const fk of user.friends) {
+    if (fk && fk !== userKey) pushFriendsState(fk);
+  }
+}
+
+function pruneActiveInvites() {
+  const now = Date.now();
+  for (const [id, inv] of activeInvites.entries()) {
+    if (!inv || inv.expiresAt <= now || !rooms.has(inv.code)) {
+      activeInvites.delete(id);
+    }
+  }
+}
+
 loadAccounts();
 
 function wsFrame(opcode, payloadBuf) {
@@ -1834,6 +1971,8 @@ function detachFromRoom(client, notifyPeer = true) {
   }
   rooms.delete(code);
   broadcastOpenRooms();
+  if (client.accountKey) notifyFriendsPresence(client.accountKey);
+  if (peer && peer.accountKey) notifyFriendsPresence(peer.accountKey);
 }
 
 function holdRoomSeat(client) {
@@ -1854,6 +1993,7 @@ function holdRoomSeat(client) {
   }
   client.roomCode = null;
   client.side = null;
+  const droppedKey = client.accountKey;
   if (room.host === client) {
     room.host = null;
     room.hostDisconnectedAt = Date.now();
@@ -1873,6 +2013,7 @@ function holdRoomSeat(client) {
     broadcastOpenRooms();
     return;
   }
+  if (droppedKey) notifyFriendsPresence(droppedKey);
   sendJson(peer, { t: 'peer_reconnecting', code, side: droppedSide === 1 ? 1 : 0, graceMs: 20000 });
   if (room.disconnectTimer) clearTimeout(room.disconnectTimer);
   room.disconnectTimer = setTimeout(() => {
@@ -1888,6 +2029,7 @@ function holdRoomSeat(client) {
     }
     rooms.delete(code);
     broadcastOpenRooms();
+    if (survivor && survivor.accountKey) notifyFriendsPresence(survivor.accountKey);
   }, 20000);
 }
 
@@ -1983,6 +2125,7 @@ function handleWsMessage(client, rawText) {
     client.accountKey = userKey;
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: true });
+    notifyFriendsPresence(userKey);
     return;
   }
 
@@ -2012,6 +2155,7 @@ function handleWsMessage(client, rawText) {
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
       sendJson(client, { t: 'auth_ok', token, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), isNew: false });
+      notifyFriendsPresence(TEACHER_KEY);
       return;
     }
     const userKey = rawName.toLowerCase();
@@ -2032,6 +2176,7 @@ function handleWsMessage(client, rawText) {
     client.accountKey = userKey;
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: false });
+    notifyFriendsPresence(userKey);
     return;
   }
 
@@ -2046,11 +2191,13 @@ function handleWsMessage(client, rawText) {
       const teacherToken = grantTeacherSessionToClient(client);
       saveAccounts();
       sendJson(client, { t: 'auth_ok', token: client.accountToken, teacherToken, storage: getStorageMode(), account: serializeAccount(tUser), resumed: true });
+      notifyFriendsPresence(TEACHER_KEY);
       return;
     }
     ensureDailyState(user);
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token: client.accountToken, account: serializeAccount(user), vault: buildAccountVault(user), resumed: true });
+    notifyFriendsPresence(client.accountKey);
     return;
   }
 
@@ -2125,6 +2272,7 @@ function handleWsMessage(client, rawText) {
     client.accountKey = userKey;
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), resumed: true, restored: true });
+    notifyFriendsPresence(userKey);
     return;
   }
 
@@ -2154,6 +2302,7 @@ function handleWsMessage(client, rawText) {
         client.accountKey = userKey;
         saveAccounts();
         sendJson(client, { t: 'auth_ok', token, account: serializeAccount(existing), vault: buildAccountVault(existing), isNew: false, restored: true });
+        notifyFriendsPresence(userKey);
       } else {
         sendJson(client, { t: 'auth_err', message: 'Account already exists — enter your original PIN or use Log In.' });
       }
@@ -2222,6 +2371,7 @@ function handleWsMessage(client, rawText) {
     client.accountKey = userKey;
     saveAccounts();
     sendJson(client, { t: 'auth_ok', token, account: serializeAccount(user), vault: buildAccountVault(user), isNew: false, restored: true });
+    notifyFriendsPresence(userKey);
     return;
   }
 
@@ -2235,10 +2385,12 @@ function handleWsMessage(client, rawText) {
       client.teacherToken = null;
       teacherCleared = true;
     }
+    const prevKey = client.accountKey;
     client.accountToken = null;
     client.accountKey = null;
     saveAccounts();
     sendJson(client, { t: 'auth_logged_out', teacherCleared });
+    if (prevKey) notifyFriendsPresence(prevKey);
     return;
   }
 
@@ -3310,6 +3462,367 @@ function handleWsMessage(client, rawText) {
     return;
   }
 
+  if (msg.t === 'get_friends') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'friends_state', data: { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 } });
+      return;
+    }
+    ensureUserSocial(user);
+    sendJson(client, { t: 'friends_state', data: buildFriendsPayload(client.accountKey) });
+    return;
+  }
+
+  if (msg.t === 'search_players') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'player_search_results', players: [] });
+      return;
+    }
+    ensureUserSocial(user);
+    const myKey = client.accountKey;
+    const myResolved = resolvePlayerClasses(user);
+    const q = String(msg.query || '').trim().toLowerCase();
+    const classFilter = String(msg.classFilter || 'all').trim();
+    const friendSet = new Set(user.friends);
+    const sentSet = new Set(user.friendRequestsOut.map(r => r && r.toKey).filter(Boolean));
+    const inSet = new Set(user.friendRequestsIn.map(r => r && r.fromKey).filter(Boolean));
+
+    const results = [];
+    for (const [uKey, u] of Object.entries(accountsState.users || {})) {
+      if (!u || uKey === myKey) continue;
+      if (u.role === 'teacher' && uKey === TEACHER_KEY && (!q || !String(u.username || '').toLowerCase().includes(q))) continue;
+      const card = formatFriendCard(uKey, u);
+      if (!card) continue;
+      if (classFilter === 'my_class' && user.role !== 'teacher') {
+        if (card.className !== myResolved.orig && card.streamClass !== myResolved.stream) continue;
+      } else if (classFilter !== 'all' && classFilter !== 'my_class') {
+        if (card.className !== classFilter && card.streamClass !== classFilter) continue;
+      }
+      if (q) {
+        const hay = `${card.username} ${card.className} ${card.streamClass} ${card.classNo}`.toLowerCase();
+        if (!hay.includes(q)) continue;
+      }
+      const relation = friendSet.has(uKey) ? 'friend' : inSet.has(uKey) ? 'incoming' : sentSet.has(uKey) ? 'sent' : 'none';
+      results.push({ ...card, relation });
+    }
+    results.sort((a, b) =>
+      (PRESENCE_RANK[a.status] - PRESENCE_RANK[b.status]) ||
+      (b.level - a.level) ||
+      String(a.username || '').localeCompare(String(b.username || ''))
+    );
+    sendJson(client, { t: 'player_search_results', players: results.slice(0, 30) });
+    return;
+  }
+
+  if (msg.t === 'friend_request') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Log in to add friends!' });
+      return;
+    }
+    const myKey = client.accountKey;
+    const targetKey = String(msg.targetKey || '').trim().toLowerCase();
+    if (!targetKey || targetKey === myKey) return;
+    const target = accountsState.users[targetKey];
+    if (!target) {
+      sendJson(client, { t: 'err', message: 'Player account not found.' });
+      return;
+    }
+    ensureUserSocial(user);
+    ensureUserSocial(target);
+    if (user.friends.includes(targetKey)) {
+      pushFriendsState(myKey);
+      return;
+    }
+    if (user.friends.length >= 60) {
+      sendJson(client, { t: 'err', message: 'Friends list is full (max 60).' });
+      return;
+    }
+    // Mutual auto-accept if target already sent caller a friend request
+    const mutualIdx = user.friendRequestsIn.findIndex(r => r && r.fromKey === targetKey);
+    if (mutualIdx !== -1) {
+      user.friendRequestsIn.splice(mutualIdx, 1);
+      target.friendRequestsOut = target.friendRequestsOut.filter(r => r && r.toKey !== myKey);
+      if (!user.friends.includes(targetKey)) user.friends.push(targetKey);
+      if (!target.friends.includes(myKey)) target.friends.push(myKey);
+      saveAccounts();
+      pushFriendsState(myKey);
+      pushFriendsState(targetKey);
+      sendToUserSockets(targetKey, { t: 'friend_accepted', byKey: myKey, byName: user.username });
+      sendToUserSockets(myKey, { t: 'friend_accepted', byKey: targetKey, byName: target.username });
+      return;
+    }
+    if (!user.friendRequestsOut.some(r => r && r.toKey === targetKey)) {
+      user.friendRequestsOut.unshift({ toKey: targetKey, createdAt: Date.now() });
+      user.friendRequestsOut = user.friendRequestsOut.slice(0, 40);
+    }
+    if (!target.friendRequestsIn.some(r => r && r.fromKey === myKey)) {
+      target.friendRequestsIn.unshift({ fromKey: myKey, createdAt: Date.now() });
+      target.friendRequestsIn = target.friendRequestsIn.slice(0, 40);
+    }
+    saveAccounts();
+    pushFriendsState(myKey);
+    pushFriendsState(targetKey);
+    const card = formatFriendCard(myKey, user);
+    sendToUserSockets(targetKey, {
+      t: 'friend_request_received',
+      fromKey: myKey,
+      fromName: user.username,
+      fromClass: card ? card.className : '',
+      fromLevel: card ? card.level : 1
+    });
+    return;
+  }
+
+  if (msg.t === 'friend_respond') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) return;
+    const myKey = client.accountKey;
+    const fromKey = String(msg.fromKey || '').trim().toLowerCase();
+    const accept = Boolean(msg.accept);
+    if (!fromKey || fromKey === myKey) return;
+    const fromUser = accountsState.users[fromKey];
+    ensureUserSocial(user);
+    user.friendRequestsIn = user.friendRequestsIn.filter(r => r && r.fromKey !== fromKey);
+    if (fromUser) {
+      ensureUserSocial(fromUser);
+      fromUser.friendRequestsOut = fromUser.friendRequestsOut.filter(r => r && r.toKey !== myKey);
+      if (accept) {
+        if (user.friends.length >= 60) {
+          sendJson(client, { t: 'err', message: 'Friends list is full (max 60).' });
+          return;
+        }
+        if (!user.friends.includes(fromKey)) user.friends.push(fromKey);
+        if (!fromUser.friends.includes(myKey)) fromUser.friends.push(myKey);
+      }
+    }
+    saveAccounts();
+    pushFriendsState(myKey);
+    if (fromUser) {
+      pushFriendsState(fromKey);
+      if (accept) sendToUserSockets(fromKey, { t: 'friend_accepted', byKey: myKey, byName: user.username });
+    }
+    return;
+  }
+
+  if (msg.t === 'friend_cancel') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) return;
+    const myKey = client.accountKey;
+    const targetKey = String(msg.targetKey || '').trim().toLowerCase();
+    ensureUserSocial(user);
+    user.friendRequestsOut = user.friendRequestsOut.filter(r => r && r.toKey !== targetKey);
+    const target = accountsState.users[targetKey];
+    if (target) {
+      ensureUserSocial(target);
+      target.friendRequestsIn = target.friendRequestsIn.filter(r => r && r.fromKey !== myKey);
+      pushFriendsState(targetKey);
+    }
+    saveAccounts();
+    pushFriendsState(myKey);
+    return;
+  }
+
+  if (msg.t === 'friend_remove') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) return;
+    const myKey = client.accountKey;
+    const targetKey = String(msg.targetKey || '').trim().toLowerCase();
+    ensureUserSocial(user);
+    user.friends = user.friends.filter(k => k !== targetKey);
+    const target = accountsState.users[targetKey];
+    if (target) {
+      ensureUserSocial(target);
+      target.friends = target.friends.filter(k => k !== myKey);
+      pushFriendsState(targetKey);
+    }
+    saveAccounts();
+    pushFriendsState(myKey);
+    return;
+  }
+
+  if (msg.t === 'invite_friend') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Log in to invite friends!' });
+      return;
+    }
+    pruneActiveInvites();
+    const myKey = client.accountKey;
+    const targetKey = String(msg.targetKey || '').trim().toLowerCase();
+    const target = accountsState.users[targetKey];
+    if (!target || targetKey === myKey) {
+      sendJson(client, { t: 'err', message: 'Friend account not found.' });
+      return;
+    }
+    ensureUserSocial(user);
+    if (user.role !== 'teacher' && !user.friends.includes(targetKey)) {
+      sendJson(client, { t: 'err', message: 'Add this player as a friend first to send direct invites!' });
+      return;
+    }
+    const pres = getUserPresence(targetKey);
+    if (pres.status === 'offline') {
+      sendJson(client, { t: 'err', message: `${target.username} is currently offline.` });
+      return;
+    }
+    if (pres.status === 'in_battle') {
+      sendJson(client, { t: 'err', message: `${target.username} is currently in a battle!` });
+      return;
+    }
+
+    const reqBossMode = Boolean(msg.bossMode);
+    const reqBossIdx = clampInt(msg.bossIndex, 0, 3);
+    const reqTeamMode = reqBossMode ? '1v1' : (msg.teamMode === '3v3' ? '3v3' : msg.teamMode === '2v2' ? '2v2' : '1v1');
+    const existingCode = String(msg.existingCode || '').trim().toUpperCase();
+
+    let code = '';
+    let room = existingCode ? rooms.get(existingCode) : null;
+    if (room && room.host === client && !room.guest && !room.guestToken) {
+      code = existingCode;
+    } else {
+      detachFromRoom(client, true);
+      client.playerName = cleanName(user.username, 'PLAYER 1');
+      client.teamMode = reqTeamMode;
+      client.bossMode = reqBossMode;
+      client.bossIndex = reqBossIdx;
+      code = makeRoomCode();
+      const hostToken = makeReconnectToken();
+      client.roomCode = code;
+      client.side = 0;
+      room = {
+        code,
+        host: client,
+        guest: null,
+        hostToken,
+        guestToken: '',
+        hostName: client.playerName,
+        guestName: '',
+        hostDisconnectedAt: 0,
+        guestDisconnectedAt: 0,
+        disconnectTimer: null,
+        pendingFor: { 0: [], 1: [] },
+        teamMode: reqTeamMode,
+        bossMode: reqBossMode,
+        bossIndex: reqBossIdx,
+        createdAt: Date.now()
+      };
+      rooms.set(code, room);
+      sendJson(client, { t: 'room_created', code, side: 0, reconnectToken: hostToken, bossMode: reqBossMode, bossIndex: reqBossIdx, online: clients.size });
+      broadcastOpenRooms();
+      notifyFriendsPresence(myKey);
+    }
+
+    const inviteId = crypto.randomBytes(6).toString('hex');
+    const fromCard = formatFriendCard(myKey, user);
+    const expiresAt = Date.now() + 30000;
+    const inv = {
+      id: inviteId,
+      inviteId,
+      code,
+      fromKey: myKey,
+      fromName: user.username,
+      fromClass: fromCard ? fromCard.className : '',
+      fromLevel: fromCard ? fromCard.level : 1,
+      fromTitle: fromCard ? fromCard.titleName : '',
+      toKey: targetKey,
+      teamMode: room.teamMode || reqTeamMode,
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0,
+      createdAt: Date.now(),
+      expiresAt
+    };
+    activeInvites.set(inviteId, inv);
+    sendJson(client, {
+      t: 'invite_sent',
+      inviteId,
+      code,
+      toKey: targetKey,
+      toName: target.username,
+      teamMode: inv.teamMode,
+      bossMode: inv.bossMode,
+      bossIndex: inv.bossIndex,
+      expiresAt
+    });
+    sendToUserSockets(targetKey, { t: 'battle_invite', ...inv });
+    return;
+  }
+
+  if (msg.t === 'respond_invite') {
+    const user = getAuthenticatedUser(msg, client);
+    if (!user) {
+      sendJson(client, { t: 'err', message: 'Log in to accept battle invites!' });
+      return;
+    }
+    pruneActiveInvites();
+    const myKey = client.accountKey;
+    const inviteId = String(msg.inviteId || '').trim();
+    const accept = Boolean(msg.accept);
+    const inv = activeInvites.get(inviteId);
+    if (!inv || inv.toKey !== myKey) {
+      sendJson(client, { t: 'invite_dismissed', inviteId });
+      if (accept) sendJson(client, { t: 'err', message: 'Invite expired or room closed.' });
+      return;
+    }
+    activeInvites.delete(inviteId);
+    sendToUserSockets(myKey, { t: 'invite_dismissed', inviteId });
+    if (!accept) {
+      sendToUserSockets(inv.fromKey, { t: 'invite_declined', inviteId, byKey: myKey, byName: user.username, code: inv.code });
+      return;
+    }
+    const room = rooms.get(inv.code);
+    if (!room || !room.host) {
+      sendJson(client, { t: 'err', message: 'Match room expired.' });
+      return;
+    }
+    if (room.guest || room.guestToken) {
+      sendJson(client, { t: 'err', message: `Room ${inv.code} is already full.` });
+      return;
+    }
+    if (room.host === client) return;
+    detachFromRoom(client, true);
+    client.playerName = cleanName(user.username, 'PLAYER 2');
+    client.roomCode = inv.code;
+    client.side = 1;
+    room.guest = client;
+    room.guestName = client.playerName;
+    if (!room.hostToken) room.hostToken = makeReconnectToken();
+    room.guestToken = makeReconnectToken();
+
+    sendJson(room.host, {
+      t: 'room_ready',
+      code: inv.code,
+      side: 0,
+      reconnectToken: room.hostToken,
+      hostName: room.host.playerName,
+      guestName: client.playerName,
+      hostAccountKey: room.host.accountKey || '',
+      guestAccountKey: myKey,
+      teamMode: room.teamMode,
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0,
+      quick: false
+    });
+    sendJson(client, {
+      t: 'room_ready',
+      code: inv.code,
+      side: 1,
+      reconnectToken: room.guestToken,
+      hostName: room.host.playerName,
+      guestName: client.playerName,
+      hostAccountKey: room.host.accountKey || '',
+      guestAccountKey: myKey,
+      teamMode: room.teamMode,
+      bossMode: Boolean(room.bossMode),
+      bossIndex: Number(room.bossIndex) || 0,
+      quick: false
+    });
+    broadcastOpenRooms();
+    if (room.host.accountKey) notifyFriendsPresence(room.host.accountKey);
+    notifyFriendsPresence(myKey);
+    return;
+  }
+
   if (msg.t === 'create_room') {
     detachFromRoom(client, true);
     client.playerName = cleanName(msg.name, 'PLAYER 1');
@@ -3339,6 +3852,7 @@ function handleWsMessage(client, rawText) {
     });
     sendJson(client, { t: 'room_created', code, side: 0, reconnectToken: hostToken, bossMode: client.bossMode, bossIndex: client.bossIndex, online: clients.size });
     broadcastOpenRooms();
+    if (client.accountKey) notifyFriendsPresence(client.accountKey);
     return;
   }
 
@@ -3370,6 +3884,8 @@ function handleWsMessage(client, rawText) {
       reconnectToken: room.hostToken,
       hostName: room.host.playerName,
       guestName: client.playerName,
+      hostAccountKey: room.host.accountKey || '',
+      guestAccountKey: client.accountKey || '',
       teamMode: room.teamMode,
       bossMode: Boolean(room.bossMode),
       bossIndex: Number(room.bossIndex) || 0,
@@ -3382,12 +3898,16 @@ function handleWsMessage(client, rawText) {
       reconnectToken: room.guestToken,
       hostName: room.host.playerName,
       guestName: client.playerName,
+      hostAccountKey: room.host.accountKey || '',
+      guestAccountKey: client.accountKey || '',
       teamMode: room.teamMode,
       bossMode: Boolean(room.bossMode),
       bossIndex: Number(room.bossIndex) || 0,
       quick: false
     });
     broadcastOpenRooms();
+    if (room.host.accountKey) notifyFriendsPresence(room.host.accountKey);
+    if (client.accountKey) notifyFriendsPresence(client.accountKey);
     return;
   }
 
@@ -3441,6 +3961,8 @@ function handleWsMessage(client, rawText) {
       reconnectToken: hostToken,
       hostName: host.playerName,
       guestName: client.playerName,
+      hostAccountKey: host.accountKey || '',
+      guestAccountKey: client.accountKey || '',
       teamMode: host.bossMode ? '1v1' : host.teamMode,
       bossMode: Boolean(host.bossMode),
       bossIndex: Number(host.bossIndex) || 0,
@@ -3453,11 +3975,15 @@ function handleWsMessage(client, rawText) {
       reconnectToken: guestToken,
       hostName: host.playerName,
       guestName: client.playerName,
+      hostAccountKey: host.accountKey || '',
+      guestAccountKey: client.accountKey || '',
       teamMode: host.bossMode ? '1v1' : host.teamMode,
       bossMode: Boolean(host.bossMode),
       bossIndex: Number(host.bossIndex) || 0,
       quick: true
     });
+    if (host.accountKey) notifyFriendsPresence(host.accountKey);
+    if (client.accountKey) notifyFriendsPresence(client.accountKey);
     return;
   }
 
@@ -3615,8 +4141,10 @@ function attachWebSocket(req, socket, head) {
     client.fragChunks = [];
     client.fragOpcode = 0;
     client.fragSize = 0;
+    const prevKey = client.accountKey;
     clients.delete(client);
     holdRoomSeat(client);
+    if (prevKey) notifyFriendsPresence(prevKey);
     broadcastStats();
   }
 

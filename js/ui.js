@@ -962,6 +962,7 @@ QF.UI = (() => {
     syncAccountModalState();
     syncClassroomControls();
     syncRevengeButton();
+    if (typeof syncFriendsUI === 'function') syncFriendsUI();
   }
 
   let accModalMode = 'register';
@@ -1968,6 +1969,12 @@ QF.UI = (() => {
       return totalCorrect >= Math.max(1, Number(u.grammarTarget) || 10) && passed;
     });
     const readyHeroFighter = readyHero ? (QF.FIGHTERS || []).find(x => x.id === readyHero.fighterId) : null;
+    const lastOpp = (QF.Net && QF.Net.getLastOpponent) ? QF.Net.getLastOpponent() : { key: '', name: '' };
+    const fState = (QF.Net && QF.Net.getFriendsState) ? QF.Net.getFriendsState() : { friends: [], outgoing: [] };
+    const alreadyFriendOrSent = !lastOpp.key || lastOpp.key === String(acc.username || '').toLowerCase()
+      || (fState.friends || []).some(f => f.key === lastOpp.key)
+      || (fState.outgoing || []).some(f => f.key === lastOpp.key);
+    const canAddRival = Boolean(lastOpp.key && !acc.isTeacher && !alreadyFriendOrSent && QF.STATE.settings.playMode === 'online');
     box.style.display = 'flex';
     box.innerHTML = `
       <div class="rr-left">
@@ -1984,10 +1991,20 @@ QF.UI = (() => {
         ${d && d.luckyCatBonus > 0 ? `<span class="rr-rate">🐱 +${d.luckyCatBonus} Lucky Cat</span>` : ''}
         ${d && d.levelsGained > 0 ? `<span class="rr-lvlup">🎉 LEVEL UP! (+${d.levelBonusCoins || 40} 🪙)</span>` : ''}
         ${d && typeof d.ratePct === 'number' ? `<span class="rr-rate">${d.ratePct === 100 ? `⚡ 100% COINS (${d.dailyMatches || 1}/5)` : d.ratePct === 50 ? `⏳ 50% COINS (${d.dailyMatches || 6}/10 · XP 100%)` : '🌙 20% COINS (XP 100%)'}</span>` : ''}
+        ${canAddRival ? `<button type="button" class="btn small alt rr-add-friend-btn" data-fkey="${escapeAttr(lastOpp.key)}">👥 + ADD ${escapeHtml((lastOpp.name || 'RIVAL').slice(0, 12))}</button>` : ''}
         ${readyHero && readyHeroFighter ? `<button type="button" class="btn small on rr-hero-btn" data-heroid="${escapeAttr(readyHero.fighterId)}">🔓 UNLOCK ${escapeHtml(readyHeroFighter.short)} FREE!</button>` : ''}
         ${readyCount > 0 ? `<button type="button" class="btn small rr-claim-btn">🎁 CLAIM ${readyCount} MISSION${readyCount > 1 ? 'S' : ''}!</button>` : `<button type="button" class="btn small alt rr-open-btn">🎁 REWARDS &amp; SHOP (🪙 ${acc.coins || 0})</button>`}
       </div>
     `;
+    const addRivalBtn = box.querySelector('.rr-add-friend-btn[data-fkey]');
+    if (addRivalBtn) {
+      onTap(addRivalBtn, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.sendFriendRequest) QF.Net.sendFriendRequest(addRivalBtn.dataset.fkey);
+        addRivalBtn.textContent = '✓ REQUEST SENT!';
+        addRivalBtn.disabled = true;
+      });
+    }
     const heroBtn = box.querySelector('.rr-hero-btn[data-heroid]');
     if (heroBtn) {
       onTap(heroBtn, () => {
@@ -2424,12 +2441,12 @@ QF.UI = (() => {
     };
 
     const closeAllModals = () => {
-      ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal', 'kbModal'].forEach(id => {
+      ['leaderboardModal', 'rewardsModal', 'friendsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal', 'kbModal'].forEach(id => {
         dismissModalEl($(id));
       });
     };
 
-    ['leaderboardModal', 'rewardsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal'].forEach(id => {
+    ['leaderboardModal', 'rewardsModal', 'friendsModal', 'settingsModal', 'onlineModal', 'pasteModal', 'kothModal', 'profileModal', 'guideModal', 'cheatSheetModal', 'blitzModal'].forEach(id => {
       const m = $(id);
       if (!m) return;
       m.addEventListener('pointerdown', e => {
@@ -2563,7 +2580,7 @@ QF.UI = (() => {
 
     window.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
-        const order = ['pasteModal', 'kbModal', 'blitzModal', 'cheatSheetModal', 'guideModal', 'settingsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
+        const order = ['pasteModal', 'kbModal', 'blitzModal', 'cheatSheetModal', 'guideModal', 'settingsModal', 'friendsModal', 'rewardsModal', 'onlineModal', 'leaderboardModal', 'profileModal'];
         for (const id of order) {
           if (dismissModalEl($(id))) {
             QF.Audio.blip();
@@ -4037,6 +4054,7 @@ QF.UI = (() => {
         renderHubHero();
         if (QF.Net.requestLeaderboard) QF.Net.requestLeaderboard();
         if (QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
+        if (QF.Net.requestFriends) QF.Net.requestFriends();
         $('profileModal')?.classList.remove('show');
         if ($('profileWelcome')) $('profileWelcome').style.display = 'none';
         if ($('profileErr')) $('profileErr').style.display = 'none';
@@ -4159,6 +4177,31 @@ QF.UI = (() => {
         syncTeacherModalUI();
       } else if (evt.t === 'world_boss_state') {
         renderWorldBossCard(evt.data);
+      } else if (evt.t === 'friends_state') {
+        syncFriendsUI();
+      } else if (evt.t === 'player_search_results') {
+        if ($('friendsModal')?.classList.contains('show') && activeFriendsTab === 'find') {
+          renderFriendsFindResults(evt.players || []);
+        }
+      } else if (evt.t === 'friend_request_received') {
+        QF.Audio.blip();
+        showTipToast(`📩 Friend request from ${evt.fromName || 'classmate'}!`);
+        syncFriendsUI();
+      } else if (evt.t === 'friend_accepted') {
+        QF.Audio.select();
+        showTipToast(`🤝 ${evt.byName || 'Classmate'} accepted your friend request!`);
+        syncFriendsUI();
+      } else if (evt.t === 'battle_invite') {
+        showBattleInviteBanner(evt);
+      } else if (evt.t === 'invite_sent') {
+        $('friendsModal')?.classList.remove('show');
+        showTipToast(`📨 Battle invite sent to ${evt.toName || 'friend'}!`);
+      } else if (evt.t === 'invite_declined') {
+        showTipToast(`⚠ ${evt.byName || 'Friend'} declined your battle invite.`);
+      } else if (evt.t === 'invite_dismissed') {
+        if (!pendingBattleInvite || pendingBattleInvite.inviteId === evt.inviteId) {
+          dismissBattleInviteBanner();
+        }
       } else if (evt.t === 'teacher_auth_ok') {
         syncTeacherModalUI();
         renderWorldBossCard();
@@ -4258,6 +4301,9 @@ QF.UI = (() => {
           $('rmNotice').style.display = 'block';
         }
         clearQuickFallbackTimer();
+        if (!$('onlineModal')?.classList.contains('show')) {
+          showTipToast('⚠ ' + (evt.message || 'Action failed.'));
+        }
         const warn = $('onlineWarn');
         if (warn) {
           warn.style.display = 'block';
@@ -4271,7 +4317,9 @@ QF.UI = (() => {
         if ($('onlineWaitBox')) $('onlineWaitBox').style.display = 'flex';
         if ($('onlineRoomCode')) $('onlineRoomCode').textContent = evt.code;
         if ($('copyInviteBtn')) $('copyInviteBtn').style.display = '';
-        if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Send this code or invite link in the group! Waiting for rival...';
+        if ($('onlineStatusMsg')) $('onlineStatusMsg').textContent = 'Send this code or invite a friend below! Waiting for rival...';
+        renderOnlineWaitFriends(evt.code);
+        syncFriendsUI();
       } else if (evt.t === 'queued') {
         clearQuickFallbackTimer();
         if ($('onlineForm')) $('onlineForm').style.display = 'none';
@@ -4289,6 +4337,8 @@ QF.UI = (() => {
       } else if (evt.t === 'room_ready') {
         clearQuickFallbackTimer();
         clearVsGuestFallback();
+        dismissBattleInviteBanner();
+        $('friendsModal')?.classList.remove('show');
         guestPickedInLobby = false;
         $('onlineModal')?.classList.remove('show');
         QF.STATE.settings.playMode = 'online';
@@ -4456,6 +4506,414 @@ QF.UI = (() => {
       renderSelectScreen();
       showScreen('select');
     });
+    initFriendsUI();
+  }
+
+  let activeFriendsTab = 'friends';
+  let activeInviteFormat = '1v1';
+  let activeFriendClassFilter = 'all';
+  let friendSearchTimer = null;
+  let removeConfirmKey = '';
+  let removeConfirmTimer = null;
+  let pendingBattleInvite = null;
+  let inviteBannerTimer = null;
+
+  function formatPresenceLabel(status) {
+    if (status === 'online') return 'ONLINE';
+    if (status === 'in_lobby') return 'IN LOBBY';
+    if (status === 'in_battle') return 'IN BATTLE';
+    return 'OFFLINE';
+  }
+
+  function sendQuickFriendInvite(targetKey, modeChoice = '1v1', existingCode = '') {
+    if (!requireAccountUnlocked() || !targetKey) return;
+    if (!QF.Net || !QF.Net.inviteFriend) return;
+    QF.Audio.unlock();
+    QF.Audio.select();
+    const isBoss = modeChoice === 'boss';
+    const teamMode = modeChoice === '2v2' ? '2v2' : (modeChoice === '3v3' ? '3v3' : '1v1');
+    QF.Net.inviteFriend(targetKey, {
+      teamMode,
+      bossMode: isBoss,
+      bossIndex: Number(QF.STATE.settings.bossIndex) || 0,
+      existingCode
+    });
+  }
+
+  function syncFriendsUI() {
+    const loggedIn = Boolean(QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn());
+    const fState = (QF.Net && QF.Net.getFriendsState) ? QF.Net.getFriendsState() : { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+    if ($('friendsOnlineNum')) $('friendsOnlineNum').textContent = loggedIn ? String(fState.onlineCount || 0) : '0';
+    if ($('friendsDot')) $('friendsDot').style.display = (loggedIn && (fState.pendingCount || 0) > 0) ? 'block' : 'none';
+    if ($('ftabFriendsNum')) $('ftabFriendsNum').textContent = String((fState.friends || []).length);
+    if ($('ftabReqNum')) $('ftabReqNum').textContent = String(fState.pendingCount || 0);
+    renderHubFriendsDock(fState, loggedIn);
+    if ($('onlineWaitBox') && $('onlineWaitBox').style.display !== 'none' && QF.Net && QF.Net.getRoomCode) {
+      renderOnlineWaitFriends(QF.Net.getRoomCode());
+    }
+    if ($('friendsModal')?.classList.contains('show')) {
+      renderFriendsModal();
+    }
+  }
+
+  function renderHubFriendsDock(fState, loggedIn) {
+    const dock = $('hubFriendsDock');
+    const listEl = $('hfdList');
+    if (!dock || !listEl) return;
+    if (!loggedIn || (QF.STATE && QF.STATE.screen === 'battle')) {
+      dock.style.display = 'none';
+      return;
+    }
+    dock.style.display = 'flex';
+    const friends = Array.isArray(fState.friends) ? fState.friends : [];
+    const reqCnt = Number(fState.pendingCount) || 0;
+    if ($('hfdOnlineCount')) {
+      $('hfdOnlineCount').textContent = reqCnt > 0 ? `(${fState.onlineCount || 0} ON · ${reqCnt} NEW!)` : `(${fState.onlineCount || 0} ON)`;
+    }
+    if (!friends.length) {
+      listEl.innerHTML = `<div class="hfd-empty">${reqCnt > 0 ? `📩 ${reqCnt} pending friend request! Tap ALL →` : 'Tap + FIND to add J1 friends!'}</div>`;
+      return;
+    }
+    listEl.innerHTML = friends.slice(0, 6).map(fr => {
+      const canInvite = fr.status === 'online' || fr.status === 'in_lobby';
+      return `
+        <div class="hfd-row ${canInvite ? 'is-online' : ''}">
+          <span class="f-dot ${escapeAttr(fr.status || 'offline')}"></span>
+          <div class="hfd-meta">
+            <b>${escapeHtml(fr.username)}</b>
+            <small>${escapeHtml(fr.className || '')} • ${formatPresenceLabel(fr.status)}</small>
+          </div>
+          <div class="hfd-acts">
+            ${canInvite
+              ? `<button type="button" class="hfd-inv-btn" data-invkey="${escapeAttr(fr.key)}" data-invmode="1v1" title="Invite to 1v1 Duel">⚔️</button>
+                 <button type="button" class="hfd-inv-btn boss" data-invkey="${escapeAttr(fr.key)}" data-invmode="boss" title="Invite to Co-op Boss Raid">👹</button>`
+              : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+    listEl.querySelectorAll('.hfd-inv-btn[data-invkey]').forEach(btn => {
+      onTap(btn, () => sendQuickFriendInvite(btn.dataset.invkey, btn.dataset.invmode || '1v1'));
+    });
+  }
+
+  function renderOnlineWaitFriends(roomCode) {
+    const box = $('onlineWaitFriends');
+    const listEl = $('onlineWaitFriendsList');
+    if (!box || !listEl) return;
+    const fState = (QF.Net && QF.Net.getFriendsState) ? QF.Net.getFriendsState() : { friends: [] };
+    const onlineFriends = (fState.friends || []).filter(f => f.status === 'online' || f.status === 'in_lobby').slice(0, 6);
+    if (!onlineFriends.length || !roomCode || roomCode === '⚡ MATCH') {
+      box.style.display = 'none';
+      return;
+    }
+    box.style.display = 'flex';
+    listEl.innerHTML = onlineFriends.map(fr => `
+      <button type="button" class="owf-chip" data-invkey="${escapeAttr(fr.key)}">
+        <span class="f-dot ${escapeAttr(fr.status)}"></span>
+        <span>${escapeHtml(fr.username)}</span>
+        <em>📨 INVITE</em>
+      </button>
+    `).join('');
+    listEl.querySelectorAll('.owf-chip[data-invkey]').forEach(btn => {
+      onTap(btn, () => {
+        const isBoss = Boolean(QF.STATE.settings.bossMode);
+        const modeChoice = isBoss ? 'boss' : (QF.STATE.settings.teamMode || '1v1');
+        sendQuickFriendInvite(btn.dataset.invkey, modeChoice, roomCode);
+        btn.innerHTML = `<span>✓ SENT!</span>`;
+      });
+    });
+  }
+
+  function dismissBattleInviteBanner() {
+    clearInterval(inviteBannerTimer);
+    inviteBannerTimer = null;
+    pendingBattleInvite = null;
+    if ($('fightInviteBanner')) $('fightInviteBanner').style.display = 'none';
+  }
+
+  function showBattleInviteBanner(inv) {
+    const banner = $('fightInviteBanner');
+    if (!banner || !inv || !inv.inviteId) return;
+    if (QF.STATE && QF.STATE.screen === 'battle') return;
+    const expiresAt = Number(inv.expiresAt) || (Date.now() + 28000);
+    const totalMs = Math.max(5000, expiresAt - Date.now());
+    pendingBattleInvite = { ...inv, expiresAt, totalMs };
+    const modeLabel = inv.bossMode ? '👹 CO-OP BOSS RAID' : `${String(inv.teamMode || '1v1').toUpperCase()} VERSUS`;
+    if ($('fibModeTag')) $('fibModeTag').textContent = modeLabel;
+    if ($('fibFromTxt')) {
+      $('fibFromTxt').textContent = `${inv.fromName || 'Classmate'} (${inv.fromClass || 'J1'} • LV.${inv.fromLevel || 1}) challenges you!`;
+    }
+    if ($('fibTimerFill')) $('fibTimerFill').style.width = '100%';
+    banner.style.display = 'flex';
+    if (QF.Audio && QF.Audio.readyChime) QF.Audio.readyChime(false);
+    clearInterval(inviteBannerTimer);
+    inviteBannerTimer = setInterval(() => {
+      if (!pendingBattleInvite) { dismissBattleInviteBanner(); return; }
+      if (QF.STATE && QF.STATE.screen === 'battle') { dismissBattleInviteBanner(); return; }
+      const rem = pendingBattleInvite.expiresAt - Date.now();
+      if (rem <= 0) {
+        dismissBattleInviteBanner();
+        return;
+      }
+      if ($('fibTimerFill')) {
+        $('fibTimerFill').style.width = `${Math.max(0, Math.min(100, (rem / pendingBattleInvite.totalMs) * 100))}%`;
+      }
+    }, 200);
+  }
+
+  function openFriendsModal(tab = 'friends') {
+    if (!requireAccountUnlocked()) return;
+    activeFriendsTab = tab;
+    if (QF.Net && QF.Net.connect) QF.Net.connect();
+    if (QF.Net && QF.Net.requestFriends) QF.Net.requestFriends();
+    if (tab === 'find' && QF.Net && QF.Net.searchPlayers) {
+      QF.Net.searchPlayers($('friendSearchInput')?.value || '', activeFriendClassFilter);
+    }
+    $('friendsModal')?.classList.add('show');
+    renderFriendsModal();
+  }
+
+  function renderFriendsModal() {
+    const fState = (QF.Net && QF.Net.getFriendsState) ? QF.Net.getFriendsState() : { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+    if ($('ftabFriendsNum')) $('ftabFriendsNum').textContent = String((fState.friends || []).length);
+    if ($('ftabReqNum')) $('ftabReqNum').textContent = String(fState.pendingCount || 0);
+    if ($('friendsTabsRow')) {
+      $('friendsTabsRow').querySelectorAll('button[data-ftab]').forEach(b => {
+        b.classList.toggle('on', b.dataset.ftab === activeFriendsTab);
+      });
+    }
+    if ($('friendsModeBar')) $('friendsModeBar').style.display = activeFriendsTab === 'friends' ? 'flex' : 'none';
+    if ($('friendsListView')) $('friendsListView').style.display = activeFriendsTab === 'friends' ? 'flex' : 'none';
+    if ($('friendsRequestsView')) $('friendsRequestsView').style.display = activeFriendsTab === 'requests' ? 'flex' : 'none';
+    if ($('friendsFindView')) $('friendsFindView').style.display = activeFriendsTab === 'find' ? 'flex' : 'none';
+
+    if (activeFriendsTab === 'friends') {
+      const box = $('friendsListView');
+      if (!box) return;
+      const friends = fState.friends || [];
+      if (!friends.length) {
+        box.innerHTML = `<div class="lb-empty" style="padding:18px">No friends added yet! Switch to <b>🔍 FIND CLASSMATES</b> to add your J1 friends and duel live!</div>`;
+        return;
+      }
+      box.innerHTML = friends.map(fr => {
+        const canInv = fr.status === 'online' || fr.status === 'in_lobby';
+        const isConfirm = removeConfirmKey === fr.key;
+        return `
+          <div class="fr-row ${canInv ? 'is-online' : ''}">
+            <div class="fr-left">
+              <span class="f-dot ${escapeAttr(fr.status || 'offline')}"></span>
+              <span class="fr-lv">LV.${fr.level || 1}</span>
+              <div class="fr-info">
+                <b>${escapeHtml(fr.username)}</b>
+                <small>${escapeHtml(fr.className || '')}${fr.classNo ? ` #${escapeHtml(fr.classNo)}` : ''} • ${escapeHtml(fr.streamClass || '')}</small>
+              </div>
+            </div>
+            <span class="fr-status-pill ${escapeAttr(fr.status || 'offline')}">${formatPresenceLabel(fr.status)}</span>
+            <div class="fr-actions">
+              ${canInv
+                ? `<button type="button" class="btn small on fr-inv-btn" data-fkey="${escapeAttr(fr.key)}">⚔️ INVITE</button>`
+                : ''}
+              <button type="button" class="btn small alt fr-rm-btn ${isConfirm ? 'lb-danger' : ''}" data-fkey="${escapeAttr(fr.key)}" title="Remove Friend">${isConfirm ? 'CONFIRM ✕' : '✕'}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.querySelectorAll('.fr-inv-btn[data-fkey]').forEach(btn => {
+        onTap(btn, () => sendQuickFriendInvite(btn.dataset.fkey, activeInviteFormat));
+      });
+      box.querySelectorAll('.fr-rm-btn[data-fkey]').forEach(btn => {
+        onTap(btn, () => {
+          const fk = btn.dataset.fkey;
+          if (removeConfirmKey === fk) {
+            clearTimeout(removeConfirmTimer);
+            removeConfirmKey = '';
+            QF.Audio.blip();
+            if (QF.Net && QF.Net.removeFriend) QF.Net.removeFriend(fk);
+          } else {
+            removeConfirmKey = fk;
+            clearTimeout(removeConfirmTimer);
+            removeConfirmTimer = setTimeout(() => { removeConfirmKey = ''; if (activeFriendsTab === 'friends') renderFriendsModal(); }, 3000);
+            renderFriendsModal();
+          }
+        });
+      });
+    } else if (activeFriendsTab === 'requests') {
+      const box = $('friendsRequestsView');
+      if (!box) return;
+      const inc = fState.incoming || [];
+      const out = fState.outgoing || [];
+      if (!inc.length && !out.length) {
+        box.innerHTML = `<div class="lb-empty" style="padding:18px">No pending friend requests right now!</div>`;
+        return;
+      }
+      box.innerHTML = `
+        ${inc.length ? `<div class="fr-section-lbl">📩 INCOMING REQUESTS (${inc.length})</div>` : ''}
+        ${inc.map(r => `
+          <div class="fr-row is-online">
+            <div class="fr-left">
+              <span class="f-dot ${escapeAttr(r.status || 'offline')}"></span>
+              <span class="fr-lv">LV.${r.level || 1}</span>
+              <div class="fr-info">
+                <b>${escapeHtml(r.username)}</b>
+                <small>${escapeHtml(r.className || '')}${r.classNo ? ` #${escapeHtml(r.classNo)}` : ''} • ${escapeHtml(r.streamClass || '')}</small>
+              </div>
+            </div>
+            <div class="fr-actions">
+              <button type="button" class="btn small on fr-acc-btn" data-fkey="${escapeAttr(r.key)}">✓ ACCEPT</button>
+              <button type="button" class="btn small alt fr-dec-btn" data-fkey="${escapeAttr(r.key)}">✕</button>
+            </div>
+          </div>
+        `).join('')}
+        ${out.length ? `<div class="fr-section-lbl">⏳ SENT REQUESTS (${out.length})</div>` : ''}
+        ${out.map(r => `
+          <div class="fr-row">
+            <div class="fr-left">
+              <span class="f-dot ${escapeAttr(r.status || 'offline')}"></span>
+              <span class="fr-lv">LV.${r.level || 1}</span>
+              <div class="fr-info">
+                <b>${escapeHtml(r.username)}</b>
+                <small>${escapeHtml(r.className || '')}${r.classNo ? ` #${escapeHtml(r.classNo)}` : ''} • Pending acceptance</small>
+              </div>
+            </div>
+            <div class="fr-actions">
+              <button type="button" class="btn small alt fr-can-btn" data-fkey="${escapeAttr(r.key)}">CANCEL</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+      box.querySelectorAll('.fr-acc-btn[data-fkey]').forEach(b => {
+        onTap(b, () => { QF.Audio.select(); if (QF.Net && QF.Net.respondFriendRequest) QF.Net.respondFriendRequest(b.dataset.fkey, true); });
+      });
+      box.querySelectorAll('.fr-dec-btn[data-fkey]').forEach(b => {
+        onTap(b, () => { QF.Audio.blip(); if (QF.Net && QF.Net.respondFriendRequest) QF.Net.respondFriendRequest(b.dataset.fkey, false); });
+      });
+      box.querySelectorAll('.fr-can-btn[data-fkey]').forEach(b => {
+        onTap(b, () => { QF.Audio.blip(); if (QF.Net && QF.Net.cancelFriendRequest) QF.Net.cancelFriendRequest(b.dataset.fkey); });
+      });
+    } else if (activeFriendsTab === 'find') {
+      const cached = (QF.Net && QF.Net.getPlayerSearchResults) ? QF.Net.getPlayerSearchResults() : [];
+      renderFriendsFindResults(cached);
+    }
+  }
+
+  function renderFriendsFindResults(players) {
+    const list = $('friendFindList');
+    if (!list) return;
+    const arr = Array.isArray(players) ? players : [];
+    if (!arr.length) {
+      list.innerHTML = `<div class="lb-empty" style="padding:16px">No classmates found matching your filter. Try selecting <b>ALL J1</b> or another name!</div>`;
+      return;
+    }
+    list.innerHTML = arr.map(p => {
+      let actHtml = `<button type="button" class="btn small on ff-add-btn" data-fkey="${escapeAttr(p.key)}">+ ADD</button>`;
+      if (p.relation === 'friend') actHtml = `<span class="fr-status-pill online">✓ FRIEND</span>`;
+      else if (p.relation === 'sent') actHtml = `<span class="fr-status-pill">⏳ SENT</span>`;
+      else if (p.relation === 'incoming') actHtml = `<button type="button" class="btn small on ff-acc-btn" data-fkey="${escapeAttr(p.key)}">✓ ACCEPT</button>`;
+      return `
+        <div class="fr-row ${p.status === 'online' || p.status === 'in_lobby' ? 'is-online' : ''}">
+          <div class="fr-left">
+            <span class="f-dot ${escapeAttr(p.status || 'offline')}"></span>
+            <span class="fr-lv">LV.${p.level || 1}</span>
+            <div class="fr-info">
+              <b>${escapeHtml(p.username)}</b>
+              <small>${escapeHtml(p.className || '')}${p.classNo ? ` #${escapeHtml(p.classNo)}` : ''} • ${formatPresenceLabel(p.status)}</small>
+            </div>
+          </div>
+          <div class="fr-actions">${actHtml}</div>
+        </div>
+      `;
+    }).join('');
+    list.querySelectorAll('.ff-add-btn[data-fkey]').forEach(b => {
+      onTap(b, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.sendFriendRequest) QF.Net.sendFriendRequest(b.dataset.fkey);
+        b.textContent = '⏳ SENT';
+        b.classList.remove('on');
+        b.classList.add('alt');
+        b.disabled = true;
+      });
+    });
+    list.querySelectorAll('.ff-acc-btn[data-fkey]').forEach(b => {
+      onTap(b, () => {
+        QF.Audio.select();
+        if (QF.Net && QF.Net.respondFriendRequest) QF.Net.respondFriendRequest(b.dataset.fkey, true);
+      });
+    });
+  }
+
+  function initFriendsUI() {
+    if ($('friendsBtn')) onTap($('friendsBtn'), () => { QF.Audio.blip(); openFriendsModal('friends'); });
+    if ($('hfdFindBtn')) onTap($('hfdFindBtn'), () => { QF.Audio.blip(); openFriendsModal('find'); });
+    if ($('hfdAllBtn')) onTap($('hfdAllBtn'), () => { QF.Audio.blip(); openFriendsModal('friends'); });
+    if ($('friendsCloseBtn')) onTap($('friendsCloseBtn'), () => { QF.Audio.blip(); $('friendsModal')?.classList.remove('show'); });
+    if ($('friendsTabsRow')) {
+      $('friendsTabsRow').querySelectorAll('button[data-ftab]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          activeFriendsTab = btn.dataset.ftab || 'friends';
+          if (activeFriendsTab === 'find' && QF.Net && QF.Net.searchPlayers) {
+            QF.Net.searchPlayers($('friendSearchInput')?.value || '', activeFriendClassFilter);
+          }
+          renderFriendsModal();
+        });
+      });
+    }
+    if ($('friendsInviteModeSeg')) {
+      $('friendsInviteModeSeg').querySelectorAll('button[data-fmode]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          activeInviteFormat = btn.dataset.fmode || '1v1';
+          $('friendsInviteModeSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+        });
+      });
+    }
+    if ($('friendClassFilterRow')) {
+      $('friendClassFilterRow').querySelectorAll('button[data-fclass]').forEach(btn => {
+        onTap(btn, () => {
+          QF.Audio.blip();
+          activeFriendClassFilter = btn.dataset.fclass || 'all';
+          $('friendClassFilterRow').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn));
+          if (QF.Net && QF.Net.searchPlayers) {
+            QF.Net.searchPlayers($('friendSearchInput')?.value || '', activeFriendClassFilter);
+          }
+        });
+      });
+    }
+    if ($('friendSearchBtn')) {
+      onTap($('friendSearchBtn'), () => {
+        QF.Audio.blip();
+        if (QF.Net && QF.Net.searchPlayers) QF.Net.searchPlayers($('friendSearchInput')?.value || '', activeFriendClassFilter);
+      });
+    }
+    if ($('friendSearchInput')) {
+      $('friendSearchInput').addEventListener('input', () => {
+        clearTimeout(friendSearchTimer);
+        friendSearchTimer = setTimeout(() => {
+          if (QF.Net && QF.Net.searchPlayers) QF.Net.searchPlayers($('friendSearchInput').value || '', activeFriendClassFilter);
+        }, 220);
+      });
+    }
+    if ($('fibAcceptBtn')) {
+      onTap($('fibAcceptBtn'), () => {
+        if (!pendingBattleInvite) return;
+        const invId = pendingBattleInvite.inviteId;
+        dismissBattleInviteBanner();
+        QF.Audio.unlock();
+        QF.Audio.select();
+        if (QF.Net && QF.Net.respondBattleInvite) QF.Net.respondBattleInvite(invId, true);
+      });
+    }
+    if ($('fibDeclineBtn')) {
+      onTap($('fibDeclineBtn'), () => {
+        if (!pendingBattleInvite) return;
+        const invId = pendingBattleInvite.inviteId;
+        dismissBattleInviteBanner();
+        QF.Audio.blip();
+        if (QF.Net && QF.Net.respondBattleInvite) QF.Net.respondBattleInvite(invId, false);
+      });
+    }
+    syncFriendsUI();
   }
 
   function handleNetRelay(data) {

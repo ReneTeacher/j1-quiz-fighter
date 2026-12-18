@@ -16,6 +16,10 @@ QF.Net = (() => {
   let serverStorageMode = 'unknown';
   let authToken = '';
   let account = null;
+  let friendsState = { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+  let playerSearchResults = [];
+  let lastOpponentKey = '';
+  let lastOpponentName = '';
   let lastMatchReward = null;
   let reconnectToken = '';
   let lastRoomCode = '';
@@ -561,6 +565,11 @@ QF.Net = (() => {
           teacherToken = '';
           emit({ t: 'teacher_logged_out' });
         }
+        friendsState = { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+        playerSearchResults = [];
+        lastOpponentKey = '';
+        lastOpponentName = '';
+        emit({ t: 'friends_state', data: friendsState });
         emit({ t: 'auth_logged_out' });
         return;
       }
@@ -686,6 +695,29 @@ QF.Net = (() => {
         return;
       }
 
+      if (msg.t === 'friends_state') {
+        friendsState = (msg.data && typeof msg.data === 'object')
+          ? {
+              friends: Array.isArray(msg.data.friends) ? msg.data.friends : [],
+              incoming: Array.isArray(msg.data.incoming) ? msg.data.incoming : [],
+              outgoing: Array.isArray(msg.data.outgoing) ? msg.data.outgoing : [],
+              onlineCount: Number(msg.data.onlineCount) || 0,
+              pendingCount: Number(msg.data.pendingCount) || 0
+            }
+          : { friends: [], incoming: [], outgoing: [], onlineCount: 0, pendingCount: 0 };
+        emit({ t: 'friends_state', data: friendsState });
+        return;
+      }
+      if (msg.t === 'player_search_results') {
+        playerSearchResults = Array.isArray(msg.players) ? msg.players : [];
+        emit({ t: 'player_search_results', players: playerSearchResults.slice() });
+        return;
+      }
+      if (msg.t === 'friend_request_received' || msg.t === 'friend_accepted' || msg.t === 'battle_invite' || msg.t === 'invite_sent' || msg.t === 'invite_declined' || msg.t === 'invite_dismissed') {
+        emit(msg);
+        return;
+      }
+
       if (msg.t === 'room_ready') {
         intentionalLeave = false;
         reconnecting = false;
@@ -697,12 +729,16 @@ QF.Net = (() => {
         reconnectToken = msg.reconnectToken || reconnectToken;
         status = 'matched';
         peerName = role === 'host' ? (msg.guestName || 'RIVAL') : (msg.hostName || 'RIVAL');
+        lastOpponentKey = String(role === 'host' ? (msg.guestAccountKey || '') : (msg.hostAccountKey || '')).trim().toLowerCase();
+        lastOpponentName = peerName;
         emit({
           t: 'room_ready',
           code: roomCode,
           side: role === 'guest' ? 1 : 0,
           hostName: msg.hostName || 'PLAYER 1',
           guestName: msg.guestName || 'PLAYER 2',
+          hostAccountKey: msg.hostAccountKey || '',
+          guestAccountKey: msg.guestAccountKey || '',
           teamMode: msg.teamMode || '1v1',
           bossMode: Boolean(msg.bossMode),
           bossIndex: Number(msg.bossIndex) || 0,
@@ -1520,6 +1556,53 @@ QF.Net = (() => {
     if (isServerAvailable() && teacherToken) rawSend({ t: 'teacher_reset_world_boss' });
   }
 
+  function requestFriends() {
+    if (isServerAvailable() && authToken) rawSend({ t: 'get_friends', token: authToken });
+  }
+
+  function searchPlayers(query = '', classFilter = 'all') {
+    if (!isServerAvailable() || !authToken) return;
+    rawSend({ t: 'search_players', token: authToken, query: String(query || ''), classFilter: String(classFilter || 'all') });
+  }
+
+  function sendFriendRequest(targetKey) {
+    if (!isServerAvailable() || !authToken || !targetKey) return;
+    rawSend({ t: 'friend_request', token: authToken, targetKey: String(targetKey).trim().toLowerCase() });
+  }
+
+  function respondFriendRequest(fromKey, accept) {
+    if (!isServerAvailable() || !authToken || !fromKey) return;
+    rawSend({ t: 'friend_respond', token: authToken, fromKey: String(fromKey).trim().toLowerCase(), accept: Boolean(accept) });
+  }
+
+  function cancelFriendRequest(targetKey) {
+    if (!isServerAvailable() || !authToken || !targetKey) return;
+    rawSend({ t: 'friend_cancel', token: authToken, targetKey: String(targetKey).trim().toLowerCase() });
+  }
+
+  function removeFriend(targetKey) {
+    if (!isServerAvailable() || !authToken || !targetKey) return;
+    rawSend({ t: 'friend_remove', token: authToken, targetKey: String(targetKey).trim().toLowerCase() });
+  }
+
+  function inviteFriend(targetKey, opts = {}) {
+    if (!isServerAvailable() || !authToken || !targetKey) return;
+    rawSend({
+      t: 'invite_friend',
+      token: authToken,
+      targetKey: String(targetKey).trim().toLowerCase(),
+      teamMode: opts.teamMode || '1v1',
+      bossMode: Boolean(opts.bossMode),
+      bossIndex: Number(opts.bossIndex) || 0,
+      existingCode: opts.existingCode ? String(opts.existingCode).trim().toUpperCase() : ''
+    });
+  }
+
+  function respondBattleInvite(inviteId, accept) {
+    if (!isServerAvailable() || !authToken || !inviteId) return;
+    rawSend({ t: 'respond_invite', token: authToken, inviteId: String(inviteId).trim(), accept: Boolean(accept) });
+  }
+
   return {
     isServerAvailable,
     isOnline: () => (status === 'matched' || reconnecting) && ((role || lastRole) === 'host' || (role || lastRole) === 'guest'),
@@ -1606,6 +1689,17 @@ QF.Net = (() => {
     teacherResolveRedemption,
     getInviteUrl,
     parseRoomFromQuery,
+    getFriendsState: () => friendsState,
+    getPlayerSearchResults: () => playerSearchResults.slice(),
+    getLastOpponent: () => ({ key: lastOpponentKey, name: lastOpponentName }),
+    requestFriends,
+    searchPlayers,
+    sendFriendRequest,
+    respondFriendRequest,
+    cancelFriendRequest,
+    removeFriend,
+    inviteFriend,
+    respondBattleInvite,
     onEvent
   };
 })();
