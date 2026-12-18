@@ -20,13 +20,17 @@ QF.Stage3D = (() => {
     stevenhe:       { label: 'EMOTIONAL DAMAGE DOJO',          img: 'assets/worlds/world_stevenhe.jpg',       ambient: 'leaves',    rim: '#ef4444', glow: 'rgba(239, 68, 68, 0.15)' },
     mrrene:         { label: 'HALL OF DISCIPLINE & SYMPHONY',  img: 'assets/worlds/world_mrrene.jpg',         ambient: 'sparks',    rim: '#38bdf8', glow: 'rgba(56, 189, 248, 0.24)' },
     mrbryan:        { label: 'DREAMY WAND & NEN SANCTUARY',    img: 'assets/worlds/world_mrbryan.jpg',        ambient: 'petals',    rim: '#f472b6', glow: 'rgba(236, 72, 153, 0.24)' },
+    mulan:          { label: 'GREAT WALL BLOSSOM WATCHTOWER',  img: 'assets/worlds/world_mulan.jpg',          ambient: 'petals',    rim: '#fb7185', glow: 'rgba(225, 29, 72, 0.20)' },
+    joan:           { label: 'GOTHIC CATHEDRAL COURTYARD',     img: 'assets/worlds/world_joan.jpg',           ambient: 'stars',     rim: '#fde047', glow: 'rgba(59, 130, 246, 0.20)' },
+    curie:          { label: 'LUMINOUS PARISIAN PHYSICS LAB',  img: 'assets/worlds/world_curie.jpg',          ambient: 'sparks',    rim: '#22d3ee', glow: 'rgba(6, 182, 212, 0.22)' },
+    lisa:           { label: 'NEON PINK WORLD TOUR STADIUM',   img: 'assets/worlds/world_lisa.jpg',           ambient: 'sparks',    rim: '#f472b6', glow: 'rgba(236, 72, 153, 0.22)' },
     tense_rex:      { label: 'JURASSIC CLOCKWORK VOLCANO',     img: 'assets/worlds/world_tense_rex.jpg',      ambient: 'embers',    rim: '#f97316', glow: 'rgba(239, 68, 68, 0.18)' },
     cleopatra:      { label: 'PYRAMIDS OF GIZA & NILE TEMPLE', img: 'assets/worlds/world_cleopatra.jpg',      ambient: 'stars',     rim: '#facc15', glow: 'rgba(250, 204, 21, 0.16)' },
     tesla:          { label: 'WARDENCLYFFE LIGHTNING TOWER',   img: 'assets/worlds/world_tesla.jpg',          ambient: 'lightning', rim: '#38bdf8', glow: 'rgba(56, 189, 248, 0.18)' },
     equation_hydra: { label: 'HYPER-GEOMETRY VOID',            img: 'assets/worlds/world_equation_hydra.jpg', ambient: 'sparks',    rim: '#10b981', glow: 'rgba(16, 185, 129, 0.17)' }
   };
 
-  const MOVIE_WORLDS = ['elon', 'brucelee', 'jensen', 'shakespeare', 'einstein', 'beethoven', 'stevejobs', 'zhugeliang', 'taylor', 'mrbeast', 'ishowspeed', 'cleopatra', 'tesla'];
+  const MOVIE_WORLDS = ['elon', 'brucelee', 'jensen', 'shakespeare', 'einstein', 'beethoven', 'stevejobs', 'zhugeliang', 'taylor', 'mrbeast', 'ishowspeed', 'mulan', 'joan', 'curie', 'lisa', 'cleopatra', 'tesla'];
 
   // Start on the first Home Hub hero so boot only downloads one painted world.
   const DEFAULT_WORLD = (Array.isArray(QF.FIGHTERS) && QF.FIGHTERS[0] && WORLDS[QF.FIGHTERS[0].id]) ? QF.FIGHTERS[0].id : 'elon';

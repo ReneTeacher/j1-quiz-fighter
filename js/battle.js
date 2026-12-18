@@ -674,6 +674,22 @@ QF.Battle = (() => {
       const mod = (s.hitsLanded || 0) % 3;
       return { text: mod === 2 ? '💤 NEXT HIT: DROWSY HEX!' : `💤 DROWSY ${mod}/3`, active: mod === 2 };
     }
+    if (fid === 'mulan') {
+      const bonus = Math.min(16, (s.fastStreak || 0) * 4);
+      return { text: s.fastStreak > 0 ? `🌸 RUSH ×${s.fastStreak} (+${bonus}${s.fastStreak >= 2 ? ' PIERCE' : ''})` : '🌸 <4.5s = +4 DMG & PIERCE', active: s.fastStreak > 0 };
+    }
+    if (fid === 'joan') {
+      const ready = (s.hitsLanded || 0) % 2 === 1;
+      return { text: ready ? '🛡️ NEXT HIT: +6 HP & 🛡️35%!' : '🛡️ EVERY 2ND HIT: +6 HP & GUARD', active: ready };
+    }
+    if (fid === 'curie') {
+      const ready = (s.hitsLanded || 0) % 2 === 1;
+      return { text: ready ? '☢️ NEXT HIT: +5 PIERCE & +15% ⚡!' : '☢️ EVERY 2ND HIT: +5 PIERCE & ⚡', active: ready };
+    }
+    if (fid === 'lisa') {
+      const ready = (s.streak || 0) % 2 === 1;
+      return { text: ready ? '⚡ NEXT HIT: 1.25× TEMPO & +16% ⚡!' : '⚡ EVERY 2-HIT: 1.25× & ⚡', active: ready };
+    }
     return { text: s.fighter.passiveName || '', active: false };
   }
 
@@ -1221,6 +1237,7 @@ QF.Battle = (() => {
       s.meter = 0;
       s.shield = 0;
       if (s.fighter.id === 'mrbeast') s.shield = Math.max(s.shield, 0.35);
+      if (s.fighter.id === 'joan') s.shield = Math.max(s.shield, 0.45);
       s.powerBuff = 0;
       s.crescendoBonus = 0;
       s.roundElapsed = 0;
@@ -1808,7 +1825,7 @@ QF.Battle = (() => {
         dealDirectHit(sideIdx, 8, 'light', 0, { customLabel: '🎤 THROAT-BASS WAKE-UP!' });
         QF.Effects.spawnPopup(actor.x, m.popupY - 12, '🎤 WAKE UP!! +8 SONIC!', '#38bdf8', 0.98);
       }
-    } else if (f.skillType === 'bryan_sleep_trick') {
+      } else if (f.skillType === 'bryan_sleep_trick') {
       // Mr. Bryan: Good Ga! Sleepy Hex — +15% Chakra (or +20% Boss), +65% Guard, fog-blinds rival or +26% Boss Break & +4.5s Delay
       const prevMeter = s.meter;
       const rg = match.isBossRaid ? 20 : 15;
@@ -1824,6 +1841,74 @@ QF.Battle = (() => {
         applySabotage(oppIdx, 'fog');
         dealDirectHit(sideIdx, 6, 'light', 0, { customLabel: '🪄 GOOD GA!! SLEEPY HEX!' });
         QF.Effects.spawnPopup(actor.x, m.popupY - 12, '🪄 GOOD GA!! FOG + 🛡️65%!', '#f472b6', 0.98);
+      }
+    } else if (f.skillType === 'petal_pierce') {
+      // Hua Mulan: 15 True Shield-Pierce + +8 HP Lifesteal (or +26% Break + +14 DMG in Boss Raid)
+      const mh = Math.min(8, s.maxHp - s.hp);
+      s.hp = Math.min(s.maxHp, s.hp + mh);
+      syncActiveToRoster(s);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(26, sideIdx);
+        s.powerBuff += 14;
+        dealBossHit(sideIdx, 15, 'heavy', 4, { pierceShield: true, customLabel: '🌸 PETAL BLITZ' });
+        QF.Effects.spawnPopup(actor.x, m.popupY, `🌸 +15 PIERCE +26% BREAK!`, '#fda4af', 0.98);
+      } else {
+        dealDirectHit(sideIdx, 15, 'heavy', 2, { pierceShield: true, customLabel: '🌸 PETAL BLITZ!' });
+        QF.Effects.spawnPopup(actor.x, m.popupY - 12, `🌸 15 PIERCE +${Math.round(mh)} HP!`, '#fda4af', 0.98);
+      }
+    } else if (f.skillType === 'sacred_aegis') {
+      // Joan of Arc: 75% Guard + +12 HP Heal + Cleanse (or +24 Counter + +12 Ally HP in Boss Raid)
+      const jh = Math.min(12, s.maxHp - s.hp);
+      s.hp = Math.min(s.maxHp, s.hp + jh);
+      syncActiveToRoster(s);
+      s.shield = Math.max(s.shield, 0.75);
+      clearSabotage(s);
+      if (match.isBossRaid && !match.isBossSolo && match.sides[oppIdx] && match.sides[oppIdx].hp > 0) {
+        const ally = match.sides[oppIdx];
+        ally.hp = Math.min(ally.maxHp, ally.hp + 12);
+        syncActiveToRoster(ally);
+      }
+      if (match.isBossRaid && match.boss) addBossBreak(20, sideIdx);
+      else s.counterActive = true;
+      QF.Effects.spawnPopup(actor.x, m.popupY, `🛡️ SACRED AEGIS 75% +${Math.round(jh)} HP!`, '#fde047', 0.98);
+    } else if (f.skillType === 'isotope_drain') {
+      // Marie Curie: Steals +20% Chakra + 50/50 Hint (or +26% Break + +12 Pierce in Boss Raid)
+      s.hintReady = true;
+      if (s.question && s.feedbackTimer <= 0) {
+        applyHintIfReady(s);
+        QF.UI.applyEliminatedChoices(sideIdx, s.eliminatedChoices);
+      }
+      const prevMeter = s.meter;
+      if (match.isBossRaid && match.boss) {
+        s.meter = Math.min(100, s.meter + 25);
+        addBossBreak(26, sideIdx);
+        dealBossHit(sideIdx, 12, 'heavy', 4, { pierceShield: true, customLabel: '🧪 ISOTOPE PIERCE' });
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🧪 50/50 + 12 PIERCE +26% BREAK!', '#67e8f9', 0.98);
+      } else {
+        const defSide = match.sides[oppIdx];
+        const stolen = Math.min(20, defSide.meter);
+        defSide.meter = Math.max(0, defSide.meter - stolen);
+        match.actors[oppIdx].superReady = defSide.meter >= 100;
+        const gainAmt = Math.max(15, stolen);
+        s.meter = Math.min(100, s.meter + gainAmt);
+        QF.Effects.spawnPopup(actor.x, m.popupY, `🧪 50/50 + STOLE ${Math.round(gainAmt)}% ⚡!`, '#67e8f9', 0.98);
+      }
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+    } else if (f.skillType === 'neon_encore') {
+      // Lisa: Scrambles Rival A/B/C/D + +25% Chakra (or +26% Break, +10 DMG, +4s Delay in Boss Raid)
+      const prevMeter = s.meter;
+      s.meter = Math.min(100, s.meter + 25);
+      if (prevMeter < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+      else if (prevMeter < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+      if (match.isBossRaid && match.boss) {
+        addBossBreak(26, sideIdx);
+        s.powerBuff += 10;
+        match.boss.attackTimer += 4.0;
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🎤 ENCORE +25%⚡ +26% BREAK +4s!', '#f472b6', 0.98);
+      } else {
+        applySabotage(oppIdx, 'shuffle');
+        QF.Effects.spawnPopup(actor.x, m.popupY, '🎤 ENCORE DROP: SWAP +25% ⚡!', '#f472b6', 0.98);
       }
     }
 
@@ -1852,7 +1937,11 @@ QF.Battle = (() => {
       beast_vault:        { icon: '💰', short: 'VAULT +22HP',  desc: '+22 HP Team Vault Heal & 70% Guard' },
       speed_bark:         { icon: '🐶', short: 'HYPER 28%⚡',  desc: '+28% Break, +10 DMG, +4.0s Delay & +20% Chakra' },
       rene_wakeup:        { icon: '🎤', short: 'BASS 28%⚡',   desc: '+28% Break, +12 Next Hit, +4.0s Delay & +20% Chakra' },
-      bryan_sleep_trick:  { icon: '🪄', short: 'GOOD GA +26%', desc: '65% Guard, +26% Break, +4.5s Sleepy Delay & +20% Chakra' }
+      bryan_sleep_trick:  { icon: '🪄', short: 'GOOD GA +26%', desc: '65% Guard, +26% Break, +4.5s Sleepy Delay & +20% Chakra' },
+      petal_pierce:       { icon: '🌸', short: 'PETAL +26%',   desc: '+15 Pierce Burst, +8 HP Lifesteal, +14 DMG & +26% Break' },
+      sacred_aegis:       { icon: '🛡️', short: 'AEGIS 75%',    desc: '75% Guard, +12 Team HP Heal, Cleanse & +20% Break' },
+      isotope_drain:      { icon: '🧪', short: 'ISOTOPE +26%', desc: '50/50 Hint, +25% Chakra, +12 Pierce & +26% Break' },
+      neon_encore:        { icon: '🎤', short: 'ENCORE +26%',  desc: '+25% Chakra, +10 DMG, +26% Break & +4.0s Boss Delay' }
     };
     return map[fighter.skillType] || { icon: fighter.skillIcon || '⚡', short: fighter.skillShort || 'SKILL', desc: fighter.skillDesc || '' };
   }
@@ -1967,7 +2056,7 @@ QF.Battle = (() => {
       s.qTimer += 5;
     } else if (f.id === 'luther' || f.id === 'zhugeliang') {
       s.shield = Math.max(s.shield, 0.40);
-    } else if (f.id === 'mrbeast') {
+    } else if (f.id === 'mrbeast' || f.id === 'joan') {
       s.shield = Math.max(s.shield, 0.45);
     }
 
@@ -2034,6 +2123,7 @@ QF.Battle = (() => {
     s.awakenFreeMissUsed = false;
     s.shield = isForcedKO ? 0.35 : (hasCard(s, 'aegis') ? 0.35 : 0);
     if (incoming.fighter.id === 'mrbeast') s.shield = Math.max(s.shield, 0.35);
+    if (incoming.fighter.id === 'joan') s.shield = Math.max(s.shield, 0.45);
     s.powerBuff = 0;
     s.betActive = false;
     s.stance = 'normal';
@@ -2501,6 +2591,42 @@ QF.Battle = (() => {
         }
         QF.Effects.spawnPopup(actor.x, m.popupY - 24, '💤 WANNA SLEEP! 🛡️50% & -2s!', '#f472b6', 0.95);
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '💤 WANNA SLEEP: DROWSY HEX (-2s & 🛡️50%)!', '#f472b6');
+      } else if (f.id === 'mulan') {
+        if (elapsed < 4.5) {
+          s.fastStreak++;
+          const mRush = Math.min(16, s.fastStreak * 4);
+          totalDmg += mRush;
+          if (s.fastStreak >= 2) pierceShield = true;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 24, `🌸 RUSH +${mRush}${s.fastStreak >= 2 ? ' PIERCE!' : '!'}`, '#fda4af', 0.95);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🌸 MAGNOLIA RUSH ×${s.fastStreak} (+${mRush} DMG)!`, '#fda4af');
+        } else {
+          s.fastStreak = 0;
+        }
+      } else if (f.id === 'joan' && s.hitsLanded % 2 === 0) {
+        const jHeal = Math.min(6, s.maxHp - s.hp);
+        s.hp = Math.min(s.maxHp, s.hp + jHeal);
+        syncActiveToRoster(s);
+        s.shield = Math.max(s.shield, 0.35);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, `🛡️ +${Math.round(jHeal)} HP & GUARD 35%!`, '#fde047', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🛡️ DIVINE BANNER: +${Math.round(jHeal)} HP & 🛡️35%!`, '#fde047');
+      } else if (f.id === 'curie' && s.hitsLanded % 2 === 0) {
+        totalDmg += 5;
+        pierceShield = true;
+        const pM = s.meter;
+        s.meter = Math.min(100, s.meter + 15 * (f.chakraMult || 1));
+        if (pM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '☢️ RADIUM +5 PIERCE +15% ⚡!', '#67e8f9', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '☢️ RADIUM GLOW: +5 PIERCE & +15% ⚡!', '#67e8f9');
+      } else if (f.id === 'lisa' && s.streak > 0 && s.streak % 2 === 0) {
+        totalDmg = Math.round(totalDmg * 1.25);
+        isCrit = true;
+        const pM = s.meter;
+        s.meter = Math.min(100, s.meter + 16 * (f.chakraMult || 1));
+        if (pM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '⚡ PINK VENOM 1.25× +16% ⚡!', '#f472b6', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ PINK VENOM TEMPO: 1.25× & +16% ⚡!', '#f472b6');
       } else if (f.id === 'churchill' && s.hp / s.maxHp <= 0.45) {
         totalDmg += 5;
       } else if (f.id === 'zhugeliang' && s.correctCount % 3 === 0) {
@@ -2565,6 +2691,42 @@ QF.Battle = (() => {
         }
         QF.Effects.spawnPopup(actor.x, m.popupY - 24, '💤 WANNA SLEEP! 🛡️50% & -2s!', '#f472b6', 0.95);
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '💤 WANNA SLEEP: DROWSY HEX (-2s & 🛡️50%)!', '#f472b6');
+      } else if (f.id === 'mulan') {
+        if (elapsed < 4.5) {
+          s.fastStreak++;
+          const mRush = Math.min(16, s.fastStreak * 4);
+          totalDmg += mRush;
+          if (s.fastStreak >= 2) pierceShield = true;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 24, `🌸 RUSH +${mRush}${s.fastStreak >= 2 ? ' PIERCE!' : '!'}`, '#fda4af', 0.95);
+          if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🌸 MAGNOLIA RUSH ×${s.fastStreak} (+${mRush} DMG)!`, '#fda4af');
+        } else {
+          s.fastStreak = 0;
+        }
+      } else if (f.id === 'joan' && s.hitsLanded % 2 === 0) {
+        const jHeal = Math.min(6, s.maxHp - s.hp);
+        s.hp = Math.min(s.maxHp, s.hp + jHeal);
+        syncActiveToRoster(s);
+        s.shield = Math.max(s.shield, 0.35);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, `🛡️ +${Math.round(jHeal)} HP & GUARD 35%!`, '#fde047', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `🛡️ DIVINE BANNER: +${Math.round(jHeal)} HP & 🛡️35%!`, '#fde047');
+      } else if (f.id === 'curie' && s.hitsLanded % 2 === 0) {
+        totalDmg += 5;
+        pierceShield = true;
+        const pM = s.meter;
+        s.meter = Math.min(100, s.meter + 15 * (f.chakraMult || 1));
+        if (pM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '☢️ RADIUM +5 PIERCE +15% ⚡!', '#67e8f9', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '☢️ RADIUM GLOW: +5 PIERCE & +15% ⚡!', '#67e8f9');
+      } else if (f.id === 'lisa' && s.streak > 0 && s.streak % 2 === 0) {
+        totalDmg = Math.round(totalDmg * 1.25);
+        isCrit = true;
+        const pM = s.meter;
+        s.meter = Math.min(100, s.meter + 16 * (f.chakraMult || 1));
+        if (pM < 100 && s.meter >= 100) QF.Audio.readyChime(true);
+        else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
+        QF.Effects.spawnPopup(actor.x, m.popupY - 24, '⚡ PINK VENOM 1.25× +16% ⚡!', '#f472b6', 0.95);
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ PINK VENOM TEMPO: 1.25× & +16% ⚡!', '#f472b6');
       }
 
       if (f.id === 'ishowspeed' && elapsed >= 4.0) {
@@ -2802,6 +2964,34 @@ QF.Battle = (() => {
           totalDmg = Math.round(totalDmg * 1.35);
           isCrit = true;
           QF.Effects.spawnPopup(actor.x, m.popupY - 26, '⚡ NEN HAIR PIERCE 1.35×!', '#f472b6', 1.0);
+        } else if (fid === 'mulan') {
+          totalDmg = Math.round(totalDmg * 1.30);
+          isCrit = true;
+          pierceShield = true;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🌸 BLOSSOM CRIT 1.30× PIERCE!', '#fda4af', 1.0);
+        } else if (fid === 'joan') {
+          const jAwkHeal = Math.min(6, s.maxHp - s.hp);
+          s.hp = Math.min(s.maxHp, s.hp + jAwkHeal);
+          syncActiveToRoster(s);
+          s.shield = Math.max(s.shield, 0.50);
+          totalDmg += 6;
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, `⛪ +${Math.round(jAwkHeal)} HP & +6 HOLY!`, '#fde047', 0.96);
+        } else if (fid === 'curie') {
+          pierceShield = true;
+          totalDmg += 7;
+          if (!isSuper) s.meter = Math.min(100, s.meter + 20);
+          QF.Effects.spawnPopup(actor.x, m.popupY - 26, '☢️ LUMINOUS +7 PIERCE +20% ⚡!', '#67e8f9', 0.96);
+        } else if (fid === 'lisa') {
+          const lAwkHeal = Math.min(4, s.maxHp - s.hp);
+          s.hp = Math.min(s.maxHp, s.hp + lAwkHeal);
+          syncActiveToRoster(s);
+          if (elapsed < 4.5) {
+            totalDmg = Math.round(totalDmg * 1.35);
+            isCrit = true;
+            QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🎤 WORLD TOUR 1.35×!', '#f472b6', 1.0);
+          } else {
+            QF.Effects.spawnPopup(actor.x, m.popupY - 26, `🎤 +${Math.round(lAwkHeal)} HP ENCORE!`, '#f472b6', 0.92);
+          }
         } else if (fid === 'stevenhe') {
           let drain = 0;
           if (!match.isBossRaid) {
@@ -3130,7 +3320,7 @@ QF.Battle = (() => {
     }
     const baseLock = match.isDrill
       ? 1.15
-      : (s.awakenTimer > 0 && s.fighter.id === 'taylor') ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
+      : (s.awakenTimer > 0 && (s.fighter.id === 'taylor' || s.fighter.id === 'lisa')) ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
     const lockDur = baseLock + extraLock;
     s.lockout = lockDur;
     s.feedbackTimer = lockDur;
@@ -3159,6 +3349,10 @@ QF.Battle = (() => {
     if (fighterId === 'ishowspeed') return isSuper ? 'speed_siuuu' : 'speed_comet';
     if (fighterId === 'mrrene') return isSuper ? 'symphony_super' : 'symphony_wave';
     if (fighterId === 'mrbryan') return isSuper ? 'wand_super' : 'wand_sparkle';
+    if (fighterId === 'mulan') return isSuper ? 'magnolia_super' : 'petal_slash';
+    if (fighterId === 'joan') return isSuper ? 'divine_lance_super' : 'holy_lance';
+    if (fighterId === 'curie') return isSuper ? 'nova_super' : 'radium_beam';
+    if (fighterId === 'lisa') return isSuper ? 'venom_super' : 'neon_beat';
     return 'quill';
   }
 

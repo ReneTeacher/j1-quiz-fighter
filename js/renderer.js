@@ -1046,6 +1046,80 @@ QF.Renderer = (() => {
         ctx.ellipse(px, py, 5, 2.5, time * 2 + p, 0, Math.PI * 2);
         ctx.fill();
       }
+    } else if (kind === 'domain_mulan') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(56, 8, 22, 0.86)');
+      grad.addColorStop(0.55, 'rgba(159, 18, 57, 0.62)');
+      grad.addColorStop(1, 'rgba(24, 6, 12, 0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      ctx.fillStyle = 'rgba(253, 164, 175, 0.72)';
+      for (let p = 0; p < 12; p++) {
+        const px = x0 + ((p * 97 + time * 72) % Math.max(40, x1 - x0));
+        const py = topY + ((p * 61 + time * 38) % Math.max(40, availH));
+        ctx.beginPath();
+        ctx.ellipse(px, py, 6, 3, time * 2.4 + p, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (kind === 'domain_joan') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(15, 36, 82, 0.84)');
+      grad.addColorStop(0.55, 'rgba(37, 99, 235, 0.56)');
+      grad.addColorStop(1, 'rgba(12, 20, 44, 0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(254, 240, 138, 0.16)';
+      for (let r = 0; r < 4; r++) {
+        const rx = x0 + ((r + 0.35) / 4) * (x1 - x0);
+        ctx.beginPath();
+        ctx.moveTo(rx - 18, topY);
+        ctx.lineTo(rx + 28, topY);
+        ctx.lineTo(rx - 44, h);
+        ctx.lineTo(rx - 96, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    } else if (kind === 'domain_curie') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(6, 32, 48, 0.86)');
+      grad.addColorStop(0.55, 'rgba(8, 145, 178, 0.58)');
+      grad.addColorStop(1, 'rgba(4, 18, 30, 0.88)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.42)';
+      ctx.lineWidth = 2;
+      const cx = (x0 + x1) * 0.5, cy = topY + availH * 0.48;
+      for (let o = 0; o < 3; o++) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(time * (o % 2 === 0 ? 0.8 : -0.7) + o * 1.05);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, Math.min(180, (x1 - x0) * 0.38), 44, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (kind === 'domain_lisa') {
+      const grad = ctx.createLinearGradient(0, topY, 0, h);
+      grad.addColorStop(0, 'rgba(38, 6, 36, 0.88)');
+      grad.addColorStop(0.55, 'rgba(190, 24, 93, 0.62)');
+      grad.addColorStop(1, 'rgba(16, 4, 24, 0.90)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x0, topY - 8, x1 - x0, h - topY + 20);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let l = 0; l < 5; l++) {
+        const lx = x0 + ((l + 0.5) / 5) * (x1 - x0);
+        ctx.strokeStyle = l % 2 === 0 ? 'rgba(244, 114, 182, 0.45)' : 'rgba(232, 121, 249, 0.40)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(lx, topY);
+        ctx.lineTo(lx + Math.sin(time * 3 + l) * 90, h);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     ctx.restore();
@@ -1488,9 +1562,9 @@ QF.Renderer = (() => {
     const meterVal = sideState ? (sideState.meter || 0) : 0;
     const showAura = actor.state !== 'ko' && (actor.awakened || actor.superReady || meterVal >= 50);
     if (showAura) {
-      const auraKey = (fighter.id === 'elon' || fighter.id === 'jensen' || fighter.id === 'libai' || fighter.id === 'einstein' || fighter.id === 'stevejobs' || fighter.id === 'zhugeliang')
+      const auraKey = (fighter.id === 'elon' || fighter.id === 'jensen' || fighter.id === 'libai' || fighter.id === 'einstein' || fighter.id === 'stevejobs' || fighter.id === 'zhugeliang' || fighter.id === 'curie' || fighter.id === 'joan')
         ? 'aura_electric_cyan'
-        : (fighter.id === 'shakespeare' || fighter.id === 'taylor' || fighter.id === 'stevenhe' || fighter.id === 'mrbryan')
+        : (fighter.id === 'shakespeare' || fighter.id === 'taylor' || fighter.id === 'stevenhe' || fighter.id === 'mrbryan' || fighter.id === 'mulan' || fighter.id === 'lisa')
           ? 'aura_domain_crimson'
           : 'aura_flame_gold';
       const intensity = actor.awakened ? 1.0 : actor.superReady ? 0.85 : 0.45;
