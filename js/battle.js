@@ -3725,6 +3725,7 @@ QF.Battle = (() => {
       QF.Effects.cam.shake = 18;
       QF.Effects.spawnRing(boss.x, hm.hitY, boss.def.color, 210, 10);
       QF.UI.showBanner(`⚠️ ${boss.def.short} PHASE 2 — ENRAGED!`, 1350);
+      if (QF.UI.showStoryBattleCutin) QF.UI.showStoryBattleCutin(boss.def, match.storyRun ? match.storyRun.chapterNum : null);
       emitFX({ k: 'boss_phase', phase: 2 });
     }
 
@@ -4931,6 +4932,7 @@ QF.Battle = (() => {
     QF.UI.clearActionPops();
     if (QF.UI.hideDraftOverlay) QF.UI.hideDraftOverlay();
     if (QF.UI.hideClashOverlay) QF.UI.hideClashOverlay();
+    if (QF.UI.hideStoryBattleCutin) QF.UI.hideStoryBattleCutin();
     if (QF.UI.syncArenaEvent) QF.UI.syncArenaEvent(null);
   }
 
@@ -5394,6 +5396,7 @@ QF.Battle = (() => {
       QF.Effects.cam.shake = 18;
       QF.Effects.spawnRing(match.boss.x, m.hitY, match.boss.def.color, 210, 10);
       QF.UI.showBanner(`⚠️ ${match.boss.def.short} PHASE 2 — ENRAGED!`, 1350);
+      if (QF.UI.showStoryBattleCutin) QF.UI.showStoryBattleCutin(match.boss.def, null);
     } else if (fx.k === 'boss_atk' && match.boss) {
       const b = match.boss;
       if (fx.quoteText) QF.Effects.spawnQuoteBubble(b.x, m.quoteY, fx.quoteText, b.def.glow, 1);

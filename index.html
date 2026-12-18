@@ -218,13 +218,13 @@
         <!-- Bottom-Right Wild Rift Play Launch Cluster -->
         <div class="hub-modes-col wr-play-cluster">
           <button id="goBossBtn" class="mode-card mc-boss wr-play-secondary" type="button">
-            <span class="mc-icon">👹</span>
+            <span class="mc-icon">📖</span>
             <span class="mc-body">
-              <span class="mc-tag">WORLD BOSS &amp; SOLO CO-OP <em id="bossWorldPill" class="wr-wb-pill" style="display:none"></em></span>
-              <b>BOSS RAID</b>
-              <small>Animated Bosses &amp; School Raid</small>
+              <span class="mc-tag">CHRONO-TOME SAGA &amp; CO-OP <em id="bossWorldPill" class="wr-wb-pill" style="display:none"></em></span>
+              <b>STORY RAID</b>
+              <small>4-Chapter Visual Novel &amp; Bosses</small>
             </span>
-            <span class="mc-go">RAID →</span>
+            <span class="mc-go">STORY →</span>
           </button>
 
           <button id="goVersusBtn" class="mode-card mc-versus wr-play-primary" type="button">
@@ -297,21 +297,21 @@
     </section>
 
     <!-- =====================================================
-         MODE LOBBY 2: EDUCATIONAL BOSS RAID
+         MODE LOBBY 2: STORY RAID CAMPAIGN
          ===================================================== -->
     <section id="modeBoss" class="screen hub-subscreen">
       <div class="sub-card boss-lobby-card">
         <div class="sub-head">
           <button class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
-          <div class="sub-title"><b>👹 BOSS RAID</b><small>Fight Subject Bosses with Parry, Weak-Point Fix & Spell Forge</small></div>
+          <div class="sub-title"><b>📖 STORY RAID — THE CHRONO-TOME</b><small>Unravel the Frozen Bell Mystery • Draft Relics • Defeat 4 Era Bosses</small></div>
           <span id="bossWorldBadge" class="boss-world-badge">🌋 JURASSIC CLOCKWORK VOLCANO</span>
         </div>
 
         <div id="worldBossCard" class="world-boss-card"></div>
 
-        <div class="seg compact boss-submode-seg" id="bossModeTabSeg">
-          <button type="button" class="on" data-bmtab="story">📖 STORY CAMPAIGN (ROGUELIKE)</button>
-          <button type="button" data-bmtab="free">⚡ FREE RAID (DIRECT BOSS)</button>
+        <div class="story-saga-bar">
+          <span id="storySagaProgress" class="story-saga-progress">⏳ SHARDS RESTORED: 0 / 4</span>
+          <button id="openStoryChronicleBtn" class="btn small alt" type="button">📚 STORY CHRONICLE</button>
         </div>
 
         <div id="storyCampaignBox" class="story-campaign-box">
@@ -319,13 +319,8 @@
           <div id="storyBriefCard" class="story-brief-card"></div>
         </div>
 
-        <div id="freeRaidBox" class="sub-section" style="display:none">
-          <label class="sub-lbl">1. SELECT UNLOCKED RAID BOSS (UPDATES LIVE 3D LAIR)</label>
-          <div id="bossPickerRow" class="boss-picker visual-grid"></div>
-        </div>
-
         <div class="sub-section">
-          <label class="sub-lbl">2. RAID SQUAD MODE</label>
+          <label class="sub-lbl">1. RAID SQUAD MODE</label>
           <div class="seg compact" id="bossSquadSeg">
             <button type="button" data-pm="solo">🤖 SOLO PHONE</button>
             <button type="button" class="on" data-pm="2p">📺 2P BOARD CO-OP</button>
@@ -334,7 +329,7 @@
         </div>
 
         <div class="sub-section">
-          <label class="sub-lbl">3. RAID DIFFICULTY</label>
+          <label class="sub-lbl">2. RAID DIFFICULTY</label>
           <div class="seg compact" id="bossDiffSeg">
             <button type="button" class="on" data-bd="normal">🛡️ NORMAL (FAIR &amp; FUN)</button>
             <button type="button" data-bd="heroic">🔥 HEROIC (+30% HP &amp; DMG)</button>
@@ -347,7 +342,7 @@
         </div>
 
         <div class="sub-cta">
-          <button id="startBossBtn" class="btn huge boss-cta-btn" type="button">ENTER BOSS RAID</button>
+          <button id="startBossBtn" class="btn huge boss-cta-btn" type="button">📖 EMBARK: CHAPTER 1 STORY RUN →</button>
         </div>
       </div>
     </section>
@@ -556,6 +551,7 @@
       <div id="combo1" class="combo c1"></div>
       <div id="combo2" class="combo c2"></div>
       <div id="banner"></div>
+      <div id="storyBattleCutin" class="story-battle-cutin" aria-live="polite"></div>
       <div id="actionPop1" class="action-pop p1"></div>
       <div id="actionPop2" class="action-pop p2"></div>
       <div id="emotePop0" class="emote-pop p1"></div>

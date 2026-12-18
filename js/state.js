@@ -1745,12 +1745,38 @@ QF.STORY_RELICS = [
   { id: 'relic_sleepy_tea',      icon: '🍵', name: 'Oolong Milk Tea',         rarity: 'COMMON', color: '#34d399', desc: 'Delays every monster & boss strike by +2.5s' }
 ];
 
+QF.STORY_HERO_LINES = {
+  brucelee:    { rally: 'Be like water—adapt to every tense and strike without hesitation!', preBoss: 'Focus your stance! No illusion can block a true strike!', victory: 'Flowing mind, decisive fist—the rift clears before us!' },
+  einstein:    { rally: 'If time itself has fractured, let us calculate the exact fault line!', preBoss: 'Observe carefully—every paradox breaks once we test the variables!', victory: 'A most illuminating experiment! Reality stabilizes cleanly.' },
+  shakespeare: { rally: 'All time is a stage, and this villain shall not steal our final act!', preBoss: 'Step into the spotlight, fiend—wit shall outshine brute force!', victory: 'What a noble victory! Let history ink this chapter in gold!' },
+  churchill:   { rally: 'Hold the line! We shall never surrender the J1 Term to chaos!', preBoss: 'Keep calm and press forward—courage conquers every storm!', victory: 'Our finest hour shines brighter than any broken clock!' },
+  taylor:      { rally: 'Watch the rhythm shift—we are writing a comeback anthem right now!', preBoss: 'Final chorus coming up! Stay on beat and own this stage!', victory: 'Encore! Another chapter cleared in pure golden harmony!' },
+  stevenhe:    { rally: 'Emotional damage? Not on my watch! Focus up and hit A-plus speed!', preBoss: 'Wait—why is the boss music so loud?! Never mind, LOCK IN!', victory: 'Grade-A Victory! Even my ancestors have to clap for that!' },
+  elon:        { rally: 'Timeline glitch detected! Rerouting full power to warp-speed focus!', preBoss: 'Full thrust ahead—let us launch straight past this boss!', victory: 'Orbital trajectory restored! Next chapter launch window is open!' },
+  stevejobs:   { rally: 'Stay sharp, think clear, and strip away every wrong answer!', preBoss: 'One more thing—watch how fast precision beats complexity!', victory: 'Clean execution, zero lag. That is how you ship a comeback!' },
+  beethoven:   { rally: 'Every storm obeys a greater symphony—strike on the downbeat!', preBoss: 'Hear the thunder rise! This finale belongs to our cadence!', victory: 'Joyful triumph rings across the timeline once more!' },
+  jensen:      { rally: 'Accelerate the mind! Parallel thinking melts any boss armor!', preBoss: 'Overclock engaged—let us compute the winning move first!', victory: 'Peak performance achieved! Every shard powers the next leap!' },
+  luther:      { rally: 'Courage speaks plainly: stand on truth and break this seal!', preBoss: 'We shall not yield—steady hands and honest answers win!', victory: 'Truth stands taller than darkness! The path ahead lies open!' },
+  libai:       { rally: 'Raise the brush under drifting clouds—bold lines pierce every veil!', preBoss: 'Moonlight and mountain wind guide our final verse!', victory: 'Swift as falling blossoms, crisp as wine—onward through the mist!' },
+  zhugeliang:  { rally: 'Do not rush—read the wind first, and the enemy collapses itself!', preBoss: 'The trap is already set. Strike only when the pattern opens!', victory: 'Just as predicted—every move fell neatly into place!' },
+  ishowspeed:  { rally: 'ARE YOU SERIOUS RIGHT NOW?! Let’s blitz this boss—SEWEY!!', preBoss: 'CHAT, WATCH THIS COMEBACK! NO TIME TO BLINK!!', victory: 'W CHAPTER!! W CLASS!! WE ACTUALLY COOKED THAT BOSS!!' },
+  mrbeast:     { rally: 'Last fighter standing saves the entire J1 school—NO HOLDING BACK!', preBoss: 'Here comes the 1,000,000-IQ showdown—stay locked in!', victory: 'CHALLENGE COMPLETED!! Wait until the whole grade sees this!' },
+  mrrene:      { rally: 'Discipline first! Nobody freezes my J1 classroom on a school morning!', preBoss: 'Stop daydreaming and wake up—my blue Stratocaster strikes loud!', victory: 'Success is not final, courage is what counts—excellent focus, class!' },
+  mrbryan:     { rally: 'Ugh, my nap got interrupted... let’s finish this rift fast! Good ga!', preBoss: 'Yau sau!! Okay, stopping yawns now—full Adult Nen focus!', victory: 'Yau nei yau ngo!! Now can Mr. Bryan finally grab some milk tea?' },
+  mulan:       { rally: 'Honor and quick wit cut deeper than any blade—stay beside me!', preBoss: 'One calm breath before the storm. We break their ranks together!', victory: 'Swift as wind, steady as mountain stone—onward to the next gate!' },
+  joan:        { rally: 'Hold high the banner! Courage and clarity light every dark road!', preBoss: 'Fear nothing! Together we shatter their corrupted stronghold!', victory: 'Dawn breaks over the battlefield—light returns to the Tome!' },
+  curie:       { rally: 'Notice the glowing residue—this rift radiates an unnatural element!', preBoss: 'Stay observant: isolate the weakness and chain your strikes!', victory: 'Measured, proven, and solved! Let us log this shard’s reading.' },
+  lisa:        { rally: 'Spotlight on! Keep the tempo tight and clear the stage in one take!', preBoss: 'Center stage is ours—watch every move hit on the exact beat!', victory: 'Flawless stage clear! Now strike the final pose with style!' },
+  default:     { rally: 'Stay focused—every correct answer pushes back the time rift!', preBoss: 'Everything comes down to this duel—read carefully and strike!', victory: 'The shard gleams bright again! Onward to the next rift!' }
+};
+
 QF.STORY_CHAPTERS = [
   {
     chapter: 1,
     actLabel: 'CHAPTER 1',
     title: 'THE BROKEN CLOCK',
     subtitle: 'Prehistoric Tense Rift',
+    locationTag: 'VOLCANIC TIME RIFT • 8:15 AM (FROZEN)',
     shardName: 'Hourglass Shard',
     shardIcon: '⏳',
     bossIndex: 0,
@@ -1758,7 +1784,10 @@ QF.STORY_CHAPTERS = [
     worldId: 'tense_rex',
     color: '#ef4444',
     glow: '#f97316',
-    motive: 'A time glitch froze the school bell and scattered every English tense! Reclaim the Hourglass Shard from Tyrannosaurus Tense.',
+    motive: 'At 8:15 AM, the school bell froze mid-ring and every verb tense tangled across time. Descend into the clockwork volcano and reclaim the Hourglass Shard from Tyrannosaurus Tense.',
+    recap: 'The morning bell froze mid-ring, pulling Mr. Rene, Mr. Bryan, and your hero into a clockwork jungle where Tyrannosaurus Tense hoards the Hourglass Shard.',
+    clueTitle: 'Mystery Clue #1: Sand-Glass Gear Inscription',
+    clueBody: 'Inside Tyrannosaurus Tense’s shattered jaw-gear sits a golden hieroglyph stamped in Alexandria! Whoever corrupted the Dino King stole knowledge from Ancient Egypt next.',
     minion: {
       id: 'minion_raptor',
       icon: '🦖',
@@ -1779,21 +1808,122 @@ QF.STORY_CHAPTERS = [
       quotes: ['TICK-TOCK! Past or Present?!', 'My gears lock every lazy verb!', 'Chomp through the broken clock!']
     },
     introDialog: [
-      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Discipline first! Someone shattered the Great Tome of Knowledge and froze the school bell!' },
-      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Ugh, Mr. Bryan wanna sleep... let’s clear this Prehistoric Rift fast! Good ga!' },
-      { speaker: 'TYRANNOSAURUS TENSE', icon: '🦖', color: '#ef4444', line: 'ROAR!! Time belongs to the past now! Defeat my Clockwork Raptor first if you dare!' }
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', fx: 'flash', line: 'Hold everything! Why did the J1 hallway clock just stop at 8:15 AM—and why is there lava outside the window?!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'hit', color: '#f472b6', line: 'Wait... yesterday’s homework turned into "tomorrow’s homework"?! Someone shattered the Great Chrono-Tome of Knowledge!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'idle', color: '#facc15', line: '{HERO_RALLY}' },
+      { speaker: 'TYRANNOSAURUS TENSE', side: 'right', actor: 'boss', pose: 'attack', color: '#ef4444', fx: 'shake', line: 'ROOOAAAR!! Past, Present, Future—I devoured them ALL! The Hourglass Shard ticks for ME now!' },
+      { speaker: 'CLOCKWORK RAPTOR', side: 'right', actor: 'minion', pose: 'idle', color: '#f59e0b', line: 'SCREECH! Outrun my brass claws first if you even know Simple Past from Present Continuous!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'attack', color: '#38bdf8', line: 'Discipline first, {HERO}! Let’s warm up on that Clockwork Raptor and win back our timeline!' }
     ],
+    preBossDialog: [
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'Look at the volcano crater—the Hourglass Shard is floating right above Tyrannosaurus Tense!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_PREBOSS}' },
+      { speaker: 'TYRANNOSAURUS TENSE', side: 'right', actor: 'boss', pose: 'attack', color: '#ef4444', fx: 'shake', line: 'Step closer, little scholar! Show me whether you earned that relic, or get crushed in Yesterday’s Dust!' }
+    ],
+    phase2Cutin: {
+      speaker: 'TYRANNOSAURUS TENSE',
+      title: 'PHASE 2 • GEAR-JAW OVERDRIVE',
+      line: 'CRACK—NO! The golden Egyptian gear in my chest is overheating!!',
+      allySpeaker: 'MR. RENE',
+      allyActor: 'mrrene',
+      allyLine: 'Wait—an Egyptian hieroglyph inside a dinosaur?! Keep pushing—crack its armor!'
+    },
     epilogueDialog: [
-      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Yau sau!! We recovered the Hourglass Shard! Now past & present verbs flow smoothly again!' },
-      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Wait—the next rift just opened in Ancient Alexandria! Stay sharp, J1 Fighters!' }
+      { speaker: 'TYRANNOSAURUS TENSE', side: 'right', actor: 'boss', pose: 'ko', color: '#ef4444', line: 'Ghhk... the golden gear... pulled me out of the desert storm... Wait—check Alexandria...!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', fx: 'flash', line: 'Hold on! Look closely at the gear that just popped out—that is an Alexandrian seal!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'victory', color: '#f472b6', line: 'Yau sau!! Hourglass Shard 1/4 restored! Next stop: Ancient Egypt before that sandstorm buries the clues!' }
+    ],
+    defeatDialog: [
+      { speaker: 'TYRANNOSAURUS TENSE', side: 'right', actor: 'boss', pose: 'attack', color: '#ef4444', fx: 'shake', line: 'HAHAHA! Hesitate on your verb tenses and time swallows you whole!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'I’m pulling you back through the Chrono-Rift! Watch the red strike bar—hit Parry (🛡️) right before his roar!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'idle', color: '#f472b6', line: 'Good ga—nobody wins Chapter 1 on pure panic! Heal up, read the clue words (yesterday / now / every day), and go again!' }
+    ],
+    events: [
+      {
+        id: 'ch1_embers',
+        title: 'VOLCANIC SUPPLY CRATE',
+        badge: 'CAMPFIRE ENCOUNTER',
+        speaker: 'MR. BRYAN',
+        actor: 'mrbryan',
+        pose: 'idle',
+        color: '#f472b6',
+        sceneText: 'Behind a warm obsidian boulder, glowing embers illuminate a half-buried brass school locker from J1. A mysterious red prism pulses inside while Mr. Bryan brews instant milk tea.',
+        gambleChoice: {
+          label: 'Crack the Glowing Prism',
+          sub: 'Lose 12 HP • Forge a guaranteed RARE/MYTHIC Relic + start Boss with 45% ⚡',
+          hpDelta: -12,
+          startMeter: 45,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Ouch—static shock! Still, that prism surged straight into your Chakra gauge. Totally worth it!'
+        },
+        riddleChoice: {
+          label: 'Decode the Locked Locker Note',
+          sub: 'Solve 1 quick Grammar Puzzle -> Free RARE Relic + +20 HP',
+          prompt: 'LOCKER PUZZLE: "Look! Mr. Bryan ____ his magic wand right now!"',
+          options: ['waved', 'is waving', 'waves every morning'],
+          answerIndex: 1,
+          explanation: '"Look!" + "right now" signal Present Continuous -> "is waving".',
+          rightLine: 'Yau sau!! Clean click—the locker popped right open with a bonus Relic and snacks!',
+          wrongLine: 'Careful! "Right now" takes Present Continuous ("is waving"). Still, grab the spare bandage (+10 HP)!'
+        },
+        restChoice: {
+          label: 'Rest by Mr. Bryan’s Campfire',
+          sub: 'Recover +45% HP & gain +10 Max HP before facing Tense Rex',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Ahhh... warm campfire and a five-minute stretch. Ready to tame a T-Rex!'
+        }
+      },
+      {
+        id: 'ch1_fossil',
+        title: 'CHRONO-FOSSIL EXCAVATION',
+        badge: 'MYSTERY RIFT',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'skill',
+        color: '#38bdf8',
+        sceneText: 'Half-frozen inside amber sits an ancient chalkboard etched with weird Egyptian triangles and verb charts. Touching it might power up your weapon—or shock your hands.',
+        gambleChoice: {
+          label: 'Shatter the Amber Seal',
+          sub: 'Lose 10 HP • Extract a RARE/MYTHIC Relic + 40% ⚡ Chakra',
+          hpDelta: -10,
+          startMeter: 40,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'The amber cracked cleanly—ancient energy floods into our hands!'
+        },
+        riddleChoice: {
+          label: 'Trace the Missing Verb',
+          sub: 'Solve 1 quick Grammar Puzzle -> Free RARE Relic + +20 HP',
+          prompt: 'CHALKBOARD RIDDLE: "Two million years ago, dinosaurs ____ the volcanic valley."',
+          options: ['roam', 'are roaming', 'roamed'],
+          answerIndex: 2,
+          explanation: '"Two million years ago" is a finished past time -> Simple Past "roamed".',
+          rightLine: 'Spot on! The fossil glowed gold and handed over a Relic!',
+          wrongLine: '"Years ago" means Simple Past ("roamed")! Keep +10 HP anyway and stay alert.'
+        },
+        restChoice: {
+          label: 'Bandage & Copy Notes',
+          sub: 'Recover +45% HP & gain +10 Max HP safely',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Good discipline—catch your breath first before stepping into the Boss crater!'
+        }
+      }
     ],
     event: {
       title: 'VOLCANIC TIME CAMPFIRE',
       desc: 'Beside warm prehistoric embers, Mr. Bryan spots a glowing supply crate.',
       bargainTitle: "Mr. Bryan's Power Nap",
-      bargainDesc: 'Rest briefly (+30 HP) & gain +18% Max HP? No—trade -12 HP for a guaranteed MYTHIC Relic!',
+      bargainDesc: 'Trade -12 HP for a guaranteed RARE/MYTHIC Relic + 45% ⚡!',
       bargainHpDelta: -12,
-      bargainStartMeter: 40
+      bargainStartMeter: 45
     }
   },
   {
@@ -1801,6 +1931,7 @@ QF.STORY_CHAPTERS = [
     actLabel: 'CHAPTER 2',
     title: 'SANDS OF NINE TONGUES',
     subtitle: 'Ancient Alexandria',
+    locationTag: 'GREAT LIBRARY OF ALEXANDRIA • DUSK',
     shardName: 'Alexandria Shard',
     shardIcon: '📜',
     bossIndex: 1,
@@ -1808,7 +1939,10 @@ QF.STORY_CHAPTERS = [
     worldId: 'cleopatra',
     color: '#eab308',
     glow: '#22d3ee',
-    motive: 'Desert winds are erasing the Great Library of Alexandria. Outsmart Cleopatra’s Papyrus Sphinx to restore the Alexandria Shard.',
+    motive: 'Swirling desert storms are erasing every scroll in Alexandria. Follow the golden gear clue, defeat Cleopatra’s Papyrus Sphinx, and restore the Alexandria Shard.',
+    recap: 'Following the golden hieroglyph gear, your squad stepped into a sand-swept Library of Alexandria where Queen Cleopatra tested scholars with her nine tongues.',
+    clueTitle: 'Mystery Clue #2: Copper Arc Burn Marks',
+    clueBody: 'Cleopatra didn’t shatter the Great Tome—a surge of 60-Hertz purple lightning burned her scrolls and hypnotized her palace! The storm leads straight to Wardenclyffe Tower.',
     minion: {
       id: 'minion_sphinx',
       icon: '🦁',
@@ -1829,18 +1963,119 @@ QF.STORY_CHAPTERS = [
       quotes: ['Solve the riddle of the Nile scrolls!', 'The golden sands hide every careless tense!', 'Show the wisdom of nine languages!']
     },
     introDialog: [
-      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Every grammar scroll in Alexandria is scattering into the desert storm!' },
-      { speaker: 'CLEOPATRA VII', icon: '👑', color: '#eab308', line: 'I mastered nine languages. Only scholars who pass my Papyrus Sphinx may challenge the throne!' }
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'idle', color: '#38bdf8', line: 'Welcome to Ancient Alexandria... Wait—whole shelves of scrolls are dissolving into shimmering sand!' },
+      { speaker: 'CLEOPATRA VII', side: 'right', actor: 'boss', pose: 'idle', color: '#eab308', fx: 'flash', line: 'Halt, strangers from another century! My library holds nine tongues—I cannot let clumsy words break it further!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'idle', color: '#f472b6', line: 'Your Majesty, look at this gear from Chapter 1! Someone framed your palace—Wait, why are her eyes glowing purple?!' },
+      { speaker: 'PAPYRUS SPHINX', side: 'right', actor: 'minion', pose: 'attack', color: '#22d3ee', fx: 'shake', line: 'SILENCE! Prove your command of grammar against my sand-armor before addressing the Queen!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_RALLY}' }
     ],
+    preBossDialog: [
+      { speaker: 'CLEOPATRA VII', side: 'right', actor: 'boss', pose: 'idle', color: '#eab308', line: 'You bested my Papyrus Sphinx... Impressive. Yet purple lightning whispers that only force can guard the Alexandria Shard.' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'attack', color: '#facc15', line: '{HERO_PREBOSS}' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', line: 'Stay alert! She raises Desert Ward shields—break them with multi-hit Skills and Spell Forge!' }
+    ],
+    phase2Cutin: {
+      speaker: 'CLEOPATRA VII',
+      title: 'PHASE 2 • SANDSTORM OF NINE TONGUES',
+      line: 'The purple storm surges through my scepter—endure the wisdom of Egypt!',
+      allySpeaker: 'MR. BRYAN',
+      allyActor: 'mrbryan',
+      allyLine: 'She’s getting faster AND shielding up! Save 2 hits or Super to shatter her ward!'
+    },
     epilogueDialog: [
-      { speaker: 'CLEOPATRA VII', icon: '👑', color: '#eab308', line: 'Impressive mastery! Take the Alexandria Shard—lightning storms await ahead.' },
-      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Yau nei yau ngo!! Two shards down, two more to go!' }
+      { speaker: 'CLEOPATRA VII', side: 'right', actor: 'boss', pose: 'ko', color: '#eab308', fx: 'flash', line: 'Wait... the static fades from my mind! Scholars of J1... a lightning tower across time struck my library!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'Aha! Look at these scorched copper arcs on the marble floor—60-Hertz Alternating Current!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'victory', color: '#38bdf8', line: 'Alexandria Shard 2/4 restored! Next stop: Nikola Tesla’s storm tower—don’t forget your rubber boots!' }
+    ],
+    defeatDialog: [
+      { speaker: 'CLEOPATRA VII', side: 'right', actor: 'boss', pose: 'attack', color: '#eab308', fx: 'shake', line: 'Even in nine languages, hesitation spells defeat in the sands!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'Back through the Nile portal! Her Desert Ward blocks single weak hits—use 2× ALL-IN carefully or shatter shields with Skills!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'idle', color: '#f472b6', line: 'Remember: Watch singular vs plural subjects with "is / are" and "has / have". Let’s run it back!' }
+    ],
+    events: [
+      {
+        id: 'ch2_scriptorium',
+        title: 'MOONLIT NILE SCRIPTORIUM',
+        badge: 'ANCIENT EVENT',
+        speaker: 'CLEOPATRA VII',
+        actor: 'cleopatra',
+        pose: 'idle',
+        color: '#eab308',
+        sceneText: 'An untouched alcove glows softly beside the Nile reeds. A golden ink-basin hums with ancient knowledge while an apprentice scribe nervously guards three unrolled scrolls.',
+        gambleChoice: {
+          label: 'Drink from the Ink Basin',
+          sub: 'Lose 15 HP • Claim a RARE/MYTHIC Relic + start Boss with 50% ⚡',
+          hpDelta: -15,
+          startMeter: 50,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Bitter taste—like chalkboard dust and espresso—but your battle aura just doubled!'
+        },
+        riddleChoice: {
+          label: 'Solve the Royal Translator’s Scroll',
+          sub: 'Solve 1 History & Grammar Puzzle -> Free RARE Relic + +20 HP',
+          prompt: 'ROYAL SCROLL: "Neither the sphinx nor the scribes ____ seen the thief before."',
+          options: ['has', 'have', 'was'],
+          answerIndex: 1,
+          explanation: 'With "neither ... nor ...", the verb agrees with the closer noun ("scribes" -> plural "have").',
+          rightLine: 'The apprentice bows deeply—you earned a royal Relic plus spiced honey tea (+20 HP)!',
+          wrongLine: 'Tricky rule! With "neither A nor B", match the nearer noun ("scribes" -> "have"). Take +10 HP anyway!'
+        },
+        restChoice: {
+          label: 'Cool Down Beside the Nile',
+          sub: 'Recover +45% HP & gain +10 Max HP before the throne room',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Cool river breeze! Feels way better than climbing sandstone stairs.'
+        }
+      },
+      {
+        id: 'ch2_vault',
+        title: 'HIDDEN SCROLL VAULT',
+        badge: 'LIBRARY SECRET',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'skill',
+        color: '#38bdf8',
+        sceneText: 'Behind a rotating bookshelf sits a forgotten stone chest marked with Alexandria’s lighthouse emblem. Lightning sparks faint blue static along its lock.',
+        gambleChoice: {
+          label: 'Force Open the Static Lock',
+          sub: 'Lose 14 HP • Grab a RARE/MYTHIC Relic + 55% ⚡ Chakra',
+          hpDelta: -14,
+          startMeter: 55,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Sparks stung a bit, but the relic inside feels supercharged for the Queen’s duel!'
+        },
+        riddleChoice: {
+          label: 'Align the Lighthouse Cipher',
+          sub: 'Solve 1 quick Grammar Puzzle -> Free RARE Relic + +20 HP',
+          prompt: 'CIPHER LOCK: "Each of Cleopatra’s nine scrolls ____ a secret date."',
+          options: ['contain', 'contains', 'are containing'],
+          answerIndex: 1,
+          explanation: '"Each of ..." is always singular, so it takes "contains"!',
+          rightLine: 'Click! "Each" takes a singular verb—Relic & healing tonic unlocked!',
+          wrongLine: '"Each of..." always takes a singular verb ("contains")! Grab the backup +10 HP bandage.'
+        },
+        restChoice: {
+          label: 'Read & Catch Breath',
+          sub: 'Recover +45% HP & gain +10 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Solid preparation! Steady minds break even the strongest shields.'
+        }
+      }
     ],
     event: {
       title: 'OASIS SCRIPTORIUM',
       desc: 'An ancient scribe offers quiet shelter by the moonlit Nile.',
       bargainTitle: 'Ink of Discipline Bargain',
-      bargainDesc: 'Pay 15 HP into the bronze basin to forge a MYTHIC Relic + start the Boss fight with 50% ⚡!',
+      bargainDesc: 'Pay 15 HP into the bronze basin to forge a RARE/MYTHIC Relic + 50% ⚡!',
       bargainHpDelta: -15,
       bargainStartMeter: 50
     }
@@ -1850,6 +2085,7 @@ QF.STORY_CHAPTERS = [
     actLabel: 'CHAPTER 3',
     title: '60 HZ TEMPEST',
     subtitle: 'Wardenclyffe Lightning Tower',
+    locationTag: 'WARDENCLYFFE TOWER • 60 HZ STORM',
     shardName: 'Volt Shard',
     shardIcon: '⚡',
     bossIndex: 2,
@@ -1857,7 +2093,10 @@ QF.STORY_CHAPTERS = [
     worldId: 'tesla',
     color: '#38bdf8',
     glow: '#a78bfa',
-    motive: 'Nikola Tesla’s tower is supercharging the time rift! Break past his Arc Automaton and harness the Volt Shard.',
+    motive: 'Nikola Tesla’s midnight tower is firing time-bending lightning across history! Shut down his Arc Automaton, duel the Master of AC, and harness the Volt Shard.',
+    recap: 'Inside Wardenclyffe Tower, you discovered Tesla’s coils weren’t acting on their own—a shadowy paradox signal from the Void was amplifying every bolt.',
+    clueTitle: 'Mystery Clue #3: The Three-Headed Frequency',
+    clueBody: 'Tesla’s oscillator decoded the hijacking signal: three tangled frequencies—Arithmetic, Algebra, and Geometry—merging into an infinite loop at the timeline core!',
     minion: {
       id: 'minion_automaton',
       icon: '🤖',
@@ -1878,18 +2117,119 @@ QF.STORY_CHAPTERS = [
       quotes: ['60 Hz overdrive initialized!', 'Copper coils detect hesitation!', 'Prove your circuit speed!']
     },
     introDialog: [
-      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'WHOA—the whole sky is crackling with static! That’s Tesla’s tower!' },
-      { speaker: 'NIKOLA TESLA', icon: '⚡', color: '#38bdf8', line: 'Alternating Current waits for no one! Outrun my Arc Automaton first!' }
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'hit', color: '#f472b6', fx: 'shake', line: 'WHOA—why is my hair standing straight up?! Every cloud above this tower is crackling with purple bolts!' },
+      { speaker: 'NIKOLA TESLA', side: 'right', actor: 'boss', pose: 'attack', color: '#38bdf8', fx: 'flash', line: 'Careful, young visitors! My Wardenclyffe coil is locked onto a rogue frequency—I cannot turn it down alone!' },
+      { speaker: 'ARC AUTOMATON', side: 'right', actor: 'minion', pose: 'idle', color: '#a78bfa', line: 'INTRUDERS DETECTED. INITIATING 60-HERTZ DEFENSE PROTOCOL!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', line: 'Wait—someone hijacked Tesla’s invention! Break past that Arc Automaton so we can reach the main switch!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'attack', color: '#facc15', line: '{HERO_RALLY}' }
     ],
+    preBossDialog: [
+      { speaker: 'NIKOLA TESLA', side: 'right', actor: 'boss', pose: 'idle', color: '#38bdf8', line: 'The overload pulls at my mind! Meet my voltage with lightning-fast answers, and break the corrupted current!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_PREBOSS}' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'He attacks faster than before—time your Weak-Point Fix and Heal when lightning drops!' }
+    ],
+    phase2Cutin: {
+      speaker: 'NIKOLA TESLA',
+      title: 'PHASE 2 • FREQUENCY BREAKTHROUGH',
+      line: 'Khh—my eyes! The Void signal splits into THREE mathematical heads!',
+      allySpeaker: '{HERO}',
+      allyActor: 'hero',
+      allyLine: 'Almost free! One more surge shatters the dark signal controlling the tower!'
+    },
     epilogueDialog: [
-      { speaker: 'NIKOLA TESLA', icon: '⚡', color: '#38bdf8', line: 'Brilliant velocity! The Volt Shard stabilizes—only the Void Equation remains!' },
-      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Keep your courage! Final chapter dead ahead!' }
+      { speaker: 'NIKOLA TESLA', side: 'right', actor: 'boss', pose: 'ko', color: '#38bdf8', fx: 'flash', line: 'Magnificent velocity! Look at the oscilloscope—the rogue wave comes from outside time itself!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', line: 'Three intertwined waveforms... Arithmetic, Algebra, Geometry... THE EQUATION HYDRA!!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'victory', color: '#f472b6', line: 'Volt Shard 3/4 secured! One portal left—into the Hyper-Geometry Void to save J1!' }
+    ],
+    defeatDialog: [
+      { speaker: 'NIKOLA TESLA', side: 'right', actor: 'boss', pose: 'attack', color: '#38bdf8', fx: 'shake', line: '60 cycles per second waits for no hesitation! Speed up your circuit!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'Regroup! In Chapter 3, fast answers trigger Speed Bonus AND charge Break—try Spell Forge for free Shield!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'idle', color: '#f472b6', line: 'Watch prepositions ("at / on / in / between") and don’t rush wrong clicks. Ready when you are!' }
+    ],
+    events: [
+      {
+        id: 'ch3_bench',
+        title: 'COPPER COIL WORKBENCH',
+        badge: 'LAB ENCOUNTER',
+        speaker: 'NIKOLA TESLA',
+        actor: 'tesla',
+        pose: 'idle',
+        color: '#38bdf8',
+        sceneText: 'Sparks dance gently over mahogany workbenches packed with vacuum tubes, copper windings, and Tesla’s handwritten lab notebook.',
+        gambleChoice: {
+          label: 'Tap the Live AC Capacitor',
+          sub: 'Lose 14 HP • Absorb a RARE/MYTHIC Relic + start Boss with 60% ⚡ Chakra',
+          hpDelta: -14,
+          startMeter: 60,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'ZAP!! That woke me up way faster than coffee—60% Chakra ready!'
+        },
+        riddleChoice: {
+          label: 'Calibrate Tesla’s Lab Notes',
+          sub: 'Solve 1 Physics & Grammar Riddle -> Free RARE Relic + +20 HP',
+          prompt: 'LAB NOTE: "Tesla invented AC power ____ 1887, transforming cities ____ night."',
+          options: ['on / in', 'in / at', 'at / on'],
+          answerIndex: 1,
+          explanation: 'Use "in" for years (in 1887) and "at" for night (at night)!',
+          rightLine: 'Clean circuit! The oscilloscope flashed green and popped open Tesla’s Relic vault!',
+          wrongLine: 'Remember: years take "in" (in 1887), and "at night" uses "at"! Take +10 HP anyway.'
+        },
+        restChoice: {
+          label: 'Insulate Gloves & Recover',
+          sub: 'Recover +45% HP & gain +10 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Safety gear checked and HP patched up. Let’s take down that storm!'
+        }
+      },
+      {
+        id: 'ch3_pigeon',
+        title: 'ROOFTOP CARRIER DOVE',
+        badge: 'TOWER BALCONY',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'idle',
+        color: '#38bdf8',
+        sceneText: 'High above the crackling lightning rods, one of Tesla’s beloved white doves lands on the railing carrying a tiny brass capsule.',
+        gambleChoice: {
+          label: 'Overcharge the Brass Capsule',
+          sub: 'Lose 12 HP • Forge a RARE/MYTHIC Relic + 50% ⚡ Chakra',
+          hpDelta: -12,
+          startMeter: 50,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'The capsule snapped open—pure resonance humming inside!'
+        },
+        riddleChoice: {
+          label: 'Read the Capsule Message',
+          sub: 'Solve 1 quick Grammar Puzzle -> Free RARE Relic + +20 HP',
+          prompt: 'CAPSULE NOTE: "Neither the battery ____ the coils were damaged by the storm."',
+          options: ['or', 'and', 'nor'],
+          answerIndex: 2,
+          explanation: '"Neither" always pairs with "nor" ("Neither ... nor ...").',
+          rightLine: 'Spot on! The dove cooed happily and dropped a gleaming Relic (+20 HP)!',
+          wrongLine: 'Quick reminder: "neither" ALWAYS pairs with "nor"! Here is +10 HP for the climb.'
+        },
+        restChoice: {
+          label: 'Share Water & Rest Above the Clouds',
+          sub: 'Recover +45% HP & gain +10 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 10,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Calm sky for just one minute... alright, back to lightning wrestling!'
+        }
+      }
     ],
     event: {
       title: 'COIL WORKSHOP BENCH',
       desc: 'Sparks dance gently around a copper workbench between storms.',
       bargainTitle: 'High-Voltage Charge',
-      bargainDesc: 'Tap the live coil (-14 HP) to grab a MYTHIC Relic + start the Boss battle at 60% ⚡!',
+      bargainDesc: 'Tap the live coil (-14 HP) to grab a RARE/MYTHIC Relic + 60% ⚡!',
       bargainHpDelta: -14,
       bargainStartMeter: 60
     }
@@ -1899,6 +2239,7 @@ QF.STORY_CHAPTERS = [
     actLabel: 'CHAPTER 4 • FINALE',
     title: 'THE INFINITE PARADOX',
     subtitle: 'Hyper-Geometry Void',
+    locationTag: 'HYPER-GEOMETRY VOID • TIMELINE CORE',
     shardName: 'Infinity Shard',
     shardIcon: '📐',
     bossIndex: 3,
@@ -1906,7 +2247,10 @@ QF.STORY_CHAPTERS = [
     worldId: 'equation_hydra',
     color: '#8b5cf6',
     glow: '#f472b6',
-    motive: 'At the center of the timeline vortex, The Equation Hydra guards the final shard. Shatter the paradox and save the J1 Term!',
+    motive: 'At the center of the timeline vortex, The Equation Hydra holds the final Infinity Shard and twists every subject out of balance. Shatter the paradox and rescue the J1 Semester!',
+    recap: 'In the final Void confrontation, Mr. Rene’s Iron Discipline, Mr. Bryan’s Adult Nen, and your hero’s mastery balanced all three heads of The Equation Hydra and restored the Great Chrono-Tome.',
+    clueTitle: 'Final Chronicle: The Chrono-Tome Restored',
+    clueBody: 'When the four shards reunited, the J1 school bell finally finished ringing at 8:15 AM—not a second wasted, and every fighter returned with unbreakable knowledge!',
     minion: {
       id: 'minion_fractal',
       icon: '💠',
@@ -1927,19 +2271,119 @@ QF.STORY_CHAPTERS = [
       quotes: ['Triangles within infinity!', 'Can words outbalance pure Pi?!', 'Watch the void fold!']
     },
     introDialog: [
-      { speaker: 'MR. RENE', icon: '🎸', color: '#38bdf8', line: 'Success is not final, failure is not fatal—it is the courage to continue that counts!' },
-      { speaker: 'MR. BRYAN', icon: '🪄', color: '#f472b6', line: 'Adult Nen ready! Everyone together—Yau nei yau ngo!! Let’s finish Chapter 4!' },
-      { speaker: 'THE EQUATION HYDRA', icon: '📐', color: '#a855f7', line: 'INFINITE LOOP ENGAGED! Conquer the Fractal Imp and prove your mastery!' }
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', fx: 'flash', line: 'Every shard hums in resonance now! Behind that dimensional tear waits the mastermind behind the frozen bell!' },
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'THREE HEADS—ARITHMETIC, ALGEBRA, GEOMETRY! Language is messy, mortals! We froze time to rewrite the world in cold infinity!' },
+      { speaker: 'FRACTAL IMP', side: 'right', actor: 'minion', pose: 'idle', color: '#f472b6', line: 'CALCULATING ZERO CHANCE OF VICTORY! PREPARE FOR RECURSIVE DELETION!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'awakened', color: '#f472b6', line: 'Adult Nen activated—no more napping! Yau nei yau ngo, class! Let’s show this dragon what J1 grit looks like!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_RALLY}' }
     ],
+    preBossDialog: [
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'You shattered my Fractal Imp? Then balance the Infinite Void itself—before the clock strikes zero forever!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'attack', color: '#38bdf8', line: 'Remember Churchill’s words: "Success is not final, failure is not fatal—it is the courage to continue that counts!"' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'awakened', color: '#facc15', line: '{HERO_PREBOSS}' }
+    ],
+    phase2Cutin: {
+      speaker: 'THE EQUATION HYDRA',
+      title: 'FINAL PHASE • OMEGA PARADOX BEAM',
+      line: 'ERROR!! Human courage CANNOT divide by zero!! FIRING ALL THREE HEADS!',
+      allySpeaker: 'MR. BRYAN',
+      allyActor: 'mrbryan',
+      allyLine: 'NOW!! Break its meter and finish the Chrono-Tome Saga together!'
+    },
     epilogueDialog: [
-      { speaker: 'THE EQUATION HYDRA', icon: '📐', color: '#a855f7', line: 'Equation balanced! The Great Tome of Knowledge shines whole across time!' },
-      { speaker: 'MR. RENE & MR. BRYAN', icon: '🏆', color: '#fde047', line: 'CHRONO-SYLLABUS RESTORED!! All 4 Era Shards unlocked—you conquered Story Raid!' }
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'ko', color: '#a855f7', fx: 'flash', line: '3.14159... Equations... harmonized! Words and numbers were meant to stand together after all...' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'victory', color: '#f472b6', line: 'YAU NEI YAU NGO!! All 4 Shards snapped back together—listen! The J1 school bell is ringing again!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'victory', color: '#38bdf8', fx: 'flash', line: '8:15 AM... right on time! Well fought, Quiz Fighter Champion—the Chrono-Tome shines whole because of you!' }
+    ],
+    defeatDialog: [
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'THE VOID BALANCES NOTHING FOR THOSE WHO FALTER!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'Don’t lose heart at the finish line! The Hydra’s beam hits EVERYONE—watch its strike countdown and trigger Parry or Heal early!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'Grab a Relic from Node 2, stack that Break bar, and save your Awaken Domain for Phase 2! We’ve got this!' }
+    ],
+    events: [
+      {
+        id: 'ch4_sanctum',
+        title: 'STARLIGHT SANCTUM ALTAR',
+        badge: 'FINAL RESTING POINT',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'skill',
+        color: '#38bdf8',
+        sceneText: 'Floating above an endless starfield, your three recovered Shards—Hourglass, Alexandria, and Volt—orbit an ancient prism awaiting the final battle.',
+        gambleChoice: {
+          label: 'Channel All Three Shards',
+          sub: 'Lose 15 HP • Draw a RARE/MYTHIC Relic + start Hydra with 75% ⚡ Chakra',
+          hpDelta: -15,
+          startMeter: 75,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Incredible power! Awakening is almost ready straight from Turn 1!'
+        },
+        riddleChoice: {
+          label: 'Harmonize the Three-Shard Equation',
+          sub: 'Solve the Final Riddle -> Free RARE Relic + +25 HP',
+          prompt: 'SHARD RIDDLE: "Not only the Hero ____ also Mr. Rene and Mr. Bryan stand ready to fight!"',
+          options: ['and', 'but', 'or'],
+          answerIndex: 1,
+          explanation: '"Not only ... but also ..." is a classic correlative conjunction pair!',
+          rightLine: 'The three shards chime in unison—Mythic light pours into your weapon (+25 HP + Relic)!',
+          wrongLine: '"Not only ... but also ..."! Shake it off and take +10 HP for the final duel!'
+        },
+        restChoice: {
+          label: 'Meditate in Starlight',
+          sub: 'Recover +50% HP & gain +12 Max HP for the Finale',
+          healPct: 0.50,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Full HP, calm mind, snacks packed. Let’s go finish Chapter 4!'
+        }
+      },
+      {
+        id: 'ch4_mirror',
+        title: 'MIRROR OF REFLECTED BELLS',
+        badge: 'VOID ECHO',
+        speaker: 'MR. BRYAN',
+        actor: 'mrbryan',
+        pose: 'idle',
+        color: '#f472b6',
+        sceneText: 'Inside a crystalline hallway, floating mirrors reflect your whole J1 classroom cheering you on through the haze.',
+        gambleChoice: {
+          label: 'Shatter the Paradox Mirror',
+          sub: 'Lose 14 HP • Seize a RARE/MYTHIC Relic + 70% ⚡ Chakra',
+          hpDelta: -14,
+          startMeter: 70,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Good ga!! Glass everywhere—plus a glowing Relic and nearly full Awaken meter!'
+        },
+        riddleChoice: {
+          label: 'Unlock the Echoing Bell',
+          sub: 'Solve 1 Finale Grammar Riddle -> Free RARE Relic + +25 HP',
+          prompt: 'MIRROR RIDDLE: "If J1 students ____ together, no boss can defeat them!"',
+          options: ['work', 'worked', 'will work'],
+          answerIndex: 0,
+          explanation: 'First/Zero conditional "If + present simple" -> "If J1 students work together...".',
+          rightLine: 'True words! The bell chimes once and grants a gleaming Relic (+25 HP)!',
+          wrongLine: 'If-clauses use Simple Present ("work")—never "will"! Grab +10 HP and march forward!'
+        },
+        restChoice: {
+          label: 'Draw Strength from the Classroom Echo',
+          sub: 'Recover +50% HP & gain +12 Max HP',
+          healPct: 0.50,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Your classmates have your back! Full strength for the final Hydra!'
+        }
+      }
     ],
     event: {
       title: 'STARLIGHT SANCTUM ALTAR',
       desc: 'Before the Hydra’s throne, the shards hum with restorative energy.',
       bargainTitle: 'Final Paradox Gamble',
-      bargainDesc: 'Sacrifice 15 HP into the Infinity Prism for a MYTHIC Relic + 75% ⚡ against the Hydra!',
+      bargainDesc: 'Sacrifice 15 HP into the Infinity Prism for a RARE/MYTHIC Relic + 75% ⚡!',
       bargainHpDelta: -15,
       bargainStartMeter: 75
     }
