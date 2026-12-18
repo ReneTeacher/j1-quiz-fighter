@@ -138,7 +138,8 @@ const DEFAULT_VOUCHERS = [
   { id: 'v_seat',     icon: '🪑', title: '1-Day Lucky Seat Pass',  cost: 2000, desc: 'Pick your seat for 1 English lesson (teacher approval)!' }
 ];
 
-const WORLD_BOSS_ORDER = ['tense_rex', 'cleopatra', 'tesla', 'equation_hydra'];
+const WORLD_BOSS_ORDER = ['tense_rex', 'cleopatra', 'tesla', 'equation_hydra', 'leviathan', 'davinci', 'galileo', 'lord_null'];
+const STORY_MAX_CHAPTER = 8;
 const WORLD_BOSS_MAX_HP = 25000;
 
 const DAILY_MATCH_COIN_CAP = 220;
@@ -1771,7 +1772,7 @@ function createGuestUser(rawNickname) {
     mistakes: [],
     mastery: {},
     heroQuizzes: {},
-    storyProgress: { maxUnlockedChapter: 4, clearedChapters: [], totalStoryClears: 0 },
+    storyProgress: { maxUnlockedChapter: STORY_MAX_CHAPTER, clearedChapters: [], totalStoryClears: 0 },
     stats: { matches: 0, wins: 0, bossClears: 0, bestTowerFloor: 0, correct: 0, bestCombo: 0 }
   };
   ensureDailyState(user);
@@ -1818,20 +1819,21 @@ function ensureUserSocial(user) {
 function ensureUserStory(user) {
   if (!user || typeof user !== 'object') return user;
   if (user.role === 'teacher') {
+    const allCh = Array.from({ length: STORY_MAX_CHAPTER }, (_, i) => i + 1);
     user.storyProgress = {
-      maxUnlockedChapter: 4,
-      clearedChapters: [1, 2, 3, 4],
-      totalStoryClears: Math.max(4, Number(user.storyProgress && user.storyProgress.totalStoryClears) || 4)
+      maxUnlockedChapter: STORY_MAX_CHAPTER,
+      clearedChapters: allCh,
+      totalStoryClears: Math.max(STORY_MAX_CHAPTER, Number(user.storyProgress && user.storyProgress.totalStoryClears) || STORY_MAX_CHAPTER)
     };
     return user;
   }
   if (user.role === 'guest') {
     const curG = (user.storyProgress && typeof user.storyProgress === 'object') ? user.storyProgress : {};
     const clearedG = Array.isArray(curG.clearedChapters)
-      ? Array.from(new Set(curG.clearedChapters.map(n => clampInt(n, 1, 4)).filter(n => n >= 1 && n <= 4))).sort((a, b) => a - b)
+      ? Array.from(new Set(curG.clearedChapters.map(n => clampInt(n, 1, STORY_MAX_CHAPTER)).filter(n => n >= 1 && n <= STORY_MAX_CHAPTER))).sort((a, b) => a - b)
       : [];
     user.storyProgress = {
-      maxUnlockedChapter: 4,
+      maxUnlockedChapter: STORY_MAX_CHAPTER,
       clearedChapters: clearedG,
       totalStoryClears: Math.max(clearedG.length, Number(curG.totalStoryClears) || 0)
     };
@@ -1840,7 +1842,7 @@ function ensureUserStory(user) {
   const legacyClears = Math.max(0, Number(user.stats && user.stats.bossClears) || 0);
   const cur = (user.storyProgress && typeof user.storyProgress === 'object') ? user.storyProgress : {};
   let cleared = Array.isArray(cur.clearedChapters)
-    ? Array.from(new Set(cur.clearedChapters.map(n => clampInt(n, 1, 4)).filter(n => n >= 1 && n <= 4))).sort((a, b) => a - b)
+    ? Array.from(new Set(cur.clearedChapters.map(n => clampInt(n, 1, STORY_MAX_CHAPTER)).filter(n => n >= 1 && n <= STORY_MAX_CHAPTER))).sort((a, b) => a - b)
     : [];
   // Zero-loss migration: credit existing Boss Raid clears once when storyProgress has not been initialized yet
   const isLegacyUnmigrated = !(user.storyProgress && typeof user.storyProgress === 'object' && Array.isArray(user.storyProgress.clearedChapters));
@@ -1849,7 +1851,7 @@ function ensureUserStory(user) {
     for (let ch = 1; ch <= creditCount; ch++) cleared.push(ch);
   }
   const highestCleared = cleared.length ? Math.max(...cleared) : 0;
-  const maxUnlocked = Math.min(4, Math.max(1, Number(cur.maxUnlockedChapter) || 1, highestCleared + 1));
+  const maxUnlocked = Math.min(STORY_MAX_CHAPTER, Math.max(1, Number(cur.maxUnlockedChapter) || 1, highestCleared + 1));
   user.storyProgress = {
     maxUnlockedChapter: maxUnlocked,
     clearedChapters: cleared,
@@ -2947,24 +2949,31 @@ function handleWsMessage(client, rawText) {
     let storyBonusCoins = 0;
     let storyBonusXp = 0;
     if (bossCleared) {
-      let chNum = clampInt(sm.storyChapter || 0, 0, 4);
+      let chNum = clampInt(sm.storyChapter || 0, 0, STORY_MAX_CHAPTER);
       if (chNum === 0 && sm.bossId) {
         const bIdx = WORLD_BOSS_ORDER.indexOf(String(sm.bossId).trim());
         if (bIdx >= 0) chNum = bIdx + 1;
       }
-      if (chNum >= 1 && chNum <= 4) {
+      if (chNum >= 1 && chNum <= STORY_MAX_CHAPTER) {
         const sp = user.storyProgress;
         if (!sp.clearedChapters.includes(chNum)) {
           sp.clearedChapters.push(chNum);
           sp.clearedChapters.sort((a, b) => a - b);
           storyFirstClear = chNum;
-          storyBonusCoins = 80;
-          storyBonusXp = 60;
+          storyBonusCoins = chNum >= 8 ? 150 : (chNum >= 5 ? 100 : 80);
+          storyBonusXp = chNum >= 8 ? 120 : (chNum >= 5 ? 80 : 60);
           user.coins += storyBonusCoins;
           earnXp += storyBonusXp;
+          if (chNum === 8 && Array.isArray(user.badges) && !user.badges.includes('eclipse_breaker')) {
+            user.badges.push('eclipse_breaker');
+          }
+        }
+        if (chNum === 8 && sm.storyGauntlet) {
+          user.coins += 60;
+          storyBonusCoins += 60;
         }
         sp.totalStoryClears = (Number(sp.totalStoryClears) || 0) + 1;
-        sp.maxUnlockedChapter = Math.min(4, Math.max(Number(sp.maxUnlockedChapter) || 1, chNum + 1));
+        sp.maxUnlockedChapter = Math.min(STORY_MAX_CHAPTER, Math.max(Number(sp.maxUnlockedChapter) || 1, chNum + 1));
       }
     }
 

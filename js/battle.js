@@ -812,6 +812,10 @@ QF.Battle = (() => {
       return false;
     }
 
+    if ((kind === 'fog' || kind === 'overclock' || kind === 'timerCut') && hasRelic(target, 'relic_atlantis_compass')) {
+      QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '🧭 COMPASS IMMUNE!', '#38bdf8', 0.95);
+      return false;
+    }
     if (kind === 'fog') {
       target.fogTimer = Math.max(target.fogTimer, val || 5.5);
       QF.Effects.spawnPopup(targetActor.x, m.popupY - 22, '🌫️ FOG OF WAR!', '#5eead4', 0.9);
@@ -960,17 +964,22 @@ QF.Battle = (() => {
       if (Number(storyRun.startMeter) > 0) {
         s0.meter = Math.min(100, Number(storyRun.startMeter));
       }
-      if (hasRelic(s0, 'relic_golden_scarab')) {
+      if (hasRelic(s0, 'relic_golden_scarab') || hasRelic(s0, 'relic_codex_wing')) {
         s0.shield = Math.max(s0.shield, 0.55);
+      }
+      const tpStartShield = Number(storyRun.turningPointMods && storyRun.turningPointMods.startShield) || 0;
+      if (tpStartShield > 0) {
+        s0.shield = Math.max(s0.shield, tpStartShield >= 1 ? 0.65 : tpStartShield);
       }
     }
 
+    const tpMods = (storyRun && storyRun.turningPointMods && typeof storyRun.turningPointMods === 'object') ? storyRun.turningPointMods : {};
     const bossDiff = cfg.bossDiff === 'heroic' ? 'heroic' : 'normal';
     const baseBossHp = bossDef ? (isBossSolo ? (storyRun && storyRun.isElite && bossDef.eliteHp ? bossDef.eliteHp : bossDef.soloHp) : (storyRun && storyRun.isElite && bossDef.eliteHp ? Math.round(bossDef.eliteHp * 1.45) : bossDef.coopHp)) : 0;
-    const bossHp = bossDef ? Math.round(baseBossHp * (bossDiff === 'heroic' ? 1.30 : 1.0)) : 0;
+    const bossHp = bossDef ? Math.round(baseBossHp * (bossDiff === 'heroic' ? 1.30 : 1.0) * (Number(tpMods.bossHpMult) || 1.0)) : 0;
     const sleepyDelay = (hasRelic(s0, 'relic_sleepy_tea') || (isBossRaid && !isBossSolo && hasRelic(s1, 'relic_sleepy_tea'))) ? 2.5 : 0;
     const baseBossInt = bossDef ? Math.round((((bossDef.attackInterval || 12) + sleepyDelay) * (bossDiff === 'heroic' ? 0.88 : 1.0)) * 10) / 10 : 12;
-    const baseBossDmg = bossDef ? Math.round((bossDef.atkDmg || 12) * (bossDiff === 'heroic' ? 1.25 : 1.0)) : 12;
+    const baseBossDmg = bossDef ? Math.round((bossDef.atkDmg || 12) * (bossDiff === 'heroic' ? 1.25 : 1.0) * (Number(tpMods.bossDmgMult) || 1.0)) : 12;
     const bossRoundMax = isBossRaid ? (cfg.roundTime > 0 ? Math.max(95, cfg.roundTime) : 0) : ((isDrill || isTower) ? 0 : cfg.roundTime);
     match = {
       matchNetId: ++matchNetCounter,
@@ -1386,11 +1395,13 @@ QF.Battle = (() => {
   }
 
   function getQMax(s) {
+    const tpTime = (match && match.storyRun && match.storyRun.turningPointMods && Number(match.storyRun.turningPointMods.extraTimeSec)) || 0;
     return match.qTimeMax
       + (s.speedBuffTimer > 0 ? 4 : 0)
       + (s.awakenTimer > 0 && s.fighter.id === 'elon' ? 5 : 0)
       + (s.cosmeticPet === 'pet_owl' ? 2.5 : 0)
-      + (hasRelic(s, 'relic_hourglass') ? 3 : 0);
+      + (hasRelic(s, 'relic_hourglass') ? 3 : 0)
+      + tpTime;
   }
 
   function triggerPetGimmickFx(sideIdx, kind, text, swoopDur = 0.72) {
@@ -2027,7 +2038,8 @@ QF.Battle = (() => {
     const s = match.sides[sideIdx];
     const f = s.fighter;
     const aw = f.awaken;
-    if (!aw || s.awakenMeter < 100 || s.awakenTimer > 0 || s.lockout > 0 || s.hp <= 0) return;
+    const awThreshold = hasRelic(s, 'relic_golden_pen') ? 85 : 100;
+    if (!aw || s.awakenMeter < awThreshold || s.awakenTimer > 0 || s.lockout > 0 || s.hp <= 0) return;
 
     const actor = match.actors[sideIdx];
     const m = QF.Renderer.getArenaMetrics();
@@ -2536,7 +2548,8 @@ QF.Battle = (() => {
         const baseAwk = 25 + (speedRatio > 0.65 || s.streak >= 3 ? 10 : 0);
         const awkGain = Math.round((f.id === 'libai' ? baseAwk * 1.12 : baseAwk) * cardChakraMult * evChakraMult);
         s.awakenMeter = Math.min(100, s.awakenMeter + awkGain);
-        if (prevAwk < 100 && s.awakenMeter >= 100 && QF.Audio.awakenReady) {
+        const awkThreshold = hasRelic(s, 'relic_golden_pen') ? 85 : 100;
+        if (prevAwk < awkThreshold && s.awakenMeter >= awkThreshold && QF.Audio.awakenReady) {
           QF.Audio.awakenReady();
           QF.Effects.spawnPopup(actor.x, m.popupY, '🔥 AWAKEN READY!', '#ffd23f', 0.95);
         }
@@ -2837,6 +2850,26 @@ QF.Battle = (() => {
       if (hasRelic(s, 'relic_clockwork_fang') && (isHeavy || isCrit)) {
         totalDmg = Math.round(totalDmg * 1.35);
       }
+      if (hasRelic(s, 'relic_atlantis_compass') && s.hitsLanded <= 2) {
+        totalDmg += 6;
+      }
+      if (hasRelic(s, 'relic_codex_wing') && speedBonus > 0) {
+        totalDmg += Math.max(2, Math.round(totalDmg * 0.15));
+      }
+      if (hasRelic(s, 'relic_golden_pen') && match.isBossRaid) {
+        totalDmg = Math.round(totalDmg * 1.10);
+      }
+      const tpAtkMods = (match.storyRun && match.storyRun.turningPointMods) || null;
+      if (tpAtkMods && Number(tpAtkMods.dmgBonusPct) > 0) {
+        totalDmg = Math.round(totalDmg * (1 + Number(tpAtkMods.dmgBonusPct) / 100));
+      }
+      if (tpAtkMods && Number(tpAtkMods.vampireHeal) > 0 && s.hp > 0) {
+        const tpHeal = Math.min(Number(tpAtkMods.vampireHeal), s.maxHp - s.hp);
+        if (tpHeal > 0) {
+          s.hp = Math.min(s.maxHp, s.hp + tpHeal);
+          syncActiveToRoster(s);
+        }
+      }
       if (hasCard(s, 'sniper') && elapsed >= 5 && !isSuper) {
         totalDmg += 6;
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🎯 SNIPER FOCUS +6 DMG!', '#818cf8');
@@ -3051,13 +3084,16 @@ QF.Battle = (() => {
             bossBreakExtra += 10;
           }
         } else if (s.bossTask.type === 'fix') {
-          totalDmg = Math.round(totalDmg * 1.30);
+          totalDmg = Math.round(totalDmg * 1.30) + (hasRelic(s, 'relic_eclipse_lens') ? 12 : 0);
           pierceShield = true;
           isCrit = true;
           bossBreakExtra += 12;
           QF.Effects.spawnPopup(actor.x, m.popupY - 26, '🔍 WEAK-POINT PIERCE 1.3×!', '#fde047', 1.0);
           if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🔍 WEAK POINT SHATTERED: 1.3× PIERCE!', '#fde047');
         }
+      }
+      if (match.storyRun && match.storyRun.turningPointMods && Number(match.storyRun.turningPointMods.breakBonus) > 0) {
+        bossBreakExtra += Number(match.storyRun.turningPointMods.breakBonus);
       }
       if (bossBreakExtra > 0 && match.isBossRaid && match.boss) {
         s.bossBreakBonus = bossBreakExtra;
@@ -3423,7 +3459,8 @@ QF.Battle = (() => {
       const prevDefAwk = defSide.awakenMeter;
       const dmgAwk = Math.min(26, Math.round(14 + finalDmg * 0.45));
       defSide.awakenMeter = Math.min(100, defSide.awakenMeter + dmgAwk);
-      if (prevDefAwk < 100 && defSide.awakenMeter >= 100 && QF.Audio.awakenReady) {
+      const defAwkTh = hasRelic(defSide, 'relic_golden_pen') ? 85 : 100;
+      if (prevDefAwk < defAwkTh && defSide.awakenMeter >= defAwkTh && QF.Audio.awakenReady) {
         QF.Audio.awakenReady();
         QF.Effects.spawnPopup(defActor.x, hm.popupY - 26, '🔥 AWAKEN READY!', '#ffd23f', 0.95);
       }
@@ -3724,8 +3761,18 @@ QF.Battle = (() => {
       boss.phase = 2;
       boss.attackInterval = Math.max(boss.diff === 'heroic' ? 6.5 : 8.0, Math.round(((boss.baseInterval || boss.def.attackInterval || 12) * 0.88) * 10) / 10);
       boss.attackTimer = Math.min(boss.attackTimer, 5.5);
-      if (boss.def.id === 'cleopatra' || boss.def.id === 'equation_hydra' || boss.def.special === 'shield_fog') {
-        boss.shieldHits = 2;
+      if (boss.def.id === 'cleopatra' || boss.def.id === 'equation_hydra' || boss.def.id === 'leviathan' || boss.def.id === 'davinci' || boss.def.id === 'galileo' || boss.def.id === 'lord_null' || boss.def.special === 'shield_fog') {
+        const baseSh = boss.def.id === 'lord_null' ? 3 : 2;
+        const lensReduce = hasRelic(match.sides[0], 'relic_eclipse_lens') ? 1 : 0;
+        boss.shieldHits = Math.max(1, baseSh - lensReduce);
+      }
+      if (match.storyRun && match.storyRun.turningPointMods && Number(match.storyRun.turningPointMods.phase2AwakenBoost) > 0) {
+        const s0 = match.sides[0];
+        if (s0 && s0.hp > 0) {
+          s0.awakenMeter = Math.min(100, Math.max(s0.awakenMeter || 0, Number(match.storyRun.turningPointMods.phase2AwakenBoost)));
+          if (QF.Audio.awakenReady) QF.Audio.awakenReady();
+          QF.Effects.spawnPopup(match.actors[0].x, hm.popupY - 30, '🔥 COURAGE AWAKEN 100%!', '#ffd23f', 1.05);
+        }
       }
       if (QF.Audio.domainClash) QF.Audio.domainClash();
       if (QF.Audio.setMusicMode) QF.Audio.setMusicMode('awakened');
@@ -3754,7 +3801,7 @@ QF.Battle = (() => {
       return;
     }
 
-    const hitAll = boss.def.special === 'hydra_beam' || (boss.phase === 2 && survivors.length === 2);
+    const hitAll = boss.def.special === 'hydra_beam' || boss.def.special === 'null_erasure' || (boss.phase === 2 && survivors.length === 2);
     const targets = hitAll ? survivors.slice() : [survivors[Math.floor(Math.random() * survivors.length)]];
     const quotes = boss.def.quotes || ['FACE MY POWER!'];
     const qTxt = quotes[Math.floor(Math.random() * quotes.length)];
@@ -3762,7 +3809,7 @@ QF.Battle = (() => {
     boss.flash = 0.7;
     boss.lungeTimer = 0.48;
 
-    const beamKind = (boss.def.special === 'hydra_beam' || boss.def.special === 'overclock') ? 'boss_beam' : 'boss_quake';
+    const beamKind = (boss.def.special === 'hydra_beam' || boss.def.special === 'overclock' || boss.def.special === 'mirror_sketch' || boss.def.special === 'eclipse_orbit' || boss.def.special === 'null_erasure') ? 'boss_beam' : 'boss_quake';
     const leadTargetActor = match.actors[targets[0]];
     if (QF.Audio.fighterAttack) QF.Audio.fighterAttack('einstein', boss.phase === 2);
 
@@ -3823,12 +3870,15 @@ QF.Battle = (() => {
           checkOneMoreThing(ti);
 
           if (ts.hp > 0) {
-            if (boss.def.special === 'fog' || boss.def.special === 'shield_fog') {
+            const hasCompass = hasRelic(ts, 'relic_atlantis_compass');
+            if ((boss.def.special === 'fog' || boss.def.special === 'shield_fog' || boss.def.special === 'abyss_tide') && !hasCompass) {
               ts.fogTimer = Math.max(ts.fogTimer, 3.0);
               if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(ti, ts);
-            } else if (boss.def.special === 'overclock') {
+            } else if ((boss.def.special === 'overclock' || boss.def.special === 'mirror_sketch' || boss.def.special === 'null_erasure') && !hasCompass) {
               ts.overclockTimer = Math.max(ts.overclockTimer, 4.0);
               if (QF.UI.syncPanelSabotage) QF.UI.syncPanelSabotage(ti, ts);
+            } else if ((boss.def.special === 'eclipse_orbit' || boss.def.special === 'null_erasure') && !shielded && ts.meter > 0) {
+              ts.meter = Math.max(0, ts.meter - 10);
             }
           }
 
@@ -3910,6 +3960,7 @@ QF.Battle = (() => {
         bossCleared: Boolean(bossCleared),
         isBossRaid: Boolean(match.isBossRaid),
         storyChapter: (match.storyRun && !match.storyRun.isMinion) ? (Number(match.storyRun.chapterNum) || 0) : 0,
+        storyGauntlet: Boolean(match.storyRun && match.storyRun.turningPointChoice === 'ch8_gauntlet'),
         isExamSprint: Boolean(match.isExamSprint),
         isMistakeRetry: Boolean(match.isMistakeRetry),
         isTowerMode: Boolean(match.isTowerMode),

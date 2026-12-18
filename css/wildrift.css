@@ -3282,8 +3282,158 @@ body.in-battle .fight-invite-banner { display: none !important; }
 .story-campaign-box {
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.story-act-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.story-act-tab {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(10, 20, 44, 0.92), rgba(5, 10, 24, 0.96));
+  border: 1.5px solid rgba(148, 163, 184, 0.30);
+  color: #cbd5e1;
+  font-family: var(--font);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.story-act-tab:hover { transform: translateY(-1px); }
+.story-act-tab.on {
+  border-color: var(--wr-gold-hi);
+  color: #fef08a;
+  background: linear-gradient(155deg, rgba(36, 52, 92, 0.96), rgba(11, 20, 44, 0.98));
+  box-shadow: 0 0 16px rgba(243, 224, 159, 0.28);
+}
+.story-act-tab.locked {
+  opacity: 0.68;
+  border-style: dashed;
+}
+.story-act-tab .sat-lock {
+  font-size: 9px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(244, 63, 94, 0.22);
+  border: 1px solid rgba(244, 63, 94, 0.55);
+  color: #fecdd3;
+}
+.chronicle-act-hdr {
+  font-family: var(--font);
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--wr-cyan-hi);
+  padding: 4px 10px;
+  border-left: 3.5px solid var(--wr-cyan-hi);
+  background: rgba(14, 116, 144, 0.14);
+  border-radius: 0 8px 8px 0;
+}
+.chronicle-act-hdr.act2 {
+  color: #fda4af;
+  border-left-color: #f43f5e;
+  background: rgba(244, 63, 94, 0.14);
+}
+/* Turning Point Crossroads Stage */
+.tp-stage {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1.5px solid rgba(250, 204, 21, 0.58);
+  background-color: #060b18;
+  background-size: cover;
+  background-position: center;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tp-head-card {
+  position: relative;
+  z-index: 2;
+  background: rgba(5, 10, 24, 0.86);
+  border: 1px solid color-mix(in srgb, var(--sc, #facc15) 55%, transparent);
+  border-left: 4px solid var(--sc, #facc15);
+  border-radius: 12px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tp-badge {
+  align-self: flex-start;
+  font-family: var(--font);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  color: #fde047;
+}
+.tp-head-card h3 {
+  margin: 0;
+  font-family: var(--font);
+  font-size: clamp(16px, 2.6vw, 22px);
+  color: #f8fafc;
+}
+.tp-head-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #e2e8f0;
+}
+.tp-choices {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+.tp-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 12px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(14, 28, 60, 0.94), rgba(6, 12, 28, 0.98));
+  border: 1.5px solid rgba(250, 204, 21, 0.45);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.tp-card:hover,
+.tp-card:active {
+  transform: translateY(-2px);
+  border-color: #fde047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.34);
+}
+.tp-card-ico { font-size: 22px; line-height: 1; }
+.tp-card b { font-family: var(--font); font-size: 12px; color: #fde047; letter-spacing: 0.03em; }
+.tp-card small { font-size: 11.5px; line-height: 1.38; color: #cbd5e1; }
+@media (max-width: 640px) {
+  .story-act-tab { font-size: 9.8px; padding: 6px 6px; }
+  .tp-stage { padding: 10px; gap: 8px; }
+  .tp-head-card { padding: 9px 10px; }
+  .tp-head-card p { font-size: 12px; }
+  .tp-choices { grid-template-columns: 1fr; gap: 8px; }
+  .tp-card { padding: 10px; }
+}
+body.phone-landscape .tp-stage { padding: 8px 10px; gap: 7px; }
+body.phone-landscape .tp-head-card { padding: 7px 10px; }
+body.phone-landscape .tp-head-card p { font-size: 11.5px; line-height: 1.35; }
+body.phone-landscape .tp-card { padding: 8px 10px; gap: 3px; }
+body.phone-landscape .tp-card b { font-size: 11px; }
+body.phone-landscape .tp-card small { font-size: 10.5px; line-height: 1.25; }
 .story-roadmap {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

@@ -2093,20 +2093,23 @@ QF.UI = (() => {
   }
 
   let storyQuickRematch = false;
+  let activeStoryAct = 1;
   let activeStoryChapter = 1;
   let pendingStoryLaunch = false;
   let activeStoryRun = null;
 
   function getStoryProgress() {
+    const totalCh = Math.max(4, (Array.isArray(QF.STORY_CHAPTERS) && QF.STORY_CHAPTERS.length) || 8);
     const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     if (teacherGuestUnlocked || (acc && (acc.isTeacher || acc.isGuest))) {
-      const spG = (acc && acc.storyProgress && Array.isArray(acc.storyProgress.clearedChapters)) ? acc.storyProgress.clearedChapters : [1, 2, 3, 4];
-      return { maxUnlockedChapter: 4, clearedChapters: acc && acc.isGuest ? spG : [1, 2, 3, 4], totalStoryClears: 4, isAllOpen: true };
+      const allCh = Array.from({ length: totalCh }, (_, i) => i + 1);
+      const spG = (acc && acc.storyProgress && Array.isArray(acc.storyProgress.clearedChapters)) ? acc.storyProgress.clearedChapters : allCh;
+      return { maxUnlockedChapter: totalCh, clearedChapters: acc && acc.isGuest ? spG : allCh, totalStoryClears: totalCh, isAllOpen: true };
     }
     const sp = (acc && acc.storyProgress && typeof acc.storyProgress === 'object') ? acc.storyProgress : {};
     const legacyClears = Math.max(0, Number(acc && acc.stats && acc.stats.bossClears) || 0);
     const cleared = Array.isArray(sp.clearedChapters) ? sp.clearedChapters.slice() : [];
-    const maxCh = Math.min(4, Math.max(1, Number(sp.maxUnlockedChapter) || 1, Math.min(4, 1 + legacyClears)));
+    const maxCh = Math.min(totalCh, Math.max(1, Number(sp.maxUnlockedChapter) || 1, Math.min(4, 1 + legacyClears)));
     return { maxUnlockedChapter: maxCh, clearedChapters: cleared, totalStoryClears: Number(sp.totalStoryClears) || cleared.length, isAllOpen: false };
   }
 
@@ -2126,6 +2129,7 @@ QF.UI = (() => {
   }
 
   function renderBossPicker() {
+    const actTabsEl = $('storyActTabs');
     const roadmapEl = $('storyRoadmap');
     const briefEl = $('storyBriefCard');
     const sagaEl = $('storySagaProgress');
@@ -2137,6 +2141,41 @@ QF.UI = (() => {
     if (activeStoryChapter < 1 || activeStoryChapter > Math.max(1, chapters.length)) activeStoryChapter = 1;
     if (!prog.isAllOpen && activeStoryChapter > prog.maxUnlockedChapter) {
       activeStoryChapter = prog.maxUnlockedChapter;
+    }
+    activeStoryAct = activeStoryChapter >= 5 ? 2 : 1;
+
+    if (actTabsEl && chapters.length > 4) {
+      const act2Unlocked = prog.isAllOpen || prog.maxUnlockedChapter >= 5;
+      actTabsEl.innerHTML = `
+        <button type="button" class="story-act-tab ${activeStoryAct === 1 ? 'on' : ''}" data-act="1">
+          📖 ACT I: BROKEN TOME (1–4)
+        </button>
+        <button type="button" class="story-act-tab ${activeStoryAct === 2 ? 'on' : ''} ${!act2Unlocked ? 'locked' : ''}" data-act="2">
+          🌑 ACT II: ECLIPSE REBELLION (5–8)${!act2Unlocked ? ' <span class="sat-lock">🔒 CH.4</span>' : ''}
+        </button>
+      `;
+      actTabsEl.querySelectorAll('.story-act-tab[data-act]').forEach(btn => {
+        onTap(btn, () => {
+          const actNum = Number(btn.dataset.act) || 1;
+          QF.Audio.unlock();
+          if (actNum === 2 && !act2Unlocked) {
+            QF.Audio.wrong();
+            showTipToast('🌑 Clear Chapter 4 (The Infinite Paradox) to uncover the Act II plot twist!');
+            return;
+          }
+          QF.Audio.blip();
+          activeStoryAct = actNum;
+          const actChapters = chapters.filter(c => (c.act || (c.chapter >= 5 ? 2 : 1)) === actNum);
+          if (actChapters.length) {
+            const firstUnlocked = actChapters.find(c => prog.isAllOpen || c.chapter <= prog.maxUnlockedChapter) || actChapters[0];
+            activeStoryChapter = firstUnlocked.chapter;
+            QF.STATE.settings.bossIndex = firstUnlocked.bossIndex;
+          }
+          storyQuickRematch = false;
+          renderBossPicker();
+          syncBossModeTabUI();
+        });
+      });
     }
 
     if (chronBtn && !chronBtn.dataset.bound) {
@@ -2164,9 +2203,10 @@ QF.UI = (() => {
     const isSolo = QF.STATE.settings.playMode === 'solo';
     const isHeroic = QF.STATE.settings.bossDiff === 'heroic';
 
-    // 1. Render 4-Chapter Story Roadmap + Active Chapter Briefing
-    if (roadmapEl && chapters.length) {
-      roadmapEl.innerHTML = chapters.map(ch => {
+    // 1. Render 4-Chapter Story Roadmap for the active Act + Active Chapter Briefing
+    const actChapters = chapters.filter(c => (c.act || (c.chapter >= 5 ? 2 : 1)) === activeStoryAct);
+    if (roadmapEl && actChapters.length) {
+      roadmapEl.innerHTML = actChapters.map(ch => {
         const isUnlocked = prog.isAllOpen || ch.chapter <= prog.maxUnlockedChapter;
         const isCleared = prog.clearedChapters.includes(ch.chapter);
         const isActive = ch.chapter === activeStoryChapter;
@@ -2208,6 +2248,7 @@ QF.UI = (() => {
       const isCleared = prog.clearedChapters.includes(ch.chapter);
       const bossHp = Math.round((isSolo ? bossDef.soloHp : bossDef.coopHp) * (isHeroic ? 1.30 : 1.0));
       const thumbUrl = QF.Characters.getThumbUrl(bossDef.sprite);
+      const firstClearCoins = ch.chapter >= 8 ? 150 : (ch.chapter >= 5 ? 100 : 80);
       briefEl.style.setProperty('--sc', ch.color || '#38bdf8');
       briefEl.style.setProperty('--sb-bg', `url('assets/worlds/world_${ch.worldId}.webp')`);
       briefEl.innerHTML = `
@@ -2217,7 +2258,8 @@ QF.UI = (() => {
         <div class="sb-body">
           <div class="sb-tags">
             <span class="sb-tag">${escapeHtml(ch.subtitle)}</span>
-            <span class="sb-tag shard">${ch.shardIcon} ${escapeHtml(ch.shardName)}${isCleared ? ' ✓' : ' (+80 🪙 FIRST CLEAR)'}</span>
+            <span class="sb-tag shard">${ch.shardIcon} ${escapeHtml(ch.shardName)}${isCleared ? ' ✓' : ` (+${firstClearCoins} 🪙 FIRST CLEAR)`}</span>
+            ${ch.turningPoint ? `<span class="sb-tag" style="background:rgba(250,204,21,.16);border-color:#facc15;color:#fde047">⚡ TURNING POINT</span>` : ''}
             ${ch.chapter === 1 ? `<span class="sb-tag" style="background:rgba(236,72,153,.2);border-color:#f472b6;color:#fbcfe8">🪄 UNLOCKS MR. BRYAN!</span>` : ''}
           </div>
           <h3>${escapeHtml(ch.actLabel)}: ${escapeHtml(ch.title)}</h3>
@@ -2225,7 +2267,8 @@ QF.UI = (() => {
           <div class="sb-path-preview">
             <span class="sb-step">🎬 VN Intro</span>
             <span class="sb-step">1. ${ch.minion.icon} ${escapeHtml(ch.minion.short)}</span>
-            <span class="sb-step">2. ✨ Relic &amp; Narrative Event</span>
+            <span class="sb-step">2. ✨ Relic &amp; Event</span>
+            ${ch.turningPoint ? `<span class="sb-step">⚡ Turning Point</span>` : ''}
             <span class="sb-step">3. ${bossDef.icon} ${escapeHtml(bossDef.short)} (${bossHp} HP)</span>
           </div>
           ${isCleared ? `
@@ -5708,8 +5751,9 @@ QF.UI = (() => {
     if (actorKey === 'boss' && bossDef) {
       return (bossDef.sprites && bossDef.sprites[p]) || bossDef.sprite;
     }
-    if (actorKey === 'cleopatra' || actorKey === 'tesla' || actorKey === 'tense_rex' || actorKey === 'equation_hydra') {
-      return `assets/bosses/${actorKey}.webp`;
+    const cameoBoss = Array.isArray(QF.BOSSES) ? QF.BOSSES.find(b => b && b.id === actorKey) : null;
+    if (cameoBoss) {
+      return (cameoBoss.sprites && cameoBoss.sprites[p]) || cameoBoss.sprite;
     }
     return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.webp';
   }
@@ -5718,6 +5762,8 @@ QF.UI = (() => {
     if (actorKey === 'hero') return `assets/characters/${getActiveHeroFighter().id}_idle.webp`;
     if (actorKey === 'mrrene' || actorKey === 'mrbryan') return `assets/characters/${actorKey}_idle.webp`;
     if (actorKey === 'minion' && ch && ch.minion) return ch.minion.sprite;
+    const cameoBoss = Array.isArray(QF.BOSSES) ? QF.BOSSES.find(b => b && b.id === actorKey) : null;
+    if (cameoBoss) return cameoBoss.sprite;
     return bossDef ? bossDef.sprite : 'assets/characters/mrrene_idle.webp';
   }
 
@@ -5937,7 +5983,9 @@ QF.UI = (() => {
       maxHpBonus: run ? (run.maxHpBonus || 0) : 0,
       startMeter: run ? (run.startMeter || 0) : 0,
       churchillRelicUsed: run ? Boolean(run.churchillRelicUsed) : false,
-      relics: run && Array.isArray(run.relics) ? run.relics.slice() : []
+      relics: run && Array.isArray(run.relics) ? run.relics.slice() : [],
+      turningPointChoice: run ? (run.turningPointChoice || '') : '',
+      turningPointMods: (run && run.turningPointMods && typeof run.turningPointMods === 'object') ? { ...run.turningPointMods } : {}
     };
   }
 
@@ -5971,7 +6019,10 @@ QF.UI = (() => {
       maxHpBonus: 0,
       startMeter: 0,
       churchillRelicUsed: false,
-      relics: []
+      relics: [],
+      turningPointDone: false,
+      turningPointChoice: '',
+      turningPointMods: {}
     };
     if (QF.Stage3D) QF.Stage3D.setWorld(ch.worldId);
     if (opts.quickBoss) {
@@ -6002,11 +6053,95 @@ QF.UI = (() => {
     });
   }
 
+  function renderStoryTurningPointStage(ch, bossDef) {
+    const ov = $('storyRunModal');
+    const body = $('storyRunBody');
+    const tp = ch && ch.turningPoint;
+    if (!ov || !body || !tp || !activeStoryRun) {
+      renderStoryPreBossStage();
+      return;
+    }
+    if ($('storyRunHead')) $('storyRunHead').textContent = `${tp.badge || '⚡ TURNING POINT'} — ${ch.actLabel}`;
+    setStoryModalMode(false);
+    renderStoryRunMetaBar();
+    const bgUrl = `assets/worlds/world_${ch.worldId}.webp`;
+    const choices = Array.isArray(tp.choices) ? tp.choices : [];
+    body.innerHTML = `
+      <div class="tp-stage" style="background-image:url('${escapeAttr(bgUrl)}')">
+        <div class="ses-scrim" aria-hidden="true"></div>
+        <div class="tp-head-card" style="--sc:${escapeAttr(ch.color || '#facc15')}">
+          <span class="tp-badge">${escapeHtml(tp.badge || '⚡ STORY TURNING POINT')}</span>
+          <h3>${escapeHtml(tp.title || 'DECISIVE CROSSROADS')}</h3>
+          <p>${escapeHtml(formatStoryLine(tp.prompt || '', ch))}</p>
+        </div>
+        <div class="tp-choices" id="storyTpChoices">
+          ${choices.map((c, idx) => `
+            <button type="button" class="tp-card" data-tpc="${idx}">
+              <span class="tp-card-ico">${escapeHtml(c.icon || '⚡')}</span>
+              <b>${escapeHtml(c.label)}</b>
+              <small>${escapeHtml(c.sub)}</small>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `;
+    ov.classList.add('show');
+    body.querySelectorAll('.tp-card[data-tpc]').forEach(btn => {
+      onTap(btn, () => {
+        const idx = Number(btn.dataset.tpc) || 0;
+        const choice = choices[idx] || choices[0];
+        if (!choice || !activeStoryRun) return;
+        QF.Audio.select();
+        activeStoryRun.turningPointDone = true;
+        activeStoryRun.turningPointChoice = choice.id || '';
+        const mods = (choice.mods && typeof choice.mods === 'object') ? choice.mods : {};
+        activeStoryRun.turningPointMods = { ...mods };
+        if (Number(mods.bonusMaxHp) > 0) {
+          activeStoryRun.maxHpBonus = (activeStoryRun.maxHpBonus || 0) + Number(mods.bonusMaxHp);
+          activeStoryRun.maxHp = (activeStoryRun.maxHp || 100) + Number(mods.bonusMaxHp);
+          activeStoryRun.hp = Math.min(activeStoryRun.maxHp, (activeStoryRun.hp || 100) + Number(mods.bonusMaxHp));
+        }
+        if (Number(mods.healPct) > 0) {
+          const healAmt = Math.max(10, Math.round((activeStoryRun.maxHp || 100) * Number(mods.healPct)));
+          activeStoryRun.hp = Math.min(activeStoryRun.maxHp || 100, (activeStoryRun.hp || 50) + healAmt);
+        }
+        if (Number(mods.hpDelta) !== 0 && Number.isFinite(mods.hpDelta)) {
+          activeStoryRun.hp = Math.max(12, Math.min(activeStoryRun.maxHp || 100, (activeStoryRun.hp || 50) + Number(mods.hpDelta)));
+        }
+        if (Number(mods.startMeter) > 0) {
+          activeStoryRun.startMeter = Math.min(100, Math.max(activeStoryRun.startMeter || 0, Number(mods.startMeter)));
+        }
+        if (mods.bonusRelicRare) {
+          const rarePick = draftStoryRelics(1, true)[0];
+          if (rarePick && !activeStoryRun.relics.includes(rarePick.id)) {
+            activeStoryRun.relics.push(rarePick.id);
+          }
+        }
+        renderStoryRunMetaBar();
+        if (Array.isArray(choice.reactionDialog) && choice.reactionDialog.length) {
+          playStoryVN({
+            chapter: ch,
+            headerTitle: `⚡ TURNING POINT — ${tp.title || ch.title}`,
+            beats: choice.reactionDialog,
+            ctaLabel: `👹 FACE ${bossDef.short} →`,
+            onDone: () => renderStoryPreBossStage()
+          });
+        } else {
+          renderStoryPreBossStage();
+        }
+      });
+    });
+  }
+
   function renderStoryPreBossStage() {
     const ov = $('storyRunModal');
     if (!ov || !activeStoryRun) return;
     const ch = getStoryChapterDef(activeStoryRun.chapterNum);
     const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || QF.BOSSES[0];
+    if (ch && ch.turningPoint && !activeStoryRun.turningPointDone) {
+      renderStoryTurningPointStage(ch, bossDef);
+      return;
+    }
     const beats = Array.isArray(ch.preBossDialog) && ch.preBossDialog.length
       ? ch.preBossDialog
       : [{ speaker: bossDef.name, side: 'right', actor: 'boss', pose: 'attack', color: bossDef.color, fx: 'shake', line: (bossDef.quotes && bossDef.quotes[0]) || 'Face me!' }];
@@ -6367,10 +6502,13 @@ QF.UI = (() => {
     }
 
     const renderChapterClearedSummary = () => {
-      const nextCh = ch.chapter < 4 ? getStoryChapterDef(ch.chapter + 1) : null;
+      const chaptersList = Array.isArray(QF.STORY_CHAPTERS) ? QF.STORY_CHAPTERS : [];
+      const nextCh = ch.chapter < chaptersList.length ? getStoryChapterDef(ch.chapter + 1) : null;
       setStoryModalMode(false);
       if ($('storyRunHead')) {
-        $('storyRunHead').textContent = `🏆 ${ch.actLabel} COMPLETE — ${ch.shardIcon} ${ch.shardName.toUpperCase()} RESTORED!`;
+        $('storyRunHead').textContent = ch.chapter === 4
+          ? `🌑 ACT I CLIFFHANGER — ${ch.shardIcon} ${ch.shardName.toUpperCase()} SHATTERED!`
+          : `🏆 ${ch.actLabel} COMPLETE — ${ch.shardIcon} ${ch.shardName.toUpperCase()} RESTORED!`;
       }
       renderStoryRunMetaBar();
       body.innerHTML = `
@@ -6394,8 +6532,10 @@ QF.UI = (() => {
             </div>
           ` : ''}
           ${ch.chapter === 1 ? `<div style="padding:7px 11px;border-radius:9px;background:rgba(236,72,153,.18);border:1px solid #f472b6;color:#fbcfe8;font-size:12px;font-weight:700">🪄 MR. BRYAN BOSS RAID UNLOCK COMPLETE! Check Shop → HEROES to claim Mr. Bryan FREE!</div>` : ''}
+          ${ch.chapter === 4 ? `<div style="padding:8px 11px;border-radius:9px;background:rgba(244,63,94,.20);border:1px solid #f43f5e;color:#fecdd3;font-size:12px;font-weight:800">🌑 ACT II UNLOCKED: THE ECLIPSE REBELLION (CHAPTERS 5–8)! Dive into Sunken Atlantis to rescue Mr. Bryan!</div>` : ''}
+          ${ch.chapter === 8 ? `<div style="padding:8px 11px;border-radius:9px;background:rgba(250,204,21,.18);border:1px solid #facc15;color:#fef08a;font-size:12px;font-weight:800">👑 CHRONO-TOME SAGA COMPLETE! +150 🪙 &amp; ECLIPSE BREAKER BADGE AWARDED!</div>` : ''}
           <div class="sd-foot">
-            ${nextCh ? `<button id="storyNextChBtn" class="btn big" type="button">▶ ADVANCE TO CHAPTER ${nextCh.chapter}</button>` : ''}
+            ${nextCh ? `<button id="storyNextChBtn" class="btn big" type="button">${ch.chapter === 4 ? '🌑 ENTER ACT II: CHAPTER 5 →' : `▶ ADVANCE TO CHAPTER ${nextCh.chapter}`}</button>` : ''}
             <button id="storyFinishCampaignBtn" class="btn ${nextCh ? 'alt' : 'big'}" type="button">🏠 RETURN TO STORY MAP</button>
           </div>
         </div>
@@ -6451,63 +6591,71 @@ QF.UI = (() => {
     const chapters = Array.isArray(QF.STORY_CHAPTERS) ? QF.STORY_CHAPTERS : [];
     const clearedCnt = chapters.filter(c => prog.clearedChapters.includes(c.chapter)).length;
 
+    const renderChronCard = ch => {
+      const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || QF.BOSSES[0];
+      const isUnlocked = prog.isAllOpen || ch.chapter <= prog.maxUnlockedChapter;
+      const isCleared = prog.clearedChapters.includes(ch.chapter);
+      const thumbUrl = QF.Characters.getThumbUrl(bossDef.sprite);
+      if (!isUnlocked) {
+        return `
+          <div class="chronicle-card locked">
+            <div class="cc-top">
+              <span class="cc-badge">🔒 ${escapeHtml(ch.actLabel)}</span>
+              <span class="cc-shard">❓ CLASSIFIED</span>
+            </div>
+            <p class="cc-locked-txt">Clear Chapter ${ch.chapter - 1} in Story Raid to decrypt this chapter’s plot dossier and real-world subject knowledge.</p>
+          </div>
+        `;
+      }
+      return `
+        <div class="chronicle-card ${isCleared ? 'cleared' : ''}" style="--cc:${ch.color}">
+          <div class="cc-top">
+            <span class="cc-badge">${ch.shardIcon} ${escapeHtml(ch.actLabel)}: ${escapeHtml(ch.title)}</span>
+            <span class="cc-shard">${isCleared ? '✅ CLEARED' : '▶ IN PROGRESS'}</span>
+          </div>
+          <div class="cc-head">
+            <img src="${escapeAttr(thumbUrl)}" onerror="this.onerror=null;this.src='${escapeAttr(bossDef.sprite)}'" alt="${escapeAttr(bossDef.short)}">
+            <div>
+              <b>${escapeHtml(bossDef.name)}</b>
+              <small>${escapeHtml(ch.locationTag || ch.subtitle)}</small>
+              <p>${escapeHtml(ch.recap || ch.motive)}</p>
+            </div>
+          </div>
+          ${isCleared || prog.isAllOpen ? `
+            <div class="cc-clue">
+              <b>🔎 ${escapeHtml(ch.clueTitle || 'Decrypted Clue')}</b>
+              <p>${escapeHtml(ch.clueBody || '')}</p>
+            </div>
+            ${bossDef.factTitle ? `
+              <div class="cc-fact">
+                <b>📖 ${escapeHtml(bossDef.factTitle)}</b>
+                <p>${escapeHtml(bossDef.factBody || '')}</p>
+              </div>
+            ` : ''}
+          ` : `
+            <div class="cc-clue pending">
+              <b>🔎 CLUE ENCRYPTED</b>
+              <p>Defeat ${escapeHtml(bossDef.short)} to unlock this chapter’s mystery clue and Subject Fact File.</p>
+            </div>
+          `}
+        </div>
+      `;
+    };
+
+    const act1Ch = chapters.filter(c => (c.act || (c.chapter >= 5 ? 2 : 1)) === 1);
+    const act2Ch = chapters.filter(c => (c.act || (c.chapter >= 5 ? 2 : 1)) === 2);
+
     body.innerHTML = `
       <div class="chronicle-intro">
-        <b>🕰️ THE FROZEN BELL MYSTERY (${clearedCnt} / ${chapters.length} SHARDS RESTORED)</b>
-        <p>At 8:15 AM sharp, the J1 school bell froze in mid-air and split the Great Chrono-Tome into four Era Shards. Clear chapters to decrypt mystery clues and Subject Fact Files!</p>
+        <b>🕰️ THE CHRONO-TOME &amp; ECLIPSE SAGA (${clearedCnt} / ${chapters.length} SHARDS RESTORED)</b>
+        <p>At 8:15 AM sharp, the J1 school bell froze—and breaking the four Era Seals awakened Lord Null’s Eclipse Rebellion! Clear all 8 chapters across both Acts to rescue Mr. Bryan and reclaim the Chrono-Tome.</p>
       </div>
-      <div class="chronicle-grid">
-        ${chapters.map(ch => {
-          const bossDef = (QF.BOSSES && QF.BOSSES[ch.bossIndex]) || QF.BOSSES[0];
-          const isUnlocked = prog.isAllOpen || ch.chapter <= prog.maxUnlockedChapter;
-          const isCleared = prog.clearedChapters.includes(ch.chapter);
-          const thumbUrl = QF.Characters.getThumbUrl(bossDef.sprite);
-          if (!isUnlocked) {
-            return `
-              <div class="chronicle-card locked">
-                <div class="cc-top">
-                  <span class="cc-badge">🔒 ${escapeHtml(ch.actLabel)}</span>
-                  <span class="cc-shard">❓ CLASSIFIED</span>
-                </div>
-                <p class="cc-locked-txt">Clear Chapter ${ch.chapter - 1} in Story Raid to decrypt this chapter’s plot dossier and real-world subject knowledge.</p>
-              </div>
-            `;
-          }
-          return `
-            <div class="chronicle-card ${isCleared ? 'cleared' : ''}" style="--cc:${ch.color}">
-              <div class="cc-top">
-                <span class="cc-badge">${ch.shardIcon} ${escapeHtml(ch.actLabel)}: ${escapeHtml(ch.title)}</span>
-                <span class="cc-shard">${isCleared ? '✅ CLEARED' : '▶ IN PROGRESS'}</span>
-              </div>
-              <div class="cc-head">
-                <img src="${escapeAttr(thumbUrl)}" onerror="this.onerror=null;this.src='${escapeAttr(bossDef.sprite)}'" alt="${escapeAttr(bossDef.short)}">
-                <div>
-                  <b>${escapeHtml(bossDef.name)}</b>
-                  <small>${escapeHtml(ch.locationTag || ch.subtitle)}</small>
-                  <p>${escapeHtml(ch.recap || ch.motive)}</p>
-                </div>
-              </div>
-              ${isCleared || prog.isAllOpen ? `
-                <div class="cc-clue">
-                  <b>🔎 ${escapeHtml(ch.clueTitle || 'Decrypted Clue')}</b>
-                  <p>${escapeHtml(ch.clueBody || '')}</p>
-                </div>
-                ${bossDef.factTitle ? `
-                  <div class="cc-fact">
-                    <b>📖 ${escapeHtml(bossDef.factTitle)}</b>
-                    <p>${escapeHtml(bossDef.factBody || '')}</p>
-                  </div>
-                ` : ''}
-              ` : `
-                <div class="cc-clue pending">
-                  <b>🔎 CLUE ENCRYPTED</b>
-                  <p>Defeat ${escapeHtml(bossDef.short)} to unlock this chapter’s mystery clue and Subject Fact File.</p>
-                </div>
-              `}
-            </div>
-          `;
-        }).join('')}
-      </div>
+      <div class="chronicle-act-hdr">📖 ACT I — THE BROKEN TOME (CHAPTERS 1–4)</div>
+      <div class="chronicle-grid">${act1Ch.map(renderChronCard).join('')}</div>
+      ${act2Ch.length ? `
+        <div class="chronicle-act-hdr act2">🌑 ACT II — THE ECLIPSE REBELLION (CHAPTERS 5–8)</div>
+        <div class="chronicle-grid">${act2Ch.map(renderChronCard).join('')}</div>
+      ` : ''}
       <div class="sd-foot">
         <button type="button" id="closeChronicleBtn" class="btn big">← BACK TO STORY MAP</button>
       </div>
@@ -6869,9 +7017,10 @@ QF.UI = (() => {
       suBtn.classList.toggle('ready', ready);
     }
     if (awBtn && s.fighter.awaken) {
+      const awTh = (Array.isArray(s.storyRelics) && s.storyRelics.includes('relic_golden_pen')) ? 85 : 100;
       const awMeter = Math.max(0, Math.min(100, s.awakenMeter || 0));
       const isActive = (s.awakenTimer || 0) > 0;
-      const ready = !isActive && awMeter >= 100 && s.lockout <= 0;
+      const ready = !isActive && awMeter >= awTh && s.lockout <= 0;
       const fillEl = awBtn.querySelector('.act-fill');
       const badgeEl = awBtn.querySelector('.tap-badge');
       const fillPct = isActive ? Math.max(0, Math.min(100, (s.awakenTimer / (s.awakenMax || 14)) * 100)) : awMeter;
@@ -7230,9 +7379,10 @@ QF.UI = (() => {
       ? QF.Battle.getBossSkillMeta(s.fighter)
       : { icon: s.fighter.skillIcon, short: s.fighter.skillShort, desc: s.fighter.skillDesc };
     const aw = s.fighter.awaken || { short: 'AWAKEN', badge: '🔥' };
+    const awTh = (Array.isArray(s.storyRelics) && s.storyRelics.includes('relic_golden_pen')) ? 85 : 100;
     const awMeter = Math.max(0, Math.min(100, s.awakenMeter || 0));
     const awActive = (s.awakenTimer || 0) > 0;
-    const awReady = !awActive && awMeter >= 100 && s.lockout <= 0;
+    const awReady = !awActive && awMeter >= awTh && s.lockout <= 0;
     const awFill = awActive ? Math.max(0, Math.min(100, (s.awakenTimer / (s.awakenMax || 14)) * 100)) : awMeter;
     const awBadge = awActive ? `ACTIVE ${Math.ceil(s.awakenTimer)}s` : awReady ? '🔥 AWAKEN!' : `${Math.round(awMeter)}%`;
     const kSkill = s.side === 0 ? 'T' : '[';

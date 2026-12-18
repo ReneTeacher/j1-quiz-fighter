@@ -59,7 +59,7 @@ QF.Characters = (() => {
   const THUMB_RE = /^assets\/(?:characters\/[a-z0-9_]+_idle|skins\/skin_[a-z0-9_]+_(?:idle|attack|skill))\.(?:png|webp)$/i;
   function getThumbUrl(url) {
     const u = String(url || '');
-    const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra)\.(?:png|webp)$/i.exec(u);
+    const bossM = /^assets\/bosses\/(tense_rex|cleopatra|tesla|equation_hydra|leviathan|davinci|galileo|lord_null)\.(?:png|webp)$/i.exec(u);
     if (bossM) return 'assets/thumbs/boss_' + bossM[1].toLowerCase() + '.webp';
     const minM = /^assets\/bosses\/(minion_[a-z0-9_]+)\.(?:png|webp)$/i.exec(u);
     if (minM) return 'assets/thumbs/' + minM[1].toLowerCase() + '.webp';

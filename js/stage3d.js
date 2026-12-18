@@ -27,7 +27,11 @@ QF.Stage3D = (() => {
     tense_rex:      { label: 'JURASSIC CLOCKWORK VOLCANO',     img: 'assets/worlds/world_tense_rex.webp',      ambient: 'embers',    rim: '#f97316', glow: 'rgba(239, 68, 68, 0.18)' },
     cleopatra:      { label: 'PYRAMIDS OF GIZA & NILE TEMPLE', img: 'assets/worlds/world_cleopatra.webp',      ambient: 'stars',     rim: '#facc15', glow: 'rgba(250, 204, 21, 0.16)' },
     tesla:          { label: 'WARDENCLYFFE LIGHTNING TOWER',   img: 'assets/worlds/world_tesla.webp',          ambient: 'lightning', rim: '#38bdf8', glow: 'rgba(56, 189, 248, 0.18)' },
-    equation_hydra: { label: 'HYPER-GEOMETRY VOID',            img: 'assets/worlds/world_equation_hydra.webp', ambient: 'sparks',    rim: '#10b981', glow: 'rgba(16, 185, 129, 0.17)' }
+    equation_hydra: { label: 'HYPER-GEOMETRY VOID',            img: 'assets/worlds/world_equation_hydra.webp', ambient: 'sparks',    rim: '#10b981', glow: 'rgba(16, 185, 129, 0.17)' },
+    leviathan:      { label: 'SUNKEN ATLANTIS TRENCH',         img: 'assets/worlds/world_leviathan.webp',      ambient: 'rain',      rim: '#0ea5e9', glow: 'rgba(14, 165, 233, 0.20)' },
+    davinci:        { label: 'RENAISSANCE SKY WORKSHOP',       img: 'assets/worlds/world_davinci.webp',        ambient: 'embers',    rim: '#f59e0b', glow: 'rgba(245, 158, 11, 0.20)' },
+    galileo:        { label: 'CELESTIAL ECLIPSE OBSERVATORY',  img: 'assets/worlds/world_galileo.webp',        ambient: 'stars',     rim: '#eab308', glow: 'rgba(234, 179, 8, 0.20)' },
+    lord_null:      { label: 'CITADEL OF BLANK PAGES',         img: 'assets/worlds/world_lord_null.webp',      ambient: 'sparks',    rim: '#f43f5e', glow: 'rgba(244, 63, 94, 0.22)' }
   };
 
   const MOVIE_WORLDS = ['elon', 'brucelee', 'jensen', 'shakespeare', 'einstein', 'beethoven', 'stevejobs', 'zhugeliang', 'taylor', 'mrbeast', 'ishowspeed', 'mulan', 'joan', 'curie', 'lisa', 'cleopatra', 'tesla'];

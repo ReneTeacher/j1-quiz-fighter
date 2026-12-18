@@ -1727,6 +1727,118 @@ QF.BOSSES = [
     ],
     factTitle: 'Math Fact: The Golden Number Pi (π) & Three Pillars',
     factBody: 'Pi (π ≈ 3.14159…) is the ratio of any circle’s circumference to its diameter—it goes on forever without ever repeating! Together, Arithmetic (numbers), Algebra (patterns & x), and Geometry (shapes) form the 3 core heads of secondary mathematics.'
+  },
+  {
+    id: 'leviathan',
+    tier: 5,
+    icon: '🌊',
+    name: 'ABYSSAL LEVIATHAN',
+    short: 'LEVIATHAN',
+    subject: 'GEOGRAPHY • DEEP OCEANS',
+    soloHp: 225,
+    coopHp: 385,
+    attackInterval: 11.0,
+    atkDmg: 15,
+    special: 'abyss_tide',
+    color: '#0ea5e9',
+    glow: '#38bdf8',
+    sprite: 'assets/bosses/leviathan.webp',
+    sprites: {
+      idle: 'assets/bosses/leviathan.webp',
+      attack: 'assets/bosses/leviathan_attack.webp',
+      ko: 'assets/bosses/leviathan_ko.webp'
+    },
+    quotes: [
+      'Deep currents swallow every careless clause!',
+      'Not even the Five Oceans can hold back the Tide!',
+      'Navigate the Mariana Abyss—or sink!'
+    ],
+    factTitle: 'Geography Fact: The Five Oceans & Mariana Trench',
+    factBody: 'Earth has 5 oceans (Pacific, Atlantic, Indian, Southern, Arctic) covering 71% of our planet! The Pacific’s Mariana Trench plunges nearly 11 km deep—deeper than Mount Everest is tall—where tectonic plates collide.'
+  },
+  {
+    id: 'davinci',
+    tier: 6,
+    icon: '🪽',
+    name: 'DA VINCI THE IRON POLYMATH',
+    short: 'DA VINCI',
+    subject: 'RENAISSANCE ART & DESIGN',
+    soloHp: 240,
+    coopHp: 405,
+    attackInterval: 10.6,
+    atkDmg: 16,
+    special: 'mirror_sketch',
+    color: '#f59e0b',
+    glow: '#fde047',
+    sprite: 'assets/bosses/davinci.webp',
+    sprites: {
+      idle: 'assets/bosses/davinci.webp',
+      attack: 'assets/bosses/davinci_attack.webp',
+      ko: 'assets/bosses/davinci_ko.webp'
+    },
+    quotes: [
+      'Measure the wingspan before you dare fly!',
+      'Every secret in my Codex is written backwards!',
+      'Art and engineering share a single blade!'
+    ],
+    factTitle: 'History Fact: Leonardo da Vinci’s Mirror Notebooks',
+    factBody: 'Renaissance genius Leonardo da Vinci filled over 7,000 notebook pages with flying machines, bridges, and anatomy—written backwards in "mirror script" so his left hand wouldn’t smudge wet ink AND to guard his inventions!'
+  },
+  {
+    id: 'galileo',
+    tier: 7,
+    icon: '🔭',
+    name: 'GALILEO THE STAR-KEEPER',
+    short: 'GALILEO',
+    subject: 'ASTRONOMY • COSMOS',
+    soloHp: 255,
+    coopHp: 425,
+    attackInterval: 10.2,
+    atkDmg: 16,
+    special: 'eclipse_orbit',
+    color: '#eab308',
+    glow: '#60a5fa',
+    sprite: 'assets/bosses/galileo.webp',
+    sprites: {
+      idle: 'assets/bosses/galileo.webp',
+      attack: 'assets/bosses/galileo_attack.webp',
+      ko: 'assets/bosses/galileo_ko.webp'
+    },
+    quotes: [
+      'Wait—do the stars orbit Earth, or the Sun?!',
+      'Four moons circle Jupiter before your eyes!',
+      'Hold steady under the golden eclipse!'
+    ],
+    factTitle: 'Science Fact: Galileo’s 1609 Telescope & Jupiter’s Moons',
+    factBody: 'In 1609, Galileo improved the spyglass telescope and discovered four giant moons orbiting Jupiter! That proved not everything in space orbits Earth—helping confirm Copernicus’s heliocentric (Sun-centered) solar system.'
+  },
+  {
+    id: 'lord_null',
+    tier: 8,
+    icon: '✒️',
+    name: 'LORD NULL, ERASER EMPEROR',
+    short: 'LORD NULL',
+    subject: 'CHRONO-TOME GRAND FINALE',
+    soloHp: 280,
+    coopHp: 470,
+    attackInterval: 9.8,
+    atkDmg: 17,
+    special: 'null_erasure',
+    color: '#f43f5e',
+    glow: '#e2e8f0',
+    sprite: 'assets/bosses/lord_null.webp',
+    sprites: {
+      idle: 'assets/bosses/lord_null.webp',
+      attack: 'assets/bosses/lord_null_attack.webp',
+      ko: 'assets/bosses/lord_null_ko.webp'
+    },
+    quotes: [
+      'Zero mistakes if you leave every page BLANK!',
+      'Why struggle to learn when you can erase the test?!',
+      'One stroke of my Red Scythe wipes all memory!'
+    ],
+    factTitle: 'Mastery Secret: Mistakes Build Champions!',
+    factBody: 'Nobody learns English, math, or science by leaving the page blank! Every error reviewed in Mistake Revenge strengthens memory pathways—turning hesitation into lifelong confidence.'
   }
 ];
 
@@ -1742,7 +1854,11 @@ QF.STORY_RELICS = [
   { id: 'relic_parry_aegis',     icon: '🛡️', name: 'Aegis of Focus',          rarity: 'RARE',   color: '#4ade80', desc: 'Perfect Parry & Interrupt deal +16 DMG & +6 HP' },
   { id: 'relic_churchill_v',     icon: '✌️', name: 'Courage Medallion',       rarity: 'MYTHIC', color: '#a855f7', desc: 'Survive lethal KO once per run at 25 HP + 100% ⚡' },
   { id: 'relic_fractal_prism',   icon: '💎', name: 'Fractal Prism',           rarity: 'MYTHIC', color: '#c084fc', desc: '2× ALL-IN deals 2.5× DMG & misses deal 0 self-DMG' },
-  { id: 'relic_sleepy_tea',      icon: '🍵', name: 'Oolong Milk Tea',         rarity: 'COMMON', color: '#34d399', desc: 'Delays every monster & boss strike by +2.5s' }
+  { id: 'relic_sleepy_tea',      icon: '🍵', name: 'Oolong Milk Tea',         rarity: 'COMMON', color: '#34d399', desc: 'Delays every monster & boss strike by +2.5s' },
+  { id: 'relic_atlantis_compass',icon: '🧭', name: 'Abyssal Compass',         rarity: 'RARE',   color: '#0ea5e9', desc: 'Immune to Fog & Overclock + +6 DMG on first 2 hits' },
+  { id: 'relic_codex_wing',      icon: '🪽', name: "Da Vinci's Wing",         rarity: 'RARE',   color: '#f59e0b', desc: 'Start every battle with 1 Guard Shield & +15% Speed DMG' },
+  { id: 'relic_eclipse_lens',    icon: '🔭', name: "Galileo's Lens",          rarity: 'RARE',   color: '#60a5fa', desc: 'Boss Phase 2 starts with -1 Shield & Weak-Point Fix +12 DMG' },
+  { id: 'relic_golden_pen',      icon: '✒️', name: 'Pen of Courage',          rarity: 'MYTHIC', color: '#f43f5e', desc: 'Awaken unlocks at 85% ⚡ & +10% DMG vs Bosses' }
 ];
 
 QF.STORY_HERO_LINES = {
@@ -1772,6 +1888,7 @@ QF.STORY_HERO_LINES = {
 
 QF.STORY_CHAPTERS = [
   {
+    act: 1,
     chapter: 1,
     actLabel: 'CHAPTER 1',
     title: 'THE BROKEN CLOCK',
@@ -1927,6 +2044,7 @@ QF.STORY_CHAPTERS = [
     }
   },
   {
+    act: 1,
     chapter: 2,
     actLabel: 'CHAPTER 2',
     title: 'SANDS OF NINE TONGUES',
@@ -2081,6 +2199,7 @@ QF.STORY_CHAPTERS = [
     }
   },
   {
+    act: 1,
     chapter: 3,
     actLabel: 'CHAPTER 3',
     title: '60 HZ TEMPEST',
@@ -2235,8 +2354,9 @@ QF.STORY_CHAPTERS = [
     }
   },
   {
+    act: 1,
     chapter: 4,
-    actLabel: 'CHAPTER 4 • FINALE',
+    actLabel: 'CH 4 • ACT I FINALE',
     title: 'THE INFINITE PARADOX',
     subtitle: 'Hyper-Geometry Void',
     locationTag: 'HYPER-GEOMETRY VOID • TIMELINE CORE',
@@ -2247,10 +2367,10 @@ QF.STORY_CHAPTERS = [
     worldId: 'equation_hydra',
     color: '#8b5cf6',
     glow: '#f472b6',
-    motive: 'At the center of the timeline vortex, The Equation Hydra holds the final Infinity Shard and twists every subject out of balance. Shatter the paradox and rescue the J1 Semester!',
-    recap: 'In the final Void confrontation, Mr. Rene’s Iron Discipline, Mr. Bryan’s Adult Nen, and your hero’s mastery balanced all three heads of The Equation Hydra and restored the Great Chrono-Tome.',
-    clueTitle: 'Final Chronicle: The Chrono-Tome Restored',
-    clueBody: 'When the four shards reunited, the J1 school bell finally finished ringing at 8:15 AM—not a second wasted, and every fighter returned with unbreakable knowledge!',
+    motive: 'At the center of the timeline vortex, The Equation Hydra guards the Infinity Shard. Reunite all four shards to ring the 8:15 AM bell—or uncover who really froze time!',
+    recap: 'Just as your squad defeated The Equation Hydra and rang the school bell, a dark Eclipse cracked the sky—and Mr. Bryan leaped into an Erasure Beam to save you!',
+    clueTitle: 'Plot Twist #1: THE FALSE DAWN & THE ECLIPSE EMPIRE!',
+    clueBody: 'The four bosses weren’t villains—they were the four Seals holding back LORD NULL, the Eraser Emperor! Lord Null abducted Mr. Bryan into Act II to erase every book and memory from J1!',
     minion: {
       id: 'minion_fractal',
       icon: '💠',
@@ -2277,24 +2397,54 @@ QF.STORY_CHAPTERS = [
       { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'awakened', color: '#f472b6', line: 'Adult Nen activated—no more napping! Yau nei yau ngo, class! Let’s show this dragon what J1 grit looks like!' },
       { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_RALLY}' }
     ],
+    turningPoint: {
+      badge: '⚡ ACT I TURNING POINT',
+      title: 'THE HYDRA’S WARNING',
+      prompt: 'Just before the final clash, The Equation Hydra pauses all three heads and whispers: "STOP CHASING THE CLOCK! If you shatter me, THE FIFTH SEAL OPENS AND LORD NULL WAKES!" What do you command?',
+      choices: [
+        {
+          id: 'ch4_shatter',
+          icon: '⚔️',
+          label: 'SHATTER THE SEAL ANYWAY!',
+          sub: 'Overcharge +50% ⚡ Chakra right from Turn 1—whatever waits behind the door, J1 never runs!',
+          mods: { startMeter: 50 },
+          reactionDialog: [
+            { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', fx: 'flash', line: 'We didn’t cross three centuries to hesitate! Open the seal—we will face whoever is hiding behind it!' },
+            { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'SO BE IT, MORTALS! PROVE YOU CAN SURVIVE WHAT I GUARD!!' }
+          ]
+        },
+        {
+          id: 'ch4_truth',
+          icon: '🛡️',
+          label: 'BRACE THE TEAM & UNCOVER THE TRUTH',
+          sub: 'Gain +15 Max HP & +1 Starting Guard Shield to weather whatever ambushes you after the fight!',
+          mods: { bonusMaxHp: 15, healPct: 0.20, startShield: 1 },
+          reactionDialog: [
+            { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'guard', color: '#38bdf8', line: 'Who is Lord Null?! Stay guarded, {HERO}—back-to-back stance, we break the curse AND stay ready for trouble!' },
+            { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'WISE GUARD—YET ONLY VICTORY CAN PROVE YOUR RESOLVE!!' }
+          ]
+        }
+      ]
+    },
     preBossDialog: [
-      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'You shattered my Fractal Imp? Then balance the Infinite Void itself—before the clock strikes zero forever!' },
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'You shattered my Fractal Imp? Then balance the Infinite Void itself—and pray you are ready for the truth behind the bell!' },
       { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'attack', color: '#38bdf8', line: 'Remember Churchill’s words: "Success is not final, failure is not fatal—it is the courage to continue that counts!"' },
       { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'awakened', color: '#facc15', line: '{HERO_PREBOSS}' }
     ],
     phase2Cutin: {
       speaker: 'THE EQUATION HYDRA',
-      title: 'FINAL PHASE • OMEGA PARADOX BEAM',
-      line: 'ERROR!! Human courage CANNOT divide by zero!! FIRING ALL THREE HEADS!',
+      title: 'PHASE 2 • THE HIDDEN WARNING',
+      line: 'WAIT—IF MY THREE HEADS FALL, THE ECLIPSE SEAL CRACKS OPEN!!',
       allySpeaker: 'MR. BRYAN',
       allyActor: 'mrbryan',
-      allyLine: 'NOW!! Break its meter and finish the Chrono-Tome Saga together!'
+      allyLine: 'What seal?! Keep swinging, {HERO}—we’ll deal with the Eclipse together!'
     },
     epilogueDialog: [
-      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'ko', color: '#a855f7', fx: 'flash', line: '3.14159... Equations... harmonized! Words and numbers were meant to stand together after all...' },
-      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
-      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'victory', color: '#f472b6', line: 'YAU NEI YAU NGO!! All 4 Shards snapped back together—listen! The J1 school bell is ringing again!' },
-      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'victory', color: '#38bdf8', fx: 'flash', line: '8:15 AM... right on time! Well fought, Quiz Fighter Champion—the Chrono-Tome shines whole because of you!' }
+      { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'ko', color: '#a855f7', fx: 'flash', line: 'Ghhk... Fools... WE WERE NOT THE JAILERS—WE WERE THE LOCK! Look at the clock...' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'victory', color: '#38bdf8', line: 'Wait—the bell chimed 8:15 AM... Why did the clock hand just spin BACKWARDS to 8:14 AM?!' },
+      { speaker: 'LORD NULL', side: 'right', actor: 'lord_null', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'FOUR SEALS BROKEN—SPLENDID WORK, LITTLE SCHOLARS! Now step aside while I ERASE your whole Chrono-Tome to pure BLANK PAPER!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'hit', color: '#f472b6', fx: 'flash', line: 'WATCH OUT, {HERO}!! DUCK!! YAU... SAU—!!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', fx: 'shake', line: 'MR. BRYAN!! HE TOOK THE ERASURE BEAM FOR US! Don’t you dare take my colleague into that dark ocean rift—WE ARE COMING AFTER YOU IN ACT II!!' }
     ],
     defeatDialog: [
       { speaker: 'THE EQUATION HYDRA', side: 'right', actor: 'boss', pose: 'attack', color: '#a855f7', fx: 'shake', line: 'THE VOID BALANCES NOTHING FOR THOSE WHO FALTER!' },
@@ -2386,6 +2536,696 @@ QF.STORY_CHAPTERS = [
       bargainDesc: 'Sacrifice 15 HP into the Infinity Prism for a RARE/MYTHIC Relic + 75% ⚡!',
       bargainHpDelta: -15,
       bargainStartMeter: 75
+    }
+  },
+  {
+    act: 2,
+    chapter: 5,
+    actLabel: 'CHAPTER 5',
+    title: 'THE SUNKEN ARCHIVE',
+    subtitle: 'Sunken Atlantis Trench',
+    locationTag: 'SUNKEN ATLANTIS TRENCH • ABYSSAL DEPTHS',
+    shardName: 'Compass Shard',
+    shardIcon: '🧭',
+    bossIndex: 4,
+    bossId: 'leviathan',
+    worldId: 'leviathan',
+    color: '#0ea5e9',
+    glow: '#38bdf8',
+    motive: 'Lord Null dragged Mr. Bryan through an Abyssal Rift! Dive into the Sunken Atlantis Trench, awaken Cleopatra’s ancient tide charts, and reclaim the Compass Shard from Abyssal Leviathan.',
+    recap: 'With Mr. Bryan missing, Mr. Rene pushed forward with fierce resolve—until Queen Cleopatra VII arrived beside you at the ocean’s bottom to tame the Abyssal Leviathan!',
+    clueTitle: 'Mystery Clue #4: Blank Parchment Drift',
+    clueBody: 'Captured inside the Leviathan’s brass chains floats a torn sketchbook page with backwards mirror-handwriting: "Lord Null steals our ink in Florence next — Da Vinci."',
+    minion: {
+      id: 'minion_coral',
+      icon: '🪸',
+      name: 'CORAL GOLEM',
+      short: 'CORAL GOLEM',
+      subject: 'CHAPTER 5 GUARDIAN • ATLANTIS TRENCH',
+      isMinion: true,
+      soloHp: 145,
+      coopHp: 215,
+      eliteHp: 200,
+      attackInterval: 11.2,
+      atkDmg: 11,
+      special: 'fog',
+      color: '#ef4444',
+      glow: '#38bdf8',
+      sprite: 'assets/bosses/minion_coral.webp',
+      sprites: { idle: 'assets/bosses/minion_coral.webp', attack: 'assets/bosses/minion_coral.webp', ko: 'assets/bosses/minion_coral.webp' },
+      quotes: ['No land-walker passes the Coral Gate!', 'Sink beneath 11,000 meters of pressure!', 'Compass locked on your hesitation!']
+    },
+    introDialog: [
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', fx: 'flash', line: 'Hold on, {HERO}... stay close! The Eclipse Rift dropped us into the deepest ocean trench on Earth—and Mr. Bryan isn’t here!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'idle', color: '#facc15', line: '{HERO_RALLY}' },
+      { speaker: 'CORAL GOLEM', side: 'right', actor: 'minion', pose: 'attack', color: '#ef4444', fx: 'shake', line: 'TRESPASSERS! LORD NULL SEALED THIS TRENCH—TURN BACK BEFORE THE TIDE ERASES YOU!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'attack', color: '#38bdf8', line: 'Listen to me, J1: no teacher gets left behind on my watch! Smash through that Coral Golem first!' }
+    ],
+    turningPoint: {
+      badge: '⚡ ACT II TURNING POINT',
+      title: 'CLEOPATRA’S TIDE CHART',
+      prompt: 'Redeemed Queen Cleopatra VII swims into the sunken ruin holding a brass astrolabe map! "Lord Null chained this ocean dragon with Eclipse magic! Choose your battle plan!"',
+      choices: [
+        {
+          id: 'ch5_tide_map',
+          icon: '🧭',
+          label: 'TRUST CLEOPATRA’S TIDE MAP',
+          sub: 'Start with +1 Guard Shield & deal +20 Bonus Boss Break on every hit!',
+          mods: { startShield: 1, breakBonus: 20 },
+          reactionDialog: [
+            { speaker: 'CLEOPATRA VII', side: 'left', actor: 'cleopatra', pose: 'skill', color: '#eab308', fx: 'flash', line: 'Wise choice! Follow my golden bearings—those brass chains will snap in seconds!' },
+            { speaker: 'ABYSSAL LEVIATHAN', side: 'right', actor: 'boss', pose: 'attack', color: '#0ea5e9', fx: 'shake', line: 'THE QUEEN OF THE NILE?! EVEN TWO CENTURIES CANNOT SURVIVE MY TIDAL ROAR!!' }
+          ]
+        },
+        {
+          id: 'ch5_stratocaster',
+          icon: '🎸',
+          label: 'OVERCHARGE MR. RENE’S STRATOCASTER',
+          sub: 'Lose 10 HP • Start Boss with 60% ⚡ Chakra & +15% Attack DMG!',
+          mods: { hpDelta: -10, startMeter: 60, dmgBonusPct: 15 },
+          reactionDialog: [
+            { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', fx: 'flash', line: 'Full volume underwater—Sonic Iron-Fist Resonance! Let’s wake up the whole Pacific Ocean!!' },
+            { speaker: 'ABYSSAL LEVIATHAN', side: 'right', actor: 'boss', pose: 'attack', color: '#0ea5e9', fx: 'shake', line: 'WHAT IS THAT THUNDEROUS GUITAR WAVE?! MY CHAINS ARE VIBRATING APART!!' }
+          ]
+        }
+      ]
+    },
+    preBossDialog: [
+      { speaker: 'ABYSSAL LEVIATHAN', side: 'right', actor: 'boss', pose: 'attack', color: '#0ea5e9', fx: 'shake', line: 'LORD NULL PROMISED PEACE FROM ALL HUMAN NOISE—AND YET YOU KEEP SWIMMING DEEPER!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_PREBOSS}' }
+    ],
+    phase2Cutin: {
+      speaker: 'ABYSSAL LEVIATHAN',
+      title: 'PHASE 2 • MARIANA ABYSS SURGE',
+      line: 'NO!! THOSE ANCIENT CHAINS ARE BURNING WITH ALEXANDRIAN GOLD!!',
+      allySpeaker: 'CLEOPATRA VII',
+      allyActor: 'cleopatra',
+      allyLine: 'Right now, {HERO}—my Nile Ward covers you! Shatter the Eclipse link around its scales!'
+    },
+    epilogueDialog: [
+      { speaker: 'ABYSSAL LEVIATHAN', side: 'right', actor: 'boss', pose: 'ko', color: '#0ea5e9', fx: 'flash', line: 'Ghhk... The black ink fades from the sea... Thank you, scholars. Look what washed out of my chains...' },
+      { speaker: 'CLEOPATRA VII', side: 'left', actor: 'cleopatra', pose: 'idle', color: '#eab308', line: 'Backwards mirror-writing on parchment! Wait—only one Renaissance genius writes from right to left!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', line: 'Leonardo da Vinci!! And he left a warning—Lord Null has Mr. Bryan’s trail heading straight for Florence!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' }
+    ],
+    defeatDialog: [
+      { speaker: 'ABYSSAL LEVIATHAN', side: 'right', actor: 'boss', pose: 'attack', color: '#0ea5e9', fx: 'shake', line: 'THE PRESSURE OF THE ABYSS CRUSHES THOSE WHO PANIC!' },
+      { speaker: 'CLEOPATRA VII', side: 'left', actor: 'cleopatra', pose: 'idle', color: '#eab308', line: 'Stay calm underwater! Abyssal Leviathan throws Fog of War onto your screen—watch the Abyssal Compass relic or clear it fast!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'Catch your breath and dive back in—we’re one Compass Shard closer to bringing Mr. Bryan home!' }
+    ],
+    events: [
+      {
+        id: 'ch5_trench_beacon',
+        title: 'SUNKEN ASTROLABE CHAMBER',
+        badge: 'DEEP SEA EVENT',
+        speaker: 'CLEOPATRA VII',
+        actor: 'cleopatra',
+        pose: 'idle',
+        color: '#0ea5e9',
+        sceneText: 'An air-pocket temple glimmers beneath golden ocean sunbeams. Cleopatra points at a pulsing brass compass resting beside a waterproof bottle of iced lemon tea.',
+        gambleChoice: {
+          label: 'Spin the Sunken Astrolabe',
+          sub: 'Lose 12 HP • Claim a RARE/MYTHIC Relic + start Boss with 55% ⚡ Chakra',
+          hpDelta: -12,
+          startMeter: 55,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Cold saltwater kick! Still, that ancient compass just charged your Chakra bar past half!'
+        },
+        riddleChoice: {
+          label: 'Chart the Ocean Grammar Map',
+          sub: 'Solve 1 Geography & Grammar Puzzle -> Free RARE Relic + +22 HP',
+          prompt: 'OCEAN LOG: "The Pacific Ocean ____ much deeper than the Atlantic Ocean."',
+          options: ['is', 'are', 'were'],
+          answerIndex: 0,
+          explanation: 'A timeless geographical fact uses Simple Present singular -> "is"!',
+          rightLine: 'Clear skies and calm seas! Cleopatra hands over a gleaming Relic + +22 HP!',
+          wrongLine: 'Geographical truths always use Simple Present ("is")! Grab +10 HP and swim onward!'
+        },
+        restChoice: {
+          label: 'Catch Breath in the Air Dome',
+          sub: 'Recover +45% HP & gain +12 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'CLEOPATRA VII',
+          outcomeActor: 'cleopatra',
+          outcomeLine: 'Rest well, champion—the Leviathan waits just beyond the reef.'
+        }
+      },
+      {
+        id: 'ch5_pearl_vault',
+        title: 'DRIFTING CHRONO-BOTTLE',
+        badge: 'TIDAL CLUE',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'skill',
+        color: '#38bdf8',
+        sceneText: 'Bobbing beside glowing sapphire coral is a sealed brass tube containing Mr. Bryan’s folded J1 seating plan—and an emergency spare battery.',
+        gambleChoice: {
+          label: 'Crack the Pressurized Seal',
+          sub: 'Lose 14 HP • Grab a RARE/MYTHIC Relic + 60% ⚡ Chakra',
+          hpDelta: -14,
+          startMeter: 60,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Pop! Salt spray everywhere, but we found a Mythic-grade artifact inside!'
+        },
+        riddleChoice: {
+          label: 'Dry & Fix Mr. Bryan’s Note',
+          sub: 'Solve 1 Grammar Puzzle -> Free RARE Relic + +22 HP',
+          prompt: 'SAVED NOTE: "Mr. Bryan told us ____ afraid when the rift opened."',
+          options: ['not to be', 'to not being', 'don’t be'],
+          answerIndex: 0,
+          explanation: 'Reported negative commands use "told [someone] not to + base verb" -> "not to be"!',
+          rightLine: 'Spot on! You saved Mr. Bryan’s note AND unlocked a Relic (+22 HP)!',
+          wrongLine: 'Keep practicing: "tell someone NOT TO + verb"! Take +10 HP anyway!'
+        },
+        restChoice: {
+          label: 'Bandage Up & Save Energy',
+          sub: 'Recover +45% HP & gain +12 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Discipline and steady focus—let’s take down that sea dragon!'
+        }
+      }
+    ],
+    event: {
+      title: 'SUNKEN ASTROLABE CHAMBER',
+      desc: 'Cleopatra guides your squad into a glowing underwater air dome.',
+      bargainTitle: 'Abyssal Resonance',
+      bargainDesc: 'Trade -12 HP for a guaranteed RARE/MYTHIC Relic + 55% ⚡!',
+      bargainHpDelta: -12,
+      bargainStartMeter: 55
+    }
+  },
+  {
+    act: 2,
+    chapter: 6,
+    actLabel: 'CHAPTER 6',
+    title: 'THE FORBIDDEN INK CITADEL',
+    subtitle: 'Renaissance Sky Workshop',
+    locationTag: 'FLORENCE SKY WORKSHOP • GOLDEN HOUR',
+    shardName: 'Quill Shard',
+    shardIcon: '✒️',
+    bossIndex: 5,
+    bossId: 'davinci',
+    worldId: 'davinci',
+    color: '#f59e0b',
+    glow: '#fde047',
+    motive: 'In 15th-century Florence, white Void mist is draining color from every painting and blueprint! Fight past the Sketch Phantom, face Da Vinci the Iron Polymath, and learn where Lord Null hid Mr. Bryan.',
+    recap: 'Above sunlit Florence, you shattered the dark enchantment over Da Vinci’s flying wings—and he sketched the exact coordinates of Mr. Bryan’s celestial prison!',
+    clueTitle: 'Plot Twist #2: THE ECLIPSE ORRERY PRISON',
+    clueBody: 'Da Vinci’s Codex shows a spinning golden cage suspended above Galileo’s Observatory! Lord Null didn’t erase Mr. Bryan—he is using Mr. Bryan’s energy to fuel the Final Eclipse!',
+    minion: {
+      id: 'minion_sketch',
+      icon: '📐',
+      name: 'SKETCH PHANTOM',
+      short: 'SKETCH KNIGHT',
+      subject: 'CHAPTER 6 GUARDIAN • SKY WORKSHOP',
+      isMinion: true,
+      soloHp: 155,
+      coopHp: 230,
+      eliteHp: 215,
+      attackInterval: 10.8,
+      atkDmg: 12,
+      special: 'overclock',
+      color: '#f59e0b',
+      glow: '#fde047',
+      sprite: 'assets/bosses/minion_sketch.webp',
+      sprites: { idle: 'assets/bosses/minion_sketch.webp', attack: 'assets/bosses/minion_sketch.webp', ko: 'assets/bosses/minion_sketch.webp' },
+      quotes: ['Every angle calculated to the millimeter!', 'Charcoal ink never misses a beat!', 'Can you outfly Da Vinci’s blueprints?!']
+    },
+    introDialog: [
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'idle', color: '#38bdf8', line: 'Welcome to Renaissance Florence! Look at those wooden flying machines... Wait—why are all the canvases turning pure white?!' },
+      { speaker: 'SKETCH PHANTOM', side: 'right', actor: 'minion', pose: 'attack', color: '#f59e0b', fx: 'shake', line: 'MASTER DA VINCI ACCEPTS NO DISTRACTIONS! PROVE YOUR WORTH AGAINST HIS LIVING BLUEPRINT!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'attack', color: '#facc15', line: '{HERO_RALLY}' }
+    ],
+    turningPoint: {
+      badge: '⚡ ACT II TURNING POINT',
+      title: 'DA VINCI’S MIRROR CODEX',
+      prompt: 'Before landing on the terrace, Da Vinci’s workbench splits two ways: study his backwards Mirror Notebook carefully, or fire up his brass rocket-glider thrusters!',
+      choices: [
+        {
+          id: 'ch6_mirror_notes',
+          icon: '📜',
+          label: 'DECODE THE MIRROR NOTEBOOK',
+          sub: 'Gain +15 Max HP & +3s extra Answer Clock on every question against Da Vinci!',
+          mods: { bonusMaxHp: 15, healPct: 0.20, extraTimeSec: 3 },
+          reactionDialog: [
+            { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', line: 'Clever! Look in the glass reflection—extra time to spot his feints and guard breaks!' },
+            { speaker: 'DA VINCI THE IRON POLYMATH', side: 'right', actor: 'boss', pose: 'idle', color: '#f59e0b', line: 'Impressive eye! Yet only a warrior who reads ink AND geometry deserves the Quill Shard!' }
+          ]
+        },
+        {
+          id: 'ch6_thrusters',
+          icon: '🪽',
+          label: 'IGNITE FLYING-MACHINE THRUSTERS',
+          sub: 'Lose 12 HP • Start Boss with 50% ⚡ Chakra & +18% Attack DMG!',
+          mods: { hpDelta: -12, startMeter: 50, dmgBonusPct: 18 },
+          reactionDialog: [
+            { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', fx: 'flash', line: 'Wings spread—full speed straight onto the marble sky terrace!!' },
+            { speaker: 'DA VINCI THE IRON POLYMATH', side: 'right', actor: 'boss', pose: 'attack', color: '#f59e0b', fx: 'shake', line: 'HAHAHA!! NOW THAT IS RENAISSANCE COURAGE! CROSS BLADES WITH ME!!' }
+          ]
+        }
+      ]
+    },
+    preBossDialog: [
+      { speaker: 'DA VINCI THE IRON POLYMATH', side: 'right', actor: 'boss', pose: 'attack', color: '#f59e0b', fx: 'shake', line: 'Lord Null promised my masterpieces would never fade—stay back, or my golden wings cut your timeline in two!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'attack', color: '#38bdf8', line: 'You never protect art by erasing history, Maestro! Show him real courage, {HERO}!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_PREBOSS}' }
+    ],
+    phase2Cutin: {
+      speaker: 'DA VINCI THE IRON POLYMATH',
+      title: 'PHASE 2 • VITRUVIAN OVERDRIVE',
+      line: 'WAIT—WHY IS THE BLACK ECLIPSE DRAINING MY OWN BLUEPRINTS?!',
+      allySpeaker: 'MR. RENE',
+      allyActor: 'mrrene',
+      allyLine: 'Because Lord Null lies to everyone! One more wave of precision breaks his hold on Da Vinci!'
+    },
+    epilogueDialog: [
+      { speaker: 'DA VINCI THE IRON POLYMATH', side: 'right', actor: 'boss', pose: 'ko', color: '#f59e0b', fx: 'flash', line: 'Forgive an old inventor... Look up through my telescope! Your sleepy friend wasn’t erased—he’s locked inside Galileo’s Eclipse Orrery!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', fx: 'flash', line: 'HE’S ALIVE?! Let’s move—Galileo’s Observatory is right beneath that solar eclipse!!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' }
+    ],
+    defeatDialog: [
+      { speaker: 'DA VINCI THE IRON POLYMATH', side: 'right', actor: 'boss', pose: 'attack', color: '#f59e0b', fx: 'shake', line: 'Your design needs tighter symmetry! Try again when your balance holds!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'Da Vinci fights fast in Phase 2—keep Healing charged above 35% ⚡ and watch for Weak-Point Fix openings!' }
+    ],
+    events: [
+      {
+        id: 'ch6_studio',
+        title: 'THE UNFINISHED CANVAS ROOM',
+        badge: 'RENAISSANCE STUDIO',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'idle',
+        color: '#f59e0b',
+        sceneText: 'Warm Tuscan sunset shines across easels covered in half-erased portraits. A mechanical clockwork chest ticks beside warm Tuscan bread and olive oil.',
+        gambleChoice: {
+          label: 'Rewind the Clockwork Chest',
+          sub: 'Lose 14 HP • Seize a RARE/MYTHIC Relic + start Boss with 55% ⚡ Chakra',
+          hpDelta: -14,
+          startMeter: 55,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Caught my finger on a brass spring—still pulled out a gleaming Relic!'
+        },
+        riddleChoice: {
+          label: 'Restore the Smudged Poem',
+          sub: 'Solve 1 Renaissance Grammar Puzzle -> Free RARE Relic + +22 HP',
+          prompt: 'WORKSHOP POEM: "Da Vinci’s notebooks ____ written backwards in mirror script."',
+          options: ['was', 'were', 'did'],
+          answerIndex: 1,
+          explanation: 'Plural passive subject ("notebooks") + Past Passive -> "were written"!',
+          rightLine: 'Bellissimo! The faded ink glows gold again and opens a Relic drawer (+22 HP)!',
+          wrongLine: 'Careful: plural passive subject "notebooks" takes "were written"! Keep +10 HP anyway!'
+        },
+        restChoice: {
+          label: 'Rest on the Florentine Balcony',
+          sub: 'Recover +45% HP & gain +12 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Deep breath above Florence—one victory here leads straight to rescuing Mr. Bryan!'
+        }
+      },
+      {
+        id: 'ch6_glider_loft',
+        title: 'SKY LOFT ARCHIVE',
+        badge: 'WORKSHOP SECRET',
+        speaker: 'DA VINCI THE IRON POLYMATH',
+        actor: 'davinci',
+        pose: 'idle',
+        color: '#fde047',
+        sceneText: 'High in the rafters hangs a prototype golden wing wired to copper springs—plus a kettle left warm by an apprentice.',
+        gambleChoice: {
+          label: 'Pull the Prototype Release Cord',
+          sub: 'Lose 12 HP • Gain a RARE/MYTHIC Relic + 60% ⚡ Chakra',
+          hpDelta: -12,
+          startMeter: 60,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Whoa—watch your head! The wing snapped open and dropped a high-tier Relic!'
+        },
+        riddleChoice: {
+          label: 'Fix the Blueprint Label',
+          sub: 'Solve 1 Grammar Puzzle -> Free RARE Relic + +22 HP',
+          prompt: 'BLUEPRINT NOTE: "Although the wooden glider was heavy, it ____ gracefully in the wind."',
+          options: ['flew', 'fly', 'flying'],
+          answerIndex: 0,
+          explanation: 'Past context ("was heavy") -> Simple Past irregular verb "flew"!',
+          rightLine: 'Flawless past tense! You earned a Rare Relic + +22 HP!',
+          wrongLine: 'Past tense of "fly" is "flew"! Take +10 HP and climb toward the roof!'
+        },
+        restChoice: {
+          label: 'Sip Herbal Tea & Inspect Gear',
+          sub: 'Recover +45% HP & gain +12 Max HP',
+          healPct: 0.45,
+          bonusMaxHp: 12,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Full stamina and clean blade—ready for the Master of Florence!'
+        }
+      }
+    ],
+    event: {
+      title: 'UNFINISHED CANVAS ROOM',
+      desc: 'Sunlight warms a wooden drafting desk between sky-workshop battles.',
+      bargainTitle: 'Clockwork Spring Risk',
+      bargainDesc: 'Trade -14 HP for a guaranteed RARE/MYTHIC Relic + 55% ⚡!',
+      bargainHpDelta: -14,
+      bargainStartMeter: 55
+    }
+  },
+  {
+    act: 2,
+    chapter: 7,
+    actLabel: 'CHAPTER 7',
+    title: 'THE ECLIPSE OBSERVATORY',
+    subtitle: 'Celestial Eclipse Observatory',
+    locationTag: 'GALILEO OBSERVATORY • GOLDEN ECLIPSE',
+    shardName: 'Eclipse Shard',
+    shardIcon: '🔭',
+    bossIndex: 6,
+    bossId: 'galileo',
+    worldId: 'galileo',
+    color: '#eab308',
+    glow: '#60a5fa',
+    motive: 'Mr. Bryan is trapped inside Galileo’s orbiting golden planet-cage beneath a blazing solar eclipse! Defeat Orbit Sentinel, free your teacher in a mid-battle twist, and claim the Eclipse Shard!',
+    recap: 'With Nikola Tesla beaming in to short-circuit the golden prison, Mr. Bryan shattered the cage in Adult Nen rage and rejoined your squad for the final siege!',
+    clueTitle: 'Plot Twist #3: MR. BRYAN RETURNS + THE CITADEL GATE',
+    clueBody: 'Once freed from the Orrery, Mr. Bryan remembers what he heard inside Lord Null’s Citadel: the final emperor awaits at the Citadel of Blank Pages—at the exact instant 8:15 AM froze!',
+    minion: {
+      id: 'minion_orbit',
+      icon: '🪐',
+      name: 'ORBIT SENTINEL',
+      short: 'ORBIT BOT',
+      subject: 'CHAPTER 7 GUARDIAN • OBSERVATORY',
+      isMinion: true,
+      soloHp: 165,
+      coopHp: 245,
+      eliteHp: 230,
+      attackInterval: 10.4,
+      atkDmg: 12,
+      special: 'eclipse_orbit',
+      color: '#eab308',
+      glow: '#60a5fa',
+      sprite: 'assets/bosses/minion_orbit.webp',
+      sprites: { idle: 'assets/bosses/minion_orbit.webp', attack: 'assets/bosses/minion_orbit.webp', ko: 'assets/bosses/minion_orbit.webp' },
+      quotes: ['Planetary defense rings locked!', 'Calculate orbital escape velocity!', 'No intruder passes the Brass Dome!']
+    },
+    introDialog: [
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'hit', color: '#f472b6', line: 'Mr. Rene!! {HERO}!! Up here—inside the giant golden planet ring!! Nobody gave me a pillow in this space cage!!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', fx: 'flash', line: 'HOLD ON, MR. BRYAN! We tracked you across three eras—nothing stops our class from bringing you back!' },
+      { speaker: 'ORBIT SENTINEL', side: 'right', actor: 'minion', pose: 'attack', color: '#eab308', fx: 'shake', line: 'CONTAINMENT INTRUSION DETECTED! ENGAGING CELESTIAL LOCKDOWN!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_RALLY}' }
+    ],
+    turningPoint: {
+      badge: '⚡ ACT II TURNING POINT',
+      title: 'THE PLANETARY PRISON LOCK',
+      prompt: 'Mr. Bryan hangs above the arena in a spinning brass cage while Galileo guards the dome controls! How will you break the stalemate?',
+      choices: [
+        {
+          id: 'ch7_cage_first',
+          icon: '🩸',
+          label: 'FEED ENERGY TO MR. BRYAN’S CAGE FIRST',
+          sub: 'Lose 12 HP • Start with 50% ⚡ Chakra & heal +6 HP on EVERY correct answer!',
+          mods: { hpDelta: -12, startMeter: 50, vampireHeal: 6 },
+          reactionDialog: [
+            { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', fx: 'flash', line: 'YAU SAU!! I feel your aura shaking the lock—keep answering clean and I’ll heal you from up here!' },
+            { speaker: 'GALILEO THE STAR-KEEPER', side: 'right', actor: 'boss', pose: 'attack', color: '#eab308', fx: 'shake', line: 'DARE YOU DISRUPT THE COSMIC ORBIT?! THEN FACE THE FULL FURY OF THE ECLIPSE!' }
+          ]
+        },
+        {
+          id: 'ch7_telescope',
+          icon: '🔭',
+          label: 'AIM THE GREAT TELESCOPE AT LORD NULL’S ILLUSION',
+          sub: 'Expose Galileo’s dark lens: Boss starts at 85% HP with zero Phase 1 Shield!',
+          mods: { bossHpMult: 0.85, noPhase1Shield: true },
+          reactionDialog: [
+            { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'skill', color: '#38bdf8', fx: 'flash', line: 'Look through the brass eyepiece, Galileo—the eclipse blinding you isn’t astronomy, it’s Lord Null’s ink!!' },
+            { speaker: 'GALILEO THE STAR-KEEPER', side: 'right', actor: 'boss', pose: 'hit', color: '#eab308', fx: 'shake', line: 'ARGHH!! MY EYES—WAIT, STILL MY HANDS OBEY THE ECLIPSE!! STRIKE ME TRUE, HERO!' }
+          ]
+        }
+      ]
+    },
+    preBossDialog: [
+      { speaker: 'GALILEO THE STAR-KEEPER', side: 'right', actor: 'boss', pose: 'attack', color: '#eab308', fx: 'shake', line: 'Even truth bends beneath an eclipse! Prove your observation against the heavens themselves!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'awakened', color: '#facc15', line: '{HERO_PREBOSS}' }
+    ],
+    phase2Cutin: {
+      speaker: 'NIKOLA TESLA',
+      title: 'PHASE 2 • PRISON BREAK! MR. BRYAN FREED!',
+      line: '60 HERTZ SHORT-CIRCUIT DELIVERED!! BREAK OUT NOW, MR. BRYAN!!',
+      allySpeaker: 'MR. BRYAN',
+      allyActor: 'mrbryan',
+      allyLine: 'YAU SAU!! NOBODY STEALS MY NAP TIME!! FULL TEAM FINALE RIGHT NOW, {HERO}!'
+    },
+    epilogueDialog: [
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'awakened', color: '#f472b6', fx: 'flash', line: 'GOOD GA!! Wait till Lord Null meets all THREE of us at full strength!' },
+      { speaker: 'GALILEO THE STAR-KEEPER', side: 'right', actor: 'boss', pose: 'ko', color: '#eab308', line: 'Aha... the sky clears at last! Jupiter’s four moons shine again—thank you, bold astronomers of J1!' },
+      { speaker: 'NIKOLA TESLA', side: 'left', actor: 'tesla', pose: 'idle', color: '#38bdf8', line: 'Every Chrono-Shard we rescued now points straight to one citadel floating outside 8:15 AM: LORD NULL’S THRONE!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' }
+    ],
+    defeatDialog: [
+      { speaker: 'GALILEO THE STAR-KEEPER', side: 'right', actor: 'boss', pose: 'attack', color: '#eab308', fx: 'shake', line: 'Even the stars demand patient calculation! Observe the eclipse timer closely!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'hit', color: '#f472b6', line: 'Don’t leave me hanging in this dome too long—use Weak-Point Fix when yellow shields pop up and heal early!' }
+    ],
+    events: [
+      {
+        id: 'ch7_orrery_deck',
+        title: 'STARLIGHT DOME BALCONY',
+        badge: 'OBSERVATORY EVENT',
+        speaker: 'NIKOLA TESLA',
+        actor: 'tesla',
+        pose: 'idle',
+        color: '#38bdf8',
+        sceneText: 'Nikola Tesla materializes quietly beside a brass star-chart pedestal, tuning a glowing copper jumper-wire aimed up at Mr. Bryan’s floating cage.',
+        gambleChoice: {
+          label: 'Boost Tesla’s Overclock Wire',
+          sub: 'Lose 15 HP • Grab a RARE/MYTHIC Relic + start Boss with 65% ⚡ Chakra',
+          hpDelta: -15,
+          startMeter: 65,
+          outcomeSpeaker: 'NIKOLA TESLA',
+          outcomeActor: 'tesla',
+          outcomeLine: 'Sparks flew, but that jumper line will blow open the prison lock straight at Phase 2!'
+        },
+        riddleChoice: {
+          label: 'Focus the Brass Spyglass',
+          sub: 'Solve 1 Astronomy & Grammar Riddle -> Free RARE Relic + +25 HP',
+          prompt: 'STAR LOG: "Galileo discovered four moons that ____ around Jupiter."',
+          options: ['orbit', 'orbits', 'is orbiting'],
+          answerIndex: 0,
+          explanation: 'Plural antecedent ("four moons") -> plural verb "orbit"!',
+          rightLine: 'Crystal clear through the lens! Tesla hands you a Relic + +25 HP!',
+          wrongLine: 'Match the plural noun ("four moons" -> "orbit")! Take +10 HP anyway!'
+        },
+        restChoice: {
+          label: 'Stargaze & Recover Under the Dome',
+          sub: 'Recover +50% HP & gain +12 Max HP',
+          healPct: 0.50,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. RENE',
+          outcomeActor: 'mrrene',
+          outcomeLine: 'Look up, class—nearly ready to rescue Mr. Bryan and take the Eclipse Shard!'
+        }
+      },
+      {
+        id: 'ch7_lens_vault',
+        title: 'BRASS LENS CABINET',
+        badge: 'ASTRONOMY VAULT',
+        speaker: 'MR. BRYAN',
+        actor: 'mrbryan',
+        pose: 'idle',
+        color: '#f472b6',
+        sceneText: 'Down from the cage, Mr. Bryan tosses a tiny velvet pouch containing Galileo’s spare polished lens and his last emergency pack of gummy bears.',
+        gambleChoice: {
+          label: 'Polish the Eclipse Prism',
+          sub: 'Lose 12 HP • Claim a RARE/MYTHIC Relic + 60% ⚡ Chakra',
+          hpDelta: -12,
+          startMeter: 60,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Blinding flash of golden starlight—your Chakra bar surges forward!'
+        },
+        riddleChoice: {
+          label: 'Verify the Star Chart',
+          sub: 'Solve 1 Grammar Puzzle -> Free RARE Relic + +25 HP',
+          prompt: 'STAR CHART: "Neither Venus nor Mars ____ bigger than Earth."',
+          options: ['are', 'is', 'were'],
+          answerIndex: 1,
+          explanation: 'With "Neither A nor B", match the nearer singular noun ("Mars" -> "is")!',
+          rightLine: 'Exact astronomy AND grammar! Take a Rare Relic + +25 HP!',
+          wrongLine: 'Remember "neither ... nor ..." matches the nearer noun ("Mars" -> "is")! Keep +10 HP!'
+        },
+        restChoice: {
+          label: 'Share the Gummy Bears & Rest',
+          sub: 'Recover +50% HP & gain +12 Max HP',
+          healPct: 0.50,
+          bonusMaxHp: 12,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Good ga!! Eat up and crack me out of this brass birdcage!'
+        }
+      }
+    ],
+    event: {
+      title: 'STARLIGHT DOME BALCONY',
+      desc: 'Nikola Tesla tunes a copper circuit beside the observatory railing.',
+      bargainTitle: 'Tesla Overclock Assist',
+      bargainDesc: 'Trade -15 HP for a guaranteed RARE/MYTHIC Relic + 65% ⚡!',
+      bargainHpDelta: -15,
+      bargainStartMeter: 65
+    }
+  },
+  {
+    act: 2,
+    chapter: 8,
+    actLabel: 'CH 8 • GRAND FINALE',
+    title: 'THE BLANK PAGE THRONE',
+    subtitle: 'Citadel of Blank Pages',
+    locationTag: 'CITADEL OF BLANK PAGES • 8:14:59 AM',
+    shardName: 'Dawn Shard',
+    shardIcon: '👑',
+    bossIndex: 7,
+    bossId: 'lord_null',
+    worldId: 'lord_null',
+    color: '#f43f5e',
+    glow: '#e2e8f0',
+    motive: 'All seven Shards blaze behind you at the ruined golden school bell! Break past the Void Redactor, reject Lord Null’s tempting Blank-Page Illusion, and restore the J1 Chrono-Tome forever!',
+    recap: 'Inside the Citadel of Blank Pages, Lord Null shattered his mask—revealing he was born from fear of making mistakes. Standing beside Mr. Rene, Mr. Bryan, and every rescued Hero across history, you proved courage beats perfection!',
+    clueTitle: 'TRUE FINALE: 8:15 AM — NEVER LEAVE YOUR PAGE BLANK!',
+    clueBody: 'With all 8 Shards restored, the golden J1 school bell finally rings 8:15 AM across every classroom! Lord Null bows and dissolves into blank ink ready to be written with YOUR next story!',
+    minion: {
+      id: 'minion_redactor',
+      icon: '🗡️',
+      name: 'VOID REDACTOR',
+      short: 'REDACTOR',
+      subject: 'CHAPTER 8 GUARDIAN • BLANK CITADEL',
+      isMinion: true,
+      soloHp: 175,
+      coopHp: 260,
+      eliteHp: 245,
+      attackInterval: 10.0,
+      atkDmg: 13,
+      special: 'null_erasure',
+      color: '#f43f5e',
+      glow: '#e2e8f0',
+      sprite: 'assets/bosses/minion_redactor.webp',
+      sprites: { idle: 'assets/bosses/minion_redactor.webp', attack: 'assets/bosses/minion_redactor.webp', ko: 'assets/bosses/minion_redactor.webp' },
+      quotes: ['ALL WRONG ANSWERS REDACTED!', 'Leave the blank paper empty—zero pain!', 'Swift crimson ink deletes hesitation!']
+    },
+    introDialog: [
+      { speaker: 'LORD NULL', side: 'right', actor: 'lord_null', pose: 'idle', color: '#f43f5e', fx: 'flash', line: 'Welcome to 8:14 and 59 seconds, little scholars! One more tick and the J1 bell stays silent for eternity!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'awakened', color: '#f472b6', line: 'Not today, ink-face! Yau nei yau ngo, {HERO}—all of J1 is standing right behind us!' },
+      { speaker: 'VOID REDACTOR', side: 'right', actor: 'minion', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'UNAUTHORIZED SCHOLARS DETECTED! PREPARING TOTAL ERASURE!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', line: 'First learn discipline, then break the dark! Clear that Void Redactor and step up to the Throne!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'skill', color: '#facc15', line: '{HERO_RALLY}' }
+    ],
+    turningPoint: {
+      badge: '⚡ GRAND FINALE TURNING POINT',
+      title: 'THE TEMPTATION OF THE BLANK PAGE',
+      prompt: 'Lord Null lowers his crimson scythe and holds out a spotless white test paper: "Stop fighting! Sign this Blank Page—no more worksheets, no wrong answers, sleep forever at 8:14 AM!" How does J1 answer?!',
+      choices: [
+        {
+          id: 'ch8_courage',
+          icon: '🔥',
+          label: '"NO DEAL! WE WRITE EVERY ANSWER WITH COURAGE!"',
+          sub: 'Full Team Rally: Heal to 100% HP + +20 Max HP + +40% ⚡ + INSTANT 100% Awaken at Phase 2!',
+          mods: { healPct: 1.0, bonusMaxHp: 20, startMeter: 40, phase2AwakenBoost: 100 },
+          reactionDialog: [
+            { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'awakened', color: '#38bdf8', fx: 'flash', line: 'THAT IS MY CLASS!! "Success is not final, failure is not fatal—it is the COURAGE to continue that counts!"' },
+            { speaker: 'LORD NULL', side: 'right', actor: 'lord_null', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'STUBBORN FOOLS!! THEN WATCH MY RED SCYTHE TEAR YOUR COURAGE TO SHREDS!!' }
+          ]
+        },
+        {
+          id: 'ch8_gauntlet',
+          icon: '👑',
+          label: '"BRING YOUR WORST! TRUE MASTERS EARN IT HARD!"',
+          sub: 'Legend Gauntlet: Boss deals +10% DMG, you start with 80% ⚡ + Bonus RARE Relic + +60 🪙 Victory Bonus!',
+          mods: { bossDmgMult: 1.10, startMeter: 80, bonusRelicRare: true, extraCoinsBonus: 60 },
+          reactionDialog: [
+            { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'awakened', color: '#facc15', fx: 'flash', line: 'Hold nothing back, Emperor! Show us your strongest ink—we came to earn the Dawn Shard cleanly!' },
+            { speaker: 'LORD NULL', side: 'right', actor: 'lord_null', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'AUDACIOUS!! LET US SEE IF YOUR PEN OUTLASTS MY CRIMSON SCYTHE!!' }
+          ]
+        }
+      ]
+    },
+    preBossDialog: [
+      { speaker: 'LORD NULL', side: 'right', actor: 'boss', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'EVERY BLANK TEST PAPER FEARED BY EVERY STUDENT FEEDS MY BLADE! YOU CANNOT WIN!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'Good ga—nobody wins without making mistakes first! Watch our whole class light up this throne!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'awakened', color: '#facc15', line: '{HERO_PREBOSS}' }
+    ],
+    phase2Cutin: {
+      speaker: 'LORD NULL',
+      title: 'TRUE REVEAL • MASK OF THE BLANK PAGE',
+      line: 'CRACK—NO!! I AM EVERY FEAR OF BEING WRONG... WHY WON’T YOU JUST QUIT?!',
+      allySpeaker: 'MR. RENE & ALL ALLIES',
+      allyActor: 'mrrene',
+      allyLine: 'Because every mistake teaches us tomorrow’s strength! NOW—EVERYONE UNITE FOR THE FINAL STRIKE!!'
+    },
+    epilogueDialog: [
+      { speaker: 'LORD NULL', side: 'right', actor: 'boss', pose: 'ko', color: '#f43f5e', fx: 'flash', line: 'My mask... shattered... Perhaps an empty page was never meant to stay blank—it was waiting for YOUR handwriting...' },
+      { speaker: 'GALILEO & DA VINCI', side: 'left', actor: 'davinci', pose: 'victory', color: '#fde047', line: 'Bravo!! Look at the golden tower clock—all eight Shards lock home into the bell!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'victory', color: '#f472b6', line: 'YAU NEI YAU NGO!! Listen—8:15 AM finally rang! Every student in J1 made it back stronger!' },
+      { speaker: '{HERO}', side: 'left', actor: 'hero', pose: 'victory', color: '#facc15', line: '{HERO_VICTORY}' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'victory', color: '#38bdf8', fx: 'flash', line: 'Welcome back to class, Legend of the Chrono-Tome! Keep that courage on your next paper—and never leave a page blank!' }
+    ],
+    defeatDialog: [
+      { speaker: 'LORD NULL', side: 'right', actor: 'boss', pose: 'attack', color: '#f43f5e', fx: 'shake', line: 'See? A blank page hurts less than trying and falling short!' },
+      { speaker: 'MR. RENE', side: 'left', actor: 'mrrene', pose: 'hit', color: '#38bdf8', line: 'NEVER believe that lie! Every attempt gets you sharper—check your Relics, time your Parry shields, and march right back up to that Throne!' },
+      { speaker: 'MR. BRYAN', side: 'left', actor: 'mrbryan', pose: 'skill', color: '#f472b6', line: 'One more try—Yau nei yau ngo! Lord Null’s Phase 2 shields fall fast if you hold an Awaken Domain or Super Skill!' }
+    ],
+    events: [
+      {
+        id: 'ch8_allies_camp',
+        title: 'THE REUNITED HEROES’ CAMP',
+        badge: 'FINAL RALLY',
+        speaker: 'MR. RENE',
+        actor: 'mrrene',
+        pose: 'victory',
+        color: '#38bdf8',
+        sceneText: 'Beside the glowing Dawn Altar, Cleopatra, Tesla, Da Vinci, and Galileo gather with Mr. Rene and Mr. Bryan to sharpen your blade before facing Lord Null.',
+        gambleChoice: {
+          label: 'Forge All Seven Shards Into Your Blade',
+          sub: 'Lose 15 HP • Draw a RARE/MYTHIC Relic + start Final Boss with 80% ⚡ Chakra!',
+          hpDelta: -15,
+          startMeter: 80,
+          outcomeSpeaker: '{HERO}',
+          outcomeActor: 'hero',
+          outcomeLine: 'Seven shards blazing as one! Your blade nearly blinds the dark sky!'
+        },
+        riddleChoice: {
+          label: 'Inscribe the Master Clause',
+          sub: 'Solve the Grand Finale Grammar Riddle -> Free RARE Relic + +30 HP',
+          prompt: 'CHRONO-TOME INSCRIPTION: "Although the final exam seemed tough, we ____ confident because we practiced."',
+          options: ['feel', 'felt', 'feeling'],
+          answerIndex: 1,
+          explanation: 'Matching past verbs ("seemed tough" & "practiced") -> Simple Past "felt"!',
+          rightLine: 'Every ally cheers as the golden bell hums! Rare Relic + +30 HP awarded!',
+          wrongLine: 'Keep tense consistency ("seemed" + "practiced" -> "felt")! Take +15 HP for the Finale!'
+        },
+        restChoice: {
+          label: 'Share Warm Milk Tea With Everyone',
+          sub: 'Recover +60% HP & gain +15 Max HP for Lord Null!',
+          healPct: 0.60,
+          bonusMaxHp: 15,
+          outcomeSpeaker: 'MR. BRYAN',
+          outcomeActor: 'mrbryan',
+          outcomeLine: 'Oolong milk tea for the whole timeline—now let’s go ring that 8:15 AM bell!'
+        }
+      }
+    ],
+    event: {
+      title: 'REUNITED HEROES’ CAMP',
+      desc: 'Every ally gathers beside the shattered clock tower to rally before Lord Null.',
+      bargainTitle: 'Seven-Shard Surge',
+      bargainDesc: 'Trade -15 HP for a guaranteed RARE/MYTHIC Relic + 80% ⚡!',
+      bargainHpDelta: -15,
+      bargainStartMeter: 80
     }
   }
 ];
