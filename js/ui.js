@@ -594,7 +594,6 @@ QF.UI = (() => {
   let lbAccDelArmedKey = '';
   let activeLbTab = 'classes';
   let activeShopCategory = 'hero';
-  let hubPuppetPose = 'idle';
   let shopHeroPreviewPose = {};
   let activeHeroQuizId = '';
   let heroQuizSelections = {};
@@ -857,28 +856,11 @@ QF.UI = (() => {
     hubHeroIdx = ((hubHeroIdx % QF.FIGHTERS.length) + QF.FIGHTERS.length) % QF.FIGHTERS.length;
     const f = QF.FIGHTERS[hubHeroIdx];
     const arch = (QF.ARCHETYPES && QF.ARCHETYPES[f.archetype]) || { icon: '⚖️', label: 'BALANCE', color: '#10b981' };
-    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
-    const eqSkins = (acc && acc.equippedSkins && typeof acc.equippedSkins === 'object') ? acc.equippedSkins : {};
-    const useHubRig = Boolean(QF.PuppetRig && QF.PuppetRig.hasRig && QF.PuppetRig.hasRig(f.id) && !eqSkins[f.id]);
     if ($('hubHeroImg')) {
       $('hubHeroImg').src = QF.Characters.getSpriteUrl(f.id, 'idle', false);
       $('hubHeroImg').style.filter = isFighterUnlocked(f) ? '' : 'brightness(0.84) saturate(0.82)';
-      $('hubHeroImg').style.display = useHubRig ? 'none' : '';
     }
-    if ($('hubHeroPuppetCanvas')) {
-      $('hubHeroPuppetCanvas').style.display = useHubRig ? 'block' : 'none';
-    }
-    if ($('hubPuppetBar')) {
-      $('hubPuppetBar').style.display = useHubRig ? 'inline-flex' : 'none';
-      if (useHubRig) {
-        $('hubPuppetBar').querySelectorAll('button[data-ppose]').forEach(b => {
-          b.classList.toggle('on', b.dataset.ppose === hubPuppetPose);
-        });
-      }
-    }
-    if (QF.PuppetRig && QF.PuppetRig.setHubPreview) {
-      QF.PuppetRig.setHubPreview(useHubRig ? f.id : '', hubPuppetPose, !isFighterUnlocked(f));
-    }
+    const acc = (QF.Net && QF.Net.getAccount && QF.Net.getAccount()) || null;
     const eqPetId = (acc && acc.equippedPet) || 'pet_none';
     const petDef = (QF.Characters && QF.Characters.getPetDef) ? QF.Characters.getPetDef(eqPetId) : null;
     const petFloat = $('hubPetFloat');
@@ -2325,15 +2307,6 @@ QF.UI = (() => {
       hubHeroIdx++;
       renderHubHero();
     });
-    if ($('hubPuppetBar')) {
-      $('hubPuppetBar').querySelectorAll('button[data-ppose]').forEach(btn => {
-        onTap(btn, () => {
-          QF.Audio.unlock(); QF.Audio.blip();
-          hubPuppetPose = btn.dataset.ppose || 'idle';
-          renderHubHero();
-        });
-      });
-    }
     const heroStageEl = $('hubHeroStage');
     if (heroStageEl) {
       let swipeX = 0;
