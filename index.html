@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261219h">
-  <link rel="stylesheet" href="css/wildrift.css?v=20261219h">
+  <link rel="stylesheet" href="css/style.css?v=20261220a">
+  <link rel="stylesheet" href="css/wildrift.css?v=20261220a">
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" aria-hidden="true">
@@ -218,6 +218,16 @@
 
         <!-- Bottom-Right Wild Rift Play Launch Cluster -->
         <div class="hub-modes-col wr-play-cluster">
+          <button id="goBrawlBtn" class="mode-card mc-brawl wr-play-featured" type="button">
+            <span class="mc-icon">🥊</span>
+            <span class="mc-body">
+              <span class="mc-tag">NEW • 60 FPS ACTION FIGHTER</span>
+              <b>STREET BRAWL</b>
+              <small>Dash, Parry, Combos &amp; Action Bosses</small>
+            </span>
+            <span class="mc-go">BRAWL →</span>
+          </button>
+
           <button id="goBossBtn" class="mode-card mc-boss wr-play-secondary" type="button">
             <span class="mc-icon">📖</span>
             <span class="mc-body">
@@ -387,13 +397,215 @@
       </div>
     </section>
 
+    <!-- =====================================================
+         MODE LOBBY 2B: STREET BRAWL (60 FPS ACTION FIGHTER)
+         ===================================================== -->
+    <section id="modeBrawl" class="screen hub-subscreen">
+      <div class="sub-card brawl-lobby-card">
+        <div class="sub-head">
+          <button class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
+          <div class="sub-title">
+            <b>🥊 STREET BRAWL — 60 FPS ACTION</b>
+            <small>Real-Time Street Fighter Combat • English Grammar Supercharges Your Fighter!</small>
+          </div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl">1. BRAWL MODE</label>
+          <div class="brawl-mode-pills" id="brawlModeSeg">
+            <button type="button" class="on" data-bm="duel">⚔️ SOLO DUEL</button>
+            <button type="button" data-bm="ladder">🏆 ARCADE LADDER (6)</button>
+            <button type="button" data-bm="boss">👹 ACTION BOSS</button>
+            <button type="button" data-bm="local2p">⌨️ 2P KEYBOARD</button>
+            <button type="button" data-bm="dojo">🥋 COMBO DOJO</button>
+          </div>
+        </div>
+
+        <div class="sub-section" id="brawlDiffSection">
+          <label class="sub-lbl">2. AI DIFFICULTY</label>
+          <div class="brawl-mode-pills compact" id="brawlDiffSeg">
+            <button type="button" data-bd="rookie">ROOKIE</button>
+            <button type="button" class="on" data-bd="brawler">BRAWLER</button>
+            <button type="button" data-bd="champion">CHAMPION</button>
+            <button type="button" data-bd="grandmaster">GRANDMASTER</button>
+          </div>
+        </div>
+
+        <div class="sub-section" id="brawlBossSection" style="display:none">
+          <label class="sub-lbl">2. SELECT ACTION BOSS (JUMPABLE HAZARDS &amp; SUPER ARMOR)</label>
+          <div class="brawl-boss-grid" id="brawlBossGrid"></div>
+        </div>
+
+        <div class="sub-section">
+          <label class="sub-lbl" id="brawlPickLabel">3. CHOOSE YOUR FIGHTER (CLICK TO PICK P1)</label>
+          <div class="brawl-roster-grid" id="brawlRosterGrid"></div>
+        </div>
+
+        <div class="sub-section" id="brawlOppSection">
+          <label class="sub-lbl" id="brawlOppLabel">4. OPPONENT / RIVAL</label>
+          <div class="brawl-roster-grid compact" id="brawlOppGrid"></div>
+        </div>
+
+        <div class="brawl-lobby-foot">
+          <button id="brawlChangeDeckBtn" class="btn small alt goto-decks-btn" type="button">📚 ACTIVE DECK</button>
+          <button id="brawlStartBtn" class="btn big brawl-go-cta" type="button">🥊 START STREET BRAWL</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         STREET BRAWL ARENA (60 FPS REAL-TIME FIGHTER HUD)
+         ===================================================== -->
+    <section id="brawl" class="screen">
+      <!-- Top Street Fighter Broadcast HUD -->
+      <div class="brawl-hud">
+        <div class="bh-side left">
+          <div class="bh-pic-wrap"><img id="bhPic0" alt="P1"></div>
+          <div class="bh-bars">
+            <div class="bh-meta">
+              <b id="bhName0">PLAYER 1</b>
+              <span id="bhOd0" class="bh-od-pill" style="display:none">⚡ OVERDRIVE</span>
+              <span id="bhOrbs0" class="bh-orbs"></span>
+            </div>
+            <div class="bh-hp-track">
+              <i id="bhDrain0" class="bh-hp-drain"></i>
+              <i id="bhHp0" class="bh-hp-fill"></i>
+            </div>
+            <div class="bh-sub-bars">
+              <div class="bh-ex-track" title="EX Super Gauge (100% = ULTRA ART)"><i id="bhEx0" class="bh-ex-fill"></i></div>
+              <div class="bh-gd-track" title="Guard Bar"><i id="bhGuard0" class="bh-gd-fill"></i></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bh-center">
+          <span id="brawlRoundTag" class="bh-round">R1</span>
+          <b id="brawlTimer" class="bh-timer">99</b>
+          <button id="brawlPauseBtn" class="bh-pause-btn" type="button" title="Pause">❚❚</button>
+        </div>
+
+        <div class="bh-side right">
+          <div class="bh-bars">
+            <div class="bh-meta">
+              <span id="bhOrbs1" class="bh-orbs"></span>
+              <span id="bhOd1" class="bh-od-pill" style="display:none">⚡ OVERDRIVE</span>
+              <b id="bhName1">RIVAL</b>
+            </div>
+            <div class="bh-hp-track">
+              <i id="bhDrain1" class="bh-hp-drain"></i>
+              <i id="bhHp1" class="bh-hp-fill"></i>
+            </div>
+            <div class="bh-sub-bars">
+              <div class="bh-ex-track"><i id="bhEx1" class="bh-ex-fill"></i></div>
+              <div class="bh-gd-track"><i id="bhGuard1" class="bh-gd-fill"></i></div>
+            </div>
+            <div id="bhBossArmorWrap" class="bh-armor-wrap" style="display:none">
+              <small>🛡 ARMOR</small>
+              <div class="bh-armor-track"><i id="bhBossArmor"></i></div>
+            </div>
+          </div>
+          <div class="bh-pic-wrap"><img id="bhPic1" alt="P2"></div>
+        </div>
+      </div>
+
+      <!-- Compact 1-Line Live Grammar Overdrive Strip (Zero Pause!) -->
+      <div id="brawlGrammarBar" class="brawl-grammar-bar">
+        <div class="bg-prompt-wrap">
+          <span class="bg-badge">⚡ OVERDRIVE</span>
+          <span id="bgPromptText" class="bg-prompt">Loading grammar challenge...</span>
+        </div>
+        <div id="bgChoices" class="bg-choices"></div>
+      </div>
+      <div id="brawlRuleToast" class="brawl-rule-toast" aria-live="polite"></div>
+
+      <!-- Style Rank & Combo Badge -->
+      <div id="brawlStyleBadge" class="brawl-style-badge"><b>D</b><small>DULL</small></div>
+
+      <!-- Training Dojo Toolbar -->
+      <div id="brawlDojoBar" class="brawl-dojo-bar" style="display:none">
+        <span id="brawlDojoStats">COMBO 0 • DPS 0</span>
+        <button id="brawlDummyBtn" type="button">DUMMY: STAND</button>
+        <button id="brawlInfExBtn" type="button">INF EX: ON</button>
+      </div>
+
+      <!-- Kinetic Arcade Announcer Banner -->
+      <div id="brawlAnnouncer" class="brawl-announcer" aria-live="assertive"></div>
+
+      <!-- Multi-Touch Phone Arcade Controller Pad + Desktop Keyboard Hints -->
+      <div id="brawlControls" class="brawl-controls">
+        <div class="bc-left">
+          <div id="brawlStick" class="bc-stick" aria-label="Move Joystick">
+            <div class="bc-stick-ring"></div>
+            <div id="brawlStickKnob" class="bc-stick-knob"></div>
+          </div>
+          <div class="bc-left-btns">
+            <button id="bBtnJump" class="bc-mini" type="button">▲<small>JUMP</small></button>
+            <button id="bBtnDash" class="bc-mini" type="button">⚡<small>DASH</small></button>
+            <button id="bBtnBlock" class="bc-mini shield" type="button">🛡<small>PARRY</small></button>
+          </div>
+        </div>
+
+        <div class="bc-keyhint">
+          <span><b>A/D</b> Move</span>
+          <span><b>W</b> Jump</span>
+          <span><b>S</b> Block/Parry</span>
+          <span><b>Shift</b> Dash</span>
+          <span><b>J</b> Light</span>
+          <span><b>K</b> Heavy</span>
+          <span><b>L</b> Special</span>
+          <span><b>I</b> Ultra</span>
+          <span><b>1/2/3</b> Overdrive</span>
+        </div>
+
+        <div class="bc-right">
+          <button id="bBtnBurst" class="bc-act burst" type="button" style="display:none">💥<small>BURST</small></button>
+          <button id="bBtnLight" class="bc-act light" type="button">👊<small>LIGHT</small></button>
+          <button id="bBtnHeavy" class="bc-act heavy" type="button">⚔️<small>HEAVY</small></button>
+          <button id="bBtnSpec" class="bc-act spec" type="button">✨<small>SPECIAL</small></button>
+          <button id="bBtnUltra" class="bc-act ultra" type="button">🔥<small>ULTRA</small></button>
+        </div>
+      </div>
+
+      <!-- Slow-Mo Ultra / Burst Cut-In Overlay -->
+      <div id="brawlUltraOv" class="brawl-overlay"></div>
+
+      <!-- Between-Round Perk Picker Overlay -->
+      <div id="brawlPerkOv" class="brawl-overlay"></div>
+
+      <!-- Pause Overlay -->
+      <div id="brawlPauseOv" class="brawl-overlay">
+        <div class="bp-card small">
+          <div class="bp-head">❚❚ PAUSED</div>
+          <div class="bp-actions">
+            <button id="brawlResumeBtn" class="btn big" type="button">▶ RESUME</button>
+            <button id="brawlRetryBtn" class="btn small alt" type="button">↻ RESTART MATCH</button>
+            <button id="brawlExitBtn" class="btn small alt" type="button">← BRAWL LOBBY</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Post-Match Arcade Result Overlay -->
+      <div id="brawlResultOv" class="brawl-overlay">
+        <div class="bp-card result">
+          <div id="brResTitle" class="bp-head">🏆 VICTORY!</div>
+          <div id="brResSub" class="bp-sub"></div>
+          <div id="brResStats" class="br-stats"></div>
+          <div class="bp-actions row">
+            <button id="brawlResNextBtn" class="btn big" type="button" style="display:none">NEXT STAGE →</button>
+            <button id="brawlResRetryBtn" class="btn small on" type="button">↻ REMATCH</button>
+            <button id="brawlResExitBtn" class="btn small alt" type="button">← LOBBY</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Persistent Bottom Mobile-Game Navigation Dock -->
     <nav id="bottomNav" class="bottom-nav" aria-label="Game Modes">
       <button type="button" class="bn-btn on" data-nav="title"><span>🏠</span><small>HOME</small></button>
+      <button type="button" class="bn-btn" data-nav="modeBrawl"><span>🥊</span><small>BRAWL</small></button>
       <button type="button" class="bn-btn" data-nav="modeVersus"><span>⚔️</span><small>VERSUS</small></button>
       <button type="button" class="bn-btn" data-nav="modeBoss"><span>👹</span><small>RAID</small></button>
       <button type="button" class="bn-btn" data-nav="shop"><span>🎨</span><small>SHOP</small></button>
-      <button type="button" class="bn-btn" data-nav="modeDecks"><span>📚</span><small>DECKS</small></button>
       <button type="button" class="bn-btn" data-nav="leaderboard"><span>🏆</span><small>RANKS</small></button>
     </nav>
 
@@ -1254,17 +1466,18 @@ Player 6</textarea>
     </div>
   </div>
 
-  <script src="js/state.js?v=20261219h"></script>
-  <script src="js/characters.js?v=20261219h"></script>
-  <script src="js/questions.js?v=20261219h"></script>
-  <script src="js/audio.js?v=20261219h"></script>
-  <script src="js/effects.js?v=20261219h"></script>
-  <script src="js/stage3d.js?v=20261219h"></script>
-  <script src="js/renderer.js?v=20261219h"></script>
-  <script src="js/ai.js?v=20261219h"></script>
-  <script src="js/net.js?v=20261219h"></script>
-  <script src="js/battle.js?v=20261219h"></script>
-  <script src="js/ui.js?v=20261219h"></script>
-  <script src="js/main.js?v=20261219h"></script>
+  <script src="js/state.js?v=20261220a"></script>
+  <script src="js/characters.js?v=20261220a"></script>
+  <script src="js/questions.js?v=20261220a"></script>
+  <script src="js/audio.js?v=20261220a"></script>
+  <script src="js/effects.js?v=20261220a"></script>
+  <script src="js/stage3d.js?v=20261220a"></script>
+  <script src="js/renderer.js?v=20261220a"></script>
+  <script src="js/ai.js?v=20261220a"></script>
+  <script src="js/net.js?v=20261220a"></script>
+  <script src="js/battle.js?v=20261220a"></script>
+  <script src="js/brawl.js?v=20261220a"></script>
+  <script src="js/ui.js?v=20261220a"></script>
+  <script src="js/main.js?v=20261220a"></script>
 </body>
 </html>

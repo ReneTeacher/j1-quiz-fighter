@@ -2,3 +2,8 @@
 node_modules/
 *.log
 data/
+.cloudflare/
+.wrangler/
+dist-cf/
+.dev.vars*
+.env*

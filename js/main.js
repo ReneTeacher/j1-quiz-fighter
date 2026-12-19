@@ -11,6 +11,11 @@ window.QF = window.QF || {};
   // Fight P2: U/I/O/P (7-0) -> A/B/C/D, [ -> Skill, ] -> Super, \ -> Awaken, ' -> Raid Heal, ; -> Bet, . -> Stance, / -> Tag
   // Draft: P1 Q/W/E (1/2/3), P2 U/I/O (7/8/9) | Clash: P1 Q/W/E/R (1-4), P2 U/I/O/P (7-0)
   window.addEventListener('keydown', e => {
+    if (QF.STATE.screen === 'brawl' && QF.Brawl && QF.Brawl.handleKeyDown) {
+      QF.Audio.unlock();
+      QF.Brawl.handleKeyDown(e);
+      return;
+    }
     if (QF.STATE.screen !== 'battle') return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     const m = QF.Battle && QF.Battle.getMatch ? QF.Battle.getMatch() : null;
@@ -130,8 +135,14 @@ window.QF = window.QF || {};
     }
   });
 
+  window.addEventListener('keyup', e => {
+    if (QF.STATE.screen === 'brawl' && QF.Brawl && QF.Brawl.handleKeyUp) {
+      QF.Brawl.handleKeyUp(e);
+    }
+  });
+
   document.addEventListener('contextmenu', e => {
-    if (QF.STATE.screen === 'battle') e.preventDefault();
+    if (QF.STATE.screen === 'battle' || QF.STATE.screen === 'brawl') e.preventDefault();
   });
 
   let bootSplashDone = false;
@@ -153,6 +164,11 @@ window.QF = window.QF || {};
     lastTime = now;
 
     try {
+      if (QF.STATE.screen === 'brawl' && QF.Brawl) {
+        QF.Brawl.update(rawDt);
+        QF.Brawl.render(now / 1000);
+        return;
+      }
       const match = QF.Battle.getMatch();
       if (QF.STATE.screen === 'battle' && match) {
         QF.Battle.update(rawDt);

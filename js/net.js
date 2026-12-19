@@ -391,14 +391,20 @@ QF.Net = (() => {
   function startHeartbeat() {
     stopHeartbeat();
     lastServerActivityAt = Date.now();
+    let tickCount = 0;
     heartbeatTimer = setInterval(() => {
       if (!ws || ws.readyState !== 1) return;
-      if (Date.now() - lastServerActivityAt > 14000) {
+      tickCount += 1;
+      const inActiveMatch = status === 'matched' || reconnecting;
+      const staleLimitMs = inActiveMatch ? 14000 : 26000;
+      if (Date.now() - lastServerActivityAt > staleLimitMs) {
         try { ws.close(); } catch (_) {}
         return;
       }
+      if (!inActiveMatch && (tickCount % 2) === 1) return;
       try {
-        ws.send(JSON.stringify({ t: 'ping', ts: Date.now() }));
+        // Idle lobby sends a static string so Cloudflare DO auto-responds without waking from hibernation.
+        ws.send(inActiveMatch ? JSON.stringify({ t: 'ping', ts: Date.now() }) : '{"t":"ping"}');
       } catch (_) {}
     }, 5000);
   }

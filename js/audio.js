@@ -524,6 +524,47 @@ QF.Audio = (() => {
       } catch {}
     },
 
+    parry() {
+      const cfg = (QF.STATE && QF.STATE.settings) || {};
+      duck(0.6);
+      playSfx('gong', { vol: 0.92, rate: 1.48 });
+      playSfx('shield', { vol: 1.05, rate: 1.32 });
+      playSfx('slash2', { vol: 0.85, rate: 1.38 });
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([18, 12, 34]); } catch {}
+    },
+
+    guardCrush() {
+      const cfg = (QF.STATE && QF.STATE.settings) || {};
+      duck(0.9);
+      playSfx('explosion', { vol: 1.05, rate: 1.12 });
+      playSfx('gong', { vol: 0.82, rate: 0.72 });
+      try { if (!cfg.muted && navigator.vibrate) navigator.vibrate([38, 18, 38]); } catch {}
+    },
+
+    dash() {
+      playSfx('whoosh', { vol: 0.76, rate: 1.18 + Math.random() * 0.14 });
+    },
+
+    announce(rawText, opts = {}) {
+      if (typeof window === 'undefined' || !window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return;
+      const settings = (QF.STATE && QF.STATE.settings) || {};
+      if (settings.muted || settings.sfxEnabled === false) return;
+      const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(clean);
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const enVoice = voices.find(v => /^en[-_](US|GB|AU)/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+        if (enVoice) u.voice = enVoice;
+        u.lang = (enVoice && enVoice.lang) || 'en-US';
+        u.rate = typeof opts.rate === 'number' ? opts.rate : 1.18;
+        u.pitch = typeof opts.pitch === 'number' ? opts.pitch : 0.94;
+        u.volume = typeof opts.volume === 'number' ? opts.volume : 0.92;
+        window.speechSynthesis.speak(u);
+      } catch {}
+    },
+
     stopSpeech() {
       try {
         if (typeof window !== 'undefined' && window.speechSynthesis) {

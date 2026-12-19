@@ -4,9 +4,17 @@
   "description": "Quiz Fighter Storm Arena (J1 Grammar) — Offline Classroom 2P, Mobile Solo vs AI & Live Online Versus",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "cf:prepare": "node scripts/prepare-cf-assets.mjs",
+    "cf:dev": "node scripts/prepare-cf-assets.mjs && cf dev",
+    "cf:build": "node scripts/prepare-cf-assets.mjs && cf build",
+    "cf:deploy": "node scripts/prepare-cf-assets.mjs && cf deploy"
   },
   "engines": {
     "node": ">=18"
+  },
+  "devDependencies": {
+    "cf": "^1.2.0",
+    "wrangler": "^4.176.0"
   }
 }

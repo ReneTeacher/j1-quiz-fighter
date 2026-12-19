@@ -314,10 +314,14 @@ QF.UI = (() => {
     document.querySelectorAll('.screen').forEach(el => {
       el.classList.toggle('active', el.id === name);
     });
-    const hubScreens = new Set(['title', 'modeVersus', 'modeBoss', 'modeDecks']);
+    const hubScreens = new Set(['title', 'modeVersus', 'modeBoss', 'modeDecks', 'modeBrawl']);
     const isHub = hubScreens.has(name);
     document.body.classList.toggle('hub-active', isHub);
     document.body.classList.toggle('in-battle', name === 'battle');
+    document.body.classList.toggle('in-brawl', name === 'brawl');
+    if (name !== 'brawl' && QF.Brawl && QF.Brawl.getState && QF.Brawl.getState()) {
+      QF.Brawl.stop();
+    }
     if (name !== 'battle') {
       document.body.classList.remove('boss-raid', 'boss-solo');
       $('emoteTray')?.classList.remove('show');
@@ -358,7 +362,7 @@ QF.UI = (() => {
     if (QF.Audio && QF.Audio.setMusicMode) {
       if (isHub || name === 'select') QF.Audio.setMusicMode('lobby');
       else if (name === 'vsScreen') QF.Audio.setMusicMode('none');
-      else if (name === 'battle') QF.Audio.setMusicMode('battle');
+      else if (name === 'battle' || name === 'brawl') QF.Audio.setMusicMode('battle');
       else if (name === 'result') QF.Audio.setMusicMode('victory');
     }
   }
@@ -2903,6 +2907,8 @@ QF.UI = (() => {
         syncBossModeTabUI();
         if (QF.Net && QF.Net.requestWorldBoss) QF.Net.requestWorldBoss();
         renderWorldBossCard();
+      } else if (target === 'modeBrawl') {
+        renderBrawlLobby();
       }
       syncViewportMode();
       showScreen(target);
@@ -3187,6 +3193,7 @@ QF.UI = (() => {
       QF.Audio.blip();
       $('blitzModal')?.classList.remove('show');
     });
+    if ($('goBrawlBtn')) onTap($('goBrawlBtn'), () => navigateTo('modeBrawl'));
     if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
     if ($('goBossBtn')) onTap($('goBossBtn'), () => navigateTo('modeBoss'));
     if ($('openShopBtn')) onTap($('openShopBtn'), () => navigateTo('shop'));
@@ -3222,6 +3229,131 @@ QF.UI = (() => {
       });
     }
     renderBossPicker();
+
+    // Street Brawl (60 FPS Action Fighter) Lobby State & Wiring
+    const brawlCfg = {
+      mode: 'duel',
+      diff: 'brawler',
+      bossId: 'tense_rex',
+      p1Id: (QF.STATE.players[0] && QF.STATE.players[0].fighterId) || 'brucelee',
+      p2Id: 'elon'
+    };
+
+    function renderBrawlLobby() {
+      const mSeg = $('brawlModeSeg');
+      if (mSeg) mSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bm === brawlCfg.mode));
+      const dSeg = $('brawlDiffSeg');
+      if (dSeg) dSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bd === brawlCfg.diff));
+
+      const isBoss = brawlCfg.mode === 'boss';
+      const is2p = brawlCfg.mode === 'local2p';
+      const isLadder = brawlCfg.mode === 'ladder';
+      if ($('brawlDiffSection')) $('brawlDiffSection').style.display = (isBoss || is2p) ? 'none' : '';
+      if ($('brawlBossSection')) $('brawlBossSection').style.display = isBoss ? '' : 'none';
+      if ($('brawlOppSection')) $('brawlOppSection').style.display = (isBoss || isLadder) ? 'none' : '';
+      if ($('brawlOppLabel')) $('brawlOppLabel').textContent = is2p ? '4. PLAYER 2 FIGHTER (Arrows + J/K/L/U)' : '4. OPPONENT / RIVAL';
+      if ($('brawlPickLabel')) $('brawlPickLabel').textContent = is2p ? '3. PLAYER 1 FIGHTER (A/D/W/S + F/G/H/R)' : '3. CHOOSE YOUR FIGHTER';
+
+      const bGrid = $('brawlBossGrid');
+      if (bGrid && QF.Brawl && QF.Brawl.BOSS_SPECS) {
+        const specs = Object.values(QF.Brawl.BOSS_SPECS);
+        bGrid.innerHTML = specs.map(sp => `
+          <button type="button" class="bb-card ${brawlCfg.bossId === sp.id ? 'on' : ''}" data-bid="${sp.id}" style="--bc:${sp.color}">
+            <img src="${sp.idle}" alt="${escapeHtml(sp.name)}">
+            <div>
+              <b>${escapeHtml(sp.name)}</b>
+              <small>${escapeHtml(sp.tag)}</small>
+              <em>${escapeHtml(sp.gimmick)}</em>
+            </div>
+          </button>
+        `).join('');
+        bGrid.querySelectorAll('.bb-card').forEach(btn => {
+          onTap(btn, () => {
+            QF.Audio.blip();
+            brawlCfg.bossId = btn.dataset.bid;
+            if (QF.Stage3D) QF.Stage3D.setWorld(brawlCfg.bossId);
+            renderBrawlLobby();
+          });
+        });
+      }
+
+      const fighters = Array.isArray(QF.FIGHTERS) ? QF.FIGHTERS : [];
+      const renderGrid = (elId, selectedId, onPick) => {
+        const grid = $(elId);
+        if (!grid) return;
+        grid.innerHTML = fighters.map(f => {
+          const sp = QF.Brawl && QF.Brawl.getSpecialSpec ? QF.Brawl.getSpecialSpec(f.id) : { name: 'SPECIAL' };
+          const url = QF.Characters.getSpriteUrl(f.id, 'idle', false, QF.Characters.getEquippedSkinId(f.id));
+          return `
+            <button type="button" class="brf-card ${selectedId === f.id ? 'on' : ''}" data-fid="${f.id}" style="--fc:${f.color || '#38bdf8'}">
+              <img src="${url}" alt="${escapeHtml(f.short || f.name)}">
+              <b>${escapeHtml(f.short || f.name)}</b>
+              <small>${escapeHtml(sp.name)}</small>
+            </button>
+          `;
+        }).join('');
+        grid.querySelectorAll('.brf-card').forEach(btn => {
+          onTap(btn, () => {
+            QF.Audio.blip();
+            onPick(btn.dataset.fid);
+            renderBrawlLobby();
+          });
+        });
+      };
+
+      renderGrid('brawlRosterGrid', brawlCfg.p1Id, fid => {
+        brawlCfg.p1Id = fid;
+        if (QF.Stage3D) QF.Stage3D.setWorld(fid);
+      });
+      renderGrid('brawlOppGrid', brawlCfg.p2Id, fid => { brawlCfg.p2Id = fid; });
+
+      const dkBtn = $('brawlChangeDeckBtn');
+      if (dkBtn && QF.getSelectedDeck) {
+        const d = QF.getSelectedDeck(QF.STATE.settings);
+        dkBtn.textContent = `📚 ${d && d.short ? d.short : 'ACTIVE DECK'} (${d && d.questions ? d.questions.length : 0} Qs)`;
+      }
+      const goBtn = $('brawlStartBtn');
+      if (goBtn) {
+        const labels = {
+          duel: '🥊 START SOLO DUEL',
+          ladder: '🏆 START 6-STAGE LADDER',
+          boss: `👹 FIGHT ${(QF.Brawl && QF.Brawl.BOSS_SPECS[brawlCfg.bossId] && QF.Brawl.BOSS_SPECS[brawlCfg.bossId].name) || 'BOSS'}`,
+          local2p: '⌨️ START 2P VERSUS',
+          dojo: '🥋 ENTER COMBO DOJO'
+        };
+        goBtn.textContent = labels[brawlCfg.mode] || '🥊 START STREET BRAWL';
+      }
+    }
+
+    if ($('brawlModeSeg')) {
+      $('brawlModeSeg').querySelectorAll('button').forEach(b => onTap(b, () => {
+        QF.Audio.unlock(); QF.Audio.blip();
+        brawlCfg.mode = b.dataset.bm || 'duel';
+        renderBrawlLobby();
+      }));
+    }
+    if ($('brawlDiffSeg')) {
+      $('brawlDiffSeg').querySelectorAll('button').forEach(b => onTap(b, () => {
+        QF.Audio.unlock(); QF.Audio.blip();
+        brawlCfg.diff = b.dataset.bd || 'brawler';
+        renderBrawlLobby();
+      }));
+    }
+    if ($('brawlStartBtn')) {
+      onTap($('brawlStartBtn'), () => {
+        QF.Audio.unlock(); QF.Audio.select();
+        if (!requireAccountUnlocked()) return;
+        if (QF.Brawl && QF.Brawl.start) {
+          QF.Brawl.start({
+            mode: brawlCfg.mode,
+            diff: brawlCfg.diff,
+            bossId: brawlCfg.bossId,
+            p1Id: brawlCfg.p1Id,
+            p2Id: brawlCfg.p2Id
+          });
+        }
+      });
+    }
 
     // Teacher Smartboard & Keyboard Mode Controls
     const launchSmartboard = isBoss => {
