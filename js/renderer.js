@@ -1510,11 +1510,13 @@ QF.Renderer = (() => {
     const skinItem = (QF.Characters && QF.Characters.getSkinDef) ? QF.Characters.getSkinDef(skinId) : null;
     const awakenScale = actor.awakened ? 1.06 : 1.0;
     const archScale = fighter.archetype === 'defense' ? 1.04 : 1.0;
-    let drawH = spriteHeight * ((pose === 'attack' || pose === 'super') ? 1.09 : (pose === 'skill' || pose === 'guard') ? 1.05 : 1.0) * awakenScale * archScale;
-    if (availableH) drawH = Math.min(drawH, availableH * 0.96);
+    const bodyScale = (QF.Characters && QF.Characters.getScaleMult) ? QF.Characters.getScaleMult(fighter.id, pose) : 1.0;
+    let drawH = spriteHeight * bodyScale * ((pose === 'attack' || pose === 'super') ? 1.07 : (pose === 'skill' || pose === 'guard') ? 1.03 : 1.0) * awakenScale * archScale;
+    if (availableH) drawH = Math.min(drawH, availableH * 1.12);
     let drawW = drawH * aspect;
-    if (drawW > maxWidth) {
-      drawW = maxWidth;
+    const maxWCap = maxWidth * 1.18;
+    if (drawW > maxWCap) {
+      drawW = maxWCap;
       drawH = drawW / aspect;
     }
 
@@ -1723,7 +1725,8 @@ QF.Renderer = (() => {
       for (const g of actor.ghosts) {
         const gImg = getPoseImage(fighter, g.pose, Boolean(actor.awakened), skinId) || img;
         const gAspect = (gImg.naturalWidth || 360) / (gImg.naturalHeight || 400);
-        const gh = spriteHeight;
+        const gScale = (QF.Characters && QF.Characters.getScaleMult) ? QF.Characters.getScaleMult(fighter.id, g.pose) : 1.0;
+        const gh = spriteHeight * gScale;
         const gw = gh * gAspect;
         ctx.save();
         ctx.translate(g.x, floorY + g.y);
@@ -1761,7 +1764,8 @@ QF.Renderer = (() => {
     // Outgoing pose motion-crossfade trail (eliminates discrete frame snap)
     if (prevImg) {
       const pAspect = (prevImg.naturalWidth || 360) / (prevImg.naturalHeight || 400);
-      const pH = spriteHeight;
+      const pScale = (QF.Characters && QF.Characters.getScaleMult) ? QF.Characters.getScaleMult(fighter.id, actor._prevPose) : 1.0;
+      const pH = spriteHeight * pScale;
       const pW = pH * pAspect;
       ctx.save();
       ctx.translate(sx - facing * 10 * (1 - blend), sy);

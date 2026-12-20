@@ -5902,7 +5902,37 @@ body.in-brawl .wr-lobby {
   transform: skewX(-12deg);
 }
 .bh-ex-fill { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #fde047); }
-.bh-gd-fill { display: block; height: 100%; width: 100%; background: #60a5fa; }
+.bh-gd-track {
+  position: relative;
+  height: 8px;
+}
+.bh-gd-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(16.666% - 1.5px), rgba(2, 6, 23, 0.85) calc(16.666% - 1.5px), rgba(2, 6, 23, 0.85) 16.666%);
+}
+.bh-gd-fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #10b981, #34d399, #a7f3d0);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+  transition: width 0.08s linear;
+}
+.bh-gd-track.burnout {
+  border-color: #ef4444;
+  animation: burnoutPulse 0.45s infinite alternate;
+}
+.bh-gd-track.burnout .bh-gd-fill {
+  background: repeating-linear-gradient(45deg, #64748b, #64748b 6px, #ef4444 6px, #ef4444 12px);
+  box-shadow: none;
+}
+@keyframes burnoutPulse {
+  from { box-shadow: 0 0 4px rgba(239, 68, 68, 0.35); }
+  to   { box-shadow: 0 0 14px rgba(239, 68, 68, 0.92); }
+}
 .bh-armor-wrap { display: flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 900; color: #fde047; }
 .bh-armor-track { flex: 1; height: 6px; border-radius: 4px; background: rgba(15,23,42,0.85); border: 1px solid #f59e0b; overflow: hidden; }
 .bh-armor-track i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #fef08a); width: 100%; }
@@ -5950,6 +5980,20 @@ body.in-brawl .wr-lobby {
   pointer-events: auto;
   z-index: 25;
   backdrop-filter: blur(8px);
+}
+.brawl-grammar-bar.counter-alert {
+  border-color: #ef4444;
+  background: rgba(69, 10, 10, 0.92);
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.78);
+  animation: counterAlertPulse 0.28s infinite alternate;
+}
+.brawl-grammar-bar.counter-alert .bg-badge {
+  background: linear-gradient(90deg, #ef4444, #fde047);
+  color: #ffffff;
+}
+@keyframes counterAlertPulse {
+  from { transform: translateX(-50%) scale(1.0); }
+  to   { transform: translateX(-50%) scale(1.02); }
 }
 .bg-prompt-wrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; }
 .bg-badge {

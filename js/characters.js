@@ -67,10 +67,40 @@ QF.Characters = (() => {
     return 'assets/thumbs/' + u.split('/').pop().replace(/\.(?:png|webp)$/i, '.webp');
   }
 
+  // Universal head-to-boot normalization multipliers so tall weapons/banners/hats/props
+  // never shrink a fighter's human body compared to the rest of the roster (and poses stay consistent).
+  const BODY_SCALE_MAP = {
+    joan:        { idle: 1.36, guard: 1.34, hit: 1.34, skill: 1.24, awakened: 1.34, victory: 1.30, attack: 1.00, super: 1.02 },
+    stevenhe:    { idle: 1.12, guard: 1.08, hit: 1.06, skill: 1.10, awakened: 1.12, attack: 1.04, super: 1.08, victory: 1.10 },
+    zhugeliang:  { idle: 1.08, guard: 1.06, attack: 1.04, skill: 1.08, super: 1.06, hit: 1.04, awakened: 1.10, victory: 1.06 },
+    shakespeare: { idle: 1.08, guard: 1.06, attack: 1.04, skill: 1.06, super: 1.06, hit: 1.04, awakened: 1.08, victory: 1.04 },
+    beethoven:   { idle: 1.06, guard: 1.04, attack: 1.02, skill: 1.06, super: 1.06, hit: 1.04, awakened: 1.08, victory: 1.04 },
+    mrbryan:     { idle: 1.02, guard: 1.06, attack: 1.04, skill: 1.08, super: 1.18, hit: 1.06, awakened: 1.12, victory: 1.04 },
+    mulan:       { idle: 1.08, guard: 1.06, attack: 1.06, skill: 1.08, super: 1.06, hit: 1.06, awakened: 1.10, victory: 1.06 },
+    curie:       { default: 1.06, awakened: 1.08 },
+    lisa:        { default: 1.06, awakened: 1.08 },
+    stevejobs:   { default: 1.06, awakened: 1.08 },
+    luther:      { default: 1.06, awakened: 1.08 },
+    libai:       { default: 1.06, awakened: 1.08 },
+    einstein:    { default: 1.07, idle: 1.08, awakened: 1.08 },
+    taylor:      { default: 1.04, awakened: 1.06 },
+    mrrene:      { idle: 1.02, guard: 1.04, attack: 1.04, skill: 1.04, super: 1.06, hit: 1.04, awakened: 1.06, victory: 1.02 },
+    elon:        { default: 1.00, super: 1.10 },
+    ishowspeed:  { default: 1.00, attack: 1.04 }
+  };
+
+  function getScaleMult(fighterId, pose = 'idle') {
+    const entry = BODY_SCALE_MAP[fighterId];
+    if (!entry) return 1.0;
+    if (entry[pose] !== undefined) return entry[pose];
+    return entry.default !== undefined ? entry.default : 1.0;
+  }
+
   return {
     getSkinDef,
     getEquippedSkinId,
     getSpriteUrl,
+    getScaleMult,
     getPetDef,
     getPetSpriteUrl,
     getThumbUrl,
