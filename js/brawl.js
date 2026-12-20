@@ -479,6 +479,7 @@ QF.Brawl = (() => {
     touchInput = { left: false, right: false, block: false, jump: false, stickX: 0 };
     state.curPrompt = buildBrawlPrompt();
 
+    hideAllOverlays();
     if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('brawl');
     if (QF.AnimeVFX) {
       QF.AnimeVFX.clear();
@@ -508,7 +509,7 @@ QF.Brawl = (() => {
   }
 
   function hideAllOverlays() {
-    ['brawlUltraOv', 'brawlPerkOv', 'brawlPauseOv', 'brawlResultOv'].forEach(id => {
+    ['brawlUltraOv', 'brawlPerkOv', 'brawlPauseOv', 'brawlResultOv', 'brawlRuleToast'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('show');
     });
@@ -1153,6 +1154,7 @@ QF.Brawl = (() => {
 
   function startNextRound() {
     if (!state) return;
+    hideAllOverlays();
     state.round += 1;
     state.timer = state.mode === 'dojo' ? 999 : ROUND_SEC;
     state.projectiles = [];
