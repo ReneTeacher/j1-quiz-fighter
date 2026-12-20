@@ -1731,19 +1731,28 @@ QF.Effects = (() => {
       } else if (inv.kind === 'boss_beam' || inv.kind === 'boss_quake') {
         const bx = inv.toX;
         const by = inv.toY;
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        const rad = 42 + Math.sin(Math.min(1, t * 1.5) * Math.PI) * 65;
-        const g = ctx.createRadialGradient(bx, by, 6, bx, by, rad * 1.4);
-        g.addColorStop(0, '#ffffff');
-        g.addColorStop(0.4, inv.accent || '#fde047');
-        g.addColorStop(0.75, inv.color || '#ef4444');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(bx, by, rad * 1.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        const vfxId = inv.kind === 'boss_beam' ? 'lightning_strike' : 'mega_explosion';
+        if (QF.AnimeVFX && QF.AnimeVFX.isReady(vfxId)) {
+          QF.AnimeVFX.drawFrame(ctx, vfxId, Math.min(7, Math.floor(t * 8)), bx, by, inv.kind === 'boss_beam' ? 220 : 280, inv.kind === 'boss_beam' ? 320 : 280, {
+            color: vfxId === 'lightning_strike' ? (inv.color || '#ef4444') : null,
+            alpha: 0.96,
+            doubleHot: true
+          });
+        } else {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const rad = 42 + Math.sin(Math.min(1, t * 1.5) * Math.PI) * 65;
+          const g = ctx.createRadialGradient(bx, by, 6, bx, by, rad * 1.4);
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.4, inv.accent || '#fde047');
+          g.addColorStop(0.75, inv.color || '#ef4444');
+          g.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(bx, by, rad * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
       }
       ctx.restore();
     }
@@ -1812,6 +1821,14 @@ QF.Effects = (() => {
     for (const dw of domainWaves) {
       const t = dw.life / dw.maxLife;
       const rad = 24 + dw.maxR * (1 - Math.pow(1 - t, 2.2));
+      if (QF.AnimeVFX && QF.AnimeVFX.isReady('dramatic_ko')) {
+        QF.AnimeVFX.drawFrame(ctx, 'dramatic_ko', Math.min(7, Math.floor(t * 8)), dw.x, dw.y, rad * 2.2, rad * 2.2, {
+          color: dw.glow || dw.color || '#fde047',
+          alpha: (1 - t) * 0.92,
+          doubleHot: true
+        });
+        continue;
+      }
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = (1 - t) * 0.75;
@@ -1855,6 +1872,15 @@ QF.Effects = (() => {
       const t = st.life / st.maxLife;
       const scale = t < 0.25 ? 0.65 + (t / 0.25) * 0.55 : 1.2 - (t - 0.25) * 0.55;
       const flareSize = st.radius * 2.5 * scale;
+      if (QF.AnimeVFX && QF.AnimeVFX.isReady('hit_spark')) {
+        QF.AnimeVFX.drawFrame(ctx, 'hit_spark', Math.min(7, Math.floor(t * 8)), st.x, st.y, flareSize * 1.15, flareSize * 1.15, {
+          color: st.color || '#fde047',
+          rot: st.rot,
+          alpha: 1 - t * 0.55,
+          doubleHot: true
+        });
+        continue;
+      }
       const frameIdx = Math.min(4, Math.floor(t * 5));
       if (QF.Renderer && QF.Renderer.drawVfxFrame && QF.Renderer.drawVfxFrame(ctx, 'hit_impact_flare', frameIdx, st.x, st.y, flareSize, flareSize, st.rot, 1 - t * 0.85, true)) {
         continue;
@@ -1884,6 +1910,14 @@ QF.Effects = (() => {
     for (const r of rings) {
       const t = r.life / r.maxLife;
       const rad = 18 + (r.maxR - 18) * (1 - Math.pow(1 - t, 3));
+      if (QF.AnimeVFX && QF.AnimeVFX.isReady('parry_guard')) {
+        QF.AnimeVFX.drawFrame(ctx, 'parry_guard', Math.min(7, Math.floor(t * 8)), r.x, r.y, rad * 2.1, rad * 2.1, {
+          color: r.color || '#38bdf8',
+          alpha: (1 - t) * 0.92,
+          doubleHot: true
+        });
+        continue;
+      }
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 1 - t;
@@ -1901,6 +1935,15 @@ QF.Effects = (() => {
       const t = s.life / s.maxLife;
       const drawW = s.radius * (1.85 + t * 0.6);
       const drawH = s.radius * 0.92;
+      if (QF.AnimeVFX && QF.AnimeVFX.isReady('slash_arc')) {
+        QF.AnimeVFX.drawFrame(ctx, 'slash_arc', Math.min(7, Math.floor(t * 8)), s.x, s.y, drawW * 1.25, drawW * 1.25, {
+          color: s.color || '#38bdf8',
+          rot: s.angle,
+          alpha: 1 - t * 0.35,
+          doubleHot: true
+        });
+        continue;
+      }
       if (QF.Renderer && QF.Renderer.drawVfxFrame && QF.Renderer.drawVfxFrame(ctx, 'slash_energy_wave', 0, s.x, s.y, drawW, drawH, s.angle, 1 - t * t, true)) {
         continue;
       }

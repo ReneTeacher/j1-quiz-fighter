@@ -6200,12 +6200,40 @@ body.in-brawl .wr-lobby {
   width: 56px;
   height: 56px;
   right: 152px;
-  bottom: 34px;
+  bottom: 72px;
   background: radial-gradient(circle, #38bdf8, #0284c7);
   border-color: #ffffff;
   box-shadow: 0 0 20px #38bdf8;
   animation: odPulse 0.35s infinite alternate;
 }
+.bc-act.vanish {
+  width: 56px;
+  height: 56px;
+  right: 152px;
+  bottom: 6px;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.72), rgba(14, 116, 144, 0.85));
+  opacity: 0.7;
+  font-size: 16px;
+}
+.bc-act.vanish.ready {
+  opacity: 1;
+  border-color: #67e8f9;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
+}
+.brf-hd-badge {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+  color: #fff;
+  font-size: 7.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+}
+.brf-card { position: relative; }
 
 /* Overlays: Ultra / Burst / Perk / Pause / Result */
 .brawl-overlay {
@@ -6325,6 +6353,8 @@ body.in-brawl .wr-lobby {
   .bc-act.light { right: 64px; }
   .bc-act.spec, .bc-act.ultra { width: 52px; height: 52px; font-size: 15px; bottom: 62px; }
   .bc-act.ultra { right: 64px; }
+  .bc-act.vanish { width: 48px; height: 48px; font-size: 14px; right: 124px; bottom: 4px; }
+  .bc-act.burst  { width: 48px; height: 48px; font-size: 14px; right: 124px; bottom: 62px; }
   .bu-portrait { width: 92px; height: 92px; }
   .bu-prompt { font-size: 13.5px; }
 }
@@ -6334,7 +6364,8 @@ body.in-brawl .wr-lobby {
   .wr-play-featured { grid-column: 1 / -1; }
   .brawl-boss-grid { grid-template-columns: 1fr; }
   .bh-pic-wrap { width: 36px; height: 36px; }
-  .bh-meta { font-size: 10px; }
+  .bh-meta { font-size: 10px; gap: 3px; }
+  .bh-od-pill { white-space: nowrap; font-size: 7.5px; padding: 1px 5px; }
   .bh-hp-track { height: 13px; }
   .bh-timer { font-size: 19px; }
   .brawl-grammar-bar {
@@ -6357,12 +6388,14 @@ body.in-brawl .wr-lobby {
   .bc-left { flex-direction: column; align-items: flex-start; gap: 6px; }
   .bc-left-btns { flex-direction: row; gap: 5px; }
   .bc-mini { width: 46px; height: 36px; font-size: 11px; }
-  .bc-right { width: 146px; height: 130px; }
-  .bc-act.light, .bc-act.heavy { width: 56px; height: 56px; font-size: 15px; }
-  .bc-act.light { right: 66px; bottom: 0; }
+  .bc-right { width: 180px; height: 130px; }
+  .bc-act.light, .bc-act.heavy { width: 54px; height: 54px; font-size: 15px; }
+  .bc-act.light { right: 64px; bottom: 0; }
   .bc-act.heavy { right: 0; bottom: 0; }
-  .bc-act.spec, .bc-act.ultra { width: 52px; height: 52px; font-size: 15px; bottom: 64px; }
-  .bc-act.ultra { right: 66px; }
+  .bc-act.spec, .bc-act.ultra { width: 50px; height: 50px; font-size: 14px; bottom: 62px; }
+  .bc-act.ultra { right: 64px; }
+  .bc-act.vanish { width: 48px; height: 48px; font-size: 13px; right: 126px; bottom: 2px; }
+  .bc-act.burst  { width: 48px; height: 48px; font-size: 13px; right: 126px; bottom: 62px; }
   .bu-cutin { flex-direction: column; text-align: center; padding: 12px; }
   .bu-portrait { width: 96px; height: 96px; }
   .bu-choices { grid-template-columns: 1fr; }

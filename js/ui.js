@@ -3278,14 +3278,17 @@ QF.UI = (() => {
       }
 
       const fighters = Array.isArray(QF.FIGHTERS) ? QF.FIGHTERS : [];
+      const hdSet = QF.Brawl && QF.Brawl.HD_ACTION_FIGHTERS;
       const renderGrid = (elId, selectedId, onPick) => {
         const grid = $(elId);
         if (!grid) return;
         grid.innerHTML = fighters.map(f => {
           const sp = QF.Brawl && QF.Brawl.getSpecialSpec ? QF.Brawl.getSpecialSpec(f.id) : { name: 'SPECIAL' };
           const url = QF.Characters.getSpriteUrl(f.id, 'idle', false, QF.Characters.getEquippedSkinId(f.id));
+          const isHd = Boolean(hdSet && hdSet.has(f.id));
           return `
             <button type="button" class="brf-card ${selectedId === f.id ? 'on' : ''}" data-fid="${f.id}" style="--fc:${f.color || '#38bdf8'}">
+              ${isHd ? '<span class="brf-hd-badge">⚡ 20F HD</span>' : ''}
               <img src="${url}" alt="${escapeHtml(f.short || f.name)}">
               <b>${escapeHtml(f.short || f.name)}</b>
               <small>${escapeHtml(sp.name)}</small>
