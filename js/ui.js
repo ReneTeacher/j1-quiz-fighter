@@ -4188,6 +4188,23 @@ QF.UI = (() => {
     renderStageControls();
     bindSettingsSegments();
 
+    // Seamless Render -> Cloudflare redirect arrival handler (pre-fill username only)
+    try {
+      const qs = new URLSearchParams(window.location.search || '');
+      if (qs.get('moved') === '1') {
+        const preName = String(qs.get('u') || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 20);
+        if (preName && $('loginUserInput') && !$('loginUserInput').value) {
+          $('loginUserInput').value = preName;
+        }
+        if (typeof showTipToast === 'function') {
+          showTipToast('⚡ Moved to our new ultra-fast server! Your coins, skins, pets, story & friends are all here — enter your PIN once to log in!', 6500);
+        }
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+      }
+    } catch (_) {}
+
     $('loadCsvBtn').addEventListener('click', () => {
       QF.Audio.unlock();
       $('topicFileInput').click();

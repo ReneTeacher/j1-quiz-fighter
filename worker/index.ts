@@ -345,7 +345,8 @@ export class QuizFighterHub extends DurableObject<Env> {
           headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
         });
       }
-      const result = this.hub.importBackup(parsed, { mergeMode: false });
+      const mergeMode = url.searchParams.get("merge") === "1";
+      const result = this.hub.importBackup(parsed, { mergeMode });
       return new Response(JSON.stringify(result), {
         status: result.ok ? 200 : 400,
         headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },

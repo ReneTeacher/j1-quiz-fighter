@@ -740,6 +740,54 @@ function isAuthorizedTeacherReq(req) {
   return hub.isValidTeacherToken(qTok || hTok) || hub.isValidTeacherPin(hPin);
 }
 
+const CANONICAL_REDIRECT_URL = String(
+  process.env.CANONICAL_REDIRECT_URL ||
+  (process.env.RENDER === 'true' ? 'https://j1-quiz-fighter.reneteacher.workers.dev' : '')
+).replace(/\/+$/, '');
+
+function sendCanonicalRedirectPage(res) {
+  const targetJson = JSON.stringify(CANONICAL_REDIRECT_URL);
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Quiz Fighter — Moved to Faster Arena</title>
+  <meta http-equiv="refresh" content="1;url=${CANONICAL_REDIRECT_URL}/?moved=1">
+  <style>
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#070b18;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px;}
+    .card{max-width:420px;background:rgba(15,23,42,.95);border:2px solid #38bdf8;border-radius:18px;padding:28px 24px;box-shadow:0 0 36px rgba(56,189,248,.28);}
+    h1{margin:0 0 10px;font-size:22px;color:#fde047;}
+    p{margin:0 0 18px;font-size:14px;color:#cbd5e1;line-height:1.5;}
+    a{display:inline-block;padding:12px 22px;border-radius:10px;background:linear-gradient(90deg,#f59e0b,#ef4444);color:#fff;font-weight:900;text-decoration:none;}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚡ Quiz Fighter Upgraded!</h1>
+    <p>Taking you to our new ultra-fast permanent arena — all your coins, skins, pets, story &amp; friends are already there!</p>
+    <a id="goLink" href="${CANONICAL_REDIRECT_URL}/?moved=1">PLAY NOW →</a>
+  </div>
+  <script>
+    (function () {
+      var target = ${targetJson};
+      var u = '';
+      try {
+        var saved = JSON.parse(localStorage.getItem('qf_local_account_v1') || 'null');
+        if (saved && typeof saved.username === 'string') u = saved.username.trim().slice(0, 20);
+      } catch (e) {}
+      var dest = target + '/?moved=1' + (u ? '&u=' + encodeURIComponent(u) : '');
+      var link = document.getElementById('goLink');
+      if (link) link.href = dest;
+      window.location.replace(dest);
+    })();
+  </script>
+</body>
+</html>`;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(html);
+}
+
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/healthz') {
@@ -799,7 +847,9 @@ const server = http.createServer((req, res) => {
         res.end(JSON.stringify({ ok: false, error: 'Malformed JSON body.' }));
         return;
       }
-      const result = hub.importBackup(parsed, { mergeMode: false });
+      const qStr = (req.url || '').split('?')[1] || '';
+      const mergeMode = new URLSearchParams(qStr).get('merge') === '1';
+      const result = hub.importBackup(parsed, { mergeMode });
       res.writeHead(result.ok ? 200 : 400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
       res.end(JSON.stringify(result));
     });
@@ -841,12 +891,29 @@ const server = http.createServer((req, res) => {
     res.end(csv);
     return;
   }
+  if (CANONICAL_REDIRECT_URL) {
+    if (urlPath === '/' || urlPath === '/index.html') {
+      sendCanonicalRedirectPage(res);
+      return;
+    }
+    res.writeHead(302, { Location: CANONICAL_REDIRECT_URL + (req.url || '/'), 'Cache-Control': 'no-store' });
+    res.end();
+    return;
+  }
   serveStatic(req, res);
 });
 
 server.on('upgrade', (req, socket, head) => {
   const urlPath = (req.url || '/').split('?')[0];
   if (urlPath === '/ws') {
+    if (CANONICAL_REDIRECT_URL) {
+      try {
+        socket.end('HTTP/1.1 426 Upgrade Required\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\nMoved permanently to ' + CANONICAL_REDIRECT_URL + '\n');
+      } catch (_) {
+        socket.destroy();
+      }
+      return;
+    }
     attachWebSocket(req, socket, head);
   } else {
     socket.destroy();
