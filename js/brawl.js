@@ -78,11 +78,23 @@ QF.Brawl = (() => {
   ];
 
   const AI_PROFILES = {
-    rookie:      { name: 'ROOKIE',      aggro: 0.42, blockRate: 0.16, parryRate: 0.02, reactMs: 520, grammarRate: 0.04, speedMult: 0.86 },
-    brawler:     { name: 'BRAWLER',     aggro: 0.62, blockRate: 0.28, parryRate: 0.07, reactMs: 360, grammarRate: 0.07, speedMult: 0.96 },
-    champion:    { name: 'CHAMPION',    aggro: 0.78, blockRate: 0.40, parryRate: 0.14, reactMs: 250, grammarRate: 0.10, speedMult: 1.04 },
-    grandmaster: { name: 'GRANDMASTER', aggro: 0.92, blockRate: 0.50, parryRate: 0.22, reactMs: 170, grammarRate: 0.14, speedMult: 1.12 }
+    rookie:      { name: 'ROOKIE',      aggro: 0.36, blockRate: 0.16, parryRate: 0.02, reactMs: 560, grammarRate: 0.04, speedMult: 0.84, punishRate: 0.22, throwRate: 0.12, neutralMin: 0.48, neutralMax: 0.75 },
+    brawler:     { name: 'BRAWLER',     aggro: 0.54, blockRate: 0.30, parryRate: 0.06, reactMs: 390, grammarRate: 0.07, speedMult: 0.94, punishRate: 0.48, throwRate: 0.24, neutralMin: 0.34, neutralMax: 0.56 },
+    champion:    { name: 'CHAMPION',    aggro: 0.68, blockRate: 0.44, parryRate: 0.12, reactMs: 280, grammarRate: 0.10, speedMult: 1.02, punishRate: 0.74, throwRate: 0.38, neutralMin: 0.24, neutralMax: 0.42 },
+    grandmaster: { name: 'GRANDMASTER', aggro: 0.82, blockRate: 0.56, parryRate: 0.18, reactMs: 195, grammarRate: 0.14, speedMult: 1.08, punishRate: 0.90, throwRate: 0.50, neutralMin: 0.18, neutralMax: 0.32 }
   };
+
+  // Authentic Street Fighter Startup / Active / Recovery frame data & neutral gaps (seconds)
+  const ATTACK_DEFS = {
+    light1: { dur: 0.30, a0: 0.08, a1: 0.15, gap: 0.08, reach: 142, dmg: 6,  hitstun: 0.22, blockstun: 0.14, pushHit: 180, pushBlkDef: 175, pushBlkAtk: 95,  guardDmg: 12, lunge: 55 },
+    light2: { dur: 0.36, a0: 0.09, a1: 0.17, gap: 0.10, reach: 154, dmg: 7,  hitstun: 0.24, blockstun: 0.14, pushHit: 215, pushBlkDef: 220, pushBlkAtk: 120, guardDmg: 14, lunge: 85 },
+    light3: { dur: 0.50, a0: 0.11, a1: 0.20, gap: 0.15, reach: 164, dmg: 9,  hitstun: 0.36, blockstun: 0.15, pushHit: 360, pushBlkDef: 390, pushBlkAtk: 210, guardDmg: 18, lunge: 185 },
+    heavy:  { dur: 0.72, a0: 0.22, a1: 0.33, gap: 0.18, reach: 188, dmg: 16, hitstun: 0.40, blockstun: 0.16, pushHit: 460, pushBlkDef: 460, pushBlkAtk: 230, guardDmg: 42, lunge: 150, launch: 680 },
+    sweep:  { dur: 0.62, a0: 0.14, a1: 0.25, gap: 0.16, reach: 176, dmg: 12, hitstun: 0.36, blockstun: 0.14, pushHit: 320, pushBlkDef: 300, pushBlkAtk: 160, guardDmg: 30, lunge: 230, launch: 400 },
+    air:    { dur: 0.38, a0: 0.09, a1: 0.24, gap: 0.04, reach: 158, dmg: 10, hitstun: 0.28, blockstun: 0.18, pushHit: 210, pushBlkDef: 200, pushBlkAtk: 80,  guardDmg: 18, lunge: 0 },
+    throw:  { dur: 0.56, a0: 0.08, a1: 0.15, gap: 0.14, reach: 118, dmg: 14, hitstun: 0.42, blockstun: 0,    pushHit: 560, pushBlkDef: 0,   pushBlkAtk: 0,   guardDmg: 0,  lunge: 90, launch: 460 }
+  };
+  const SHEET_VER = '20261220d';
 
   const PET_MAP = {
     pet_drone:  { key: 'drone',  color: '#38bdf8', name: 'DRONE' },
@@ -102,7 +114,7 @@ QF.Brawl = (() => {
 
   function preloadBrawlSheets(fid) {
     if (!HD_ACTION_FIGHTERS.has(fid)) return;
-    ['move', 'combo', 'special'].forEach(k => loadImg(`assets/brawl_sheets/${fid}_${k}.webp`));
+    ['move', 'combo', 'special'].forEach(k => loadImg(`assets/brawl_sheets/${fid}_${k}.webp?v=${SHEET_VER}`));
   }
 
   let state = null;
@@ -285,8 +297,17 @@ QF.Brawl = (() => {
       atkActiveStart: 0,
       atkActiveEnd: 0,
       atkHitDone: false,
+      atkHitResult: 'none', // none|hit|block
       atkCancelable: false,
       atkQueued: '',
+      atkGapCd: 0,
+      blockstunTimer: 0,
+      blockHoldTime: 0,
+      vanishCd: 0,
+      throwPressAt: 0,
+      lastLightPressAt: 0,
+      lastHeavyPressAt: 0,
+      projPending: false,
       comboCount: 0,
       hitsTakenCombo: 0,
       lastHitBy: 0,
@@ -312,6 +333,8 @@ QF.Brawl = (() => {
       // AI memory
       aiTimer: 0.25,
       aiAction: 'approach',
+      aiPhase: 'footsie',
+      aiPhaseTimer: 0.4,
       aiGrammarTimer: rand(6, 10),
       bossAttackTick: 2.2,
       bossPhase2: false,
@@ -429,6 +452,10 @@ QF.Brawl = (() => {
       lastStyleRank: 'D',
       maxCombo: 0,
       parryCount: 0,
+      counterCount: 0,
+      punishCount: 0,
+      throwCount: 0,
+      techCount: 0,
       grammarCorrect: 0,
       grammarTotal: 0,
       roundGrammarCorrect: 0,
@@ -1148,6 +1175,18 @@ QF.Brawl = (() => {
       f.state = 'idle';
       f.stateTimer = 0;
       f.atkKind = '';
+      f.atkHitDone = false;
+      f.atkHitResult = 'none';
+      f.atkCancelable = false;
+      f.atkQueued = '';
+      f.atkGapCd = 0;
+      f.blockstunTimer = 0;
+      f.blockHoldTime = 0;
+      f.vanishCd = 0;
+      f.throwPressAt = 0;
+      f.lastLightPressAt = 0;
+      f.lastHeavyPressAt = 0;
+      f.projPending = false;
       f.hitsTakenCombo = 0;
       f.comboCount = 0;
       f.burstUsed = false;
@@ -1167,13 +1206,13 @@ QF.Brawl = (() => {
 
   // ===== ACTIONS & COMBAT =====
   function startDash(f, dir) {
-    if (!state || f.dashCd > 0 || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'ko') return;
+    if (!state || f.dashCd > 0 || f.blockstunTimer > 0 || f.atkGapCd > 0 || f.state === 'atk' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'ko') return;
     const mult = f.perks.has('turbo_dash') ? 1.25 : 1.0;
     f.state = 'dash';
     f.stateTimer = 0.21;
-    f.dashCd = f.perks.has('turbo_dash') ? 0.34 : 0.48;
-    f.vx = dir * 940 * mult;
-    if (dir !== f.facing) f.invulnTimer = 0.14; // backdash i-frames
+    f.dashCd = f.perks.has('turbo_dash') ? 0.42 : 0.58;
+    f.vx = dir * 920 * mult;
+    if (dir !== f.facing) f.invulnTimer = 0.18; // generous backdash i-frames
     f.scaleX = 1.24;
     f.scaleY = 0.86;
     spawnDust(f.x, -dir, 6);
@@ -1185,8 +1224,12 @@ QF.Brawl = (() => {
     if (!state || state.paused || state.phase !== 'fight') return false;
     const f = state.fighters[side];
     const opp = state.fighters[1 - side];
-    if (!f || !opp || f.state === 'ko' || opp.state === 'ko' || f.ex < 25) return false;
+    if (!f || !opp || f.state === 'ko' || opp.state === 'ko' || f.ex < 25 || f.vanishCd > 0) return false;
     f.ex = Math.max(0, f.ex - 25);
+    f.vanishCd = 1.5;
+    f.atkGapCd = 0;
+    f.blockstunTimer = 0;
+    f.projPending = false;
     const oldX = f.x, oldY = f.y + 95;
     spawnDust(oldX, f.facing, 7);
     spawnImpactStar(oldX, oldY, '#38bdf8', 88);
@@ -1202,8 +1245,9 @@ QF.Brawl = (() => {
     f.stateTimer = 0.04;
     f.atkActiveStart = 0.05;
     f.atkActiveEnd = 0.22;
-    f.atkDuration = 0.28;
+    f.atkDuration = 0.34;
     f.atkHitDone = true;
+    f.atkHitResult = 'none';
     f.atkCancelable = false;
     f.scaleX = 1.18;
     f.scaleY = 0.88;
@@ -1222,7 +1266,11 @@ QF.Brawl = (() => {
     applyHit(f, opp, 15, {
       kind: 'heavy',
       launch: 460,
-      push: 820,
+      push: 760,
+      hitstun: 0.38,
+      blockstun: 0.16,
+      pushBlkDef: 420,
+      pushBlkAtk: 210,
       guardDmg: 42,
       armorDmg: 40,
       dir: f.facing,
@@ -1233,25 +1281,83 @@ QF.Brawl = (() => {
     return true;
   }
 
+  function startThrow(f) {
+    if (!state || state.phase !== 'fight' || !f) return false;
+    if (f.y > 14 || f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'dash') return false;
+    if (f.blockstunTimer > 0) return false;
+    // Allow chord override from light1/heavy during first 75ms before hit lands
+    const now = performance.now();
+    const canChordOverride = f.state === 'atk' && !f.atkHitDone && f.stateTimer < 0.08 && (f.atkKind === 'light1' || f.atkKind === 'heavy');
+    if (f.state === 'atk' && !canChordOverride) return false;
+    if (!canChordOverride && f.atkGapCd > 0) return false;
+
+    const d = ATTACK_DEFS.throw;
+    f.state = 'atk';
+    f.atkKind = 'throw';
+    f.stateTimer = 0;
+    f.atkDuration = d.dur;
+    f.atkActiveStart = d.a0;
+    f.atkActiveEnd = d.a1;
+    f.atkHitDone = false;
+    f.atkHitResult = 'none';
+    f.atkCancelable = false;
+    f.atkQueued = '';
+    f.projPending = false;
+    f.throwPressAt = now;
+    f.vx = f.facing * d.lunge;
+    spawnRing(f.x + f.facing * 42, f.y + 98, '#34d399', 64);
+    if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
+    return true;
+  }
+
   function startAttack(f, kind) {
-    if (!state || state.phase !== 'fight' || f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy') return;
+    if (!state || state.phase !== 'fight' || f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'dash') return;
+    if (f.blockstunTimer > 0) return;
+    const now = performance.now();
+    if (kind === 'light') f.lastLightPressAt = now;
+    if (kind === 'heavy') f.lastHeavyPressAt = now;
+
+    // Classic Street Fighter Light + Heavy chord grab (within 75ms)
+    if (f.y <= 14 && ((kind === 'heavy' && (now - f.lastLightPressAt) < 75 && f.atkKind === 'light1' && !f.atkHitDone) ||
+                      (kind === 'light' && (now - f.lastHeavyPressAt) < 75 && f.atkKind === 'heavy' && !f.atkHitDone))) {
+      startThrow(f);
+      return;
+    }
+
     if (f.state === 'atk') {
-      if (f.atkCancelable && kind === 'light' && (f.atkKind === 'light1' || f.atkKind === 'light2')) {
-        kind = f.atkKind === 'light1' ? 'light2' : 'light3';
-      } else if (f.atkCancelable && (kind === 'heavy' || kind === 'special')) {
-        // immediate cancel
+      // Strictly hit-confirm only cancels! No free whiff cancels!
+      if (f.atkCancelable && kind === 'light' && f.atkKind === 'light1' && f.atkHitResult !== 'none') {
+        kind = 'light2';
+      } else if (f.atkCancelable && kind === 'light' && f.atkKind === 'light2' && f.atkHitResult !== 'none') {
+        kind = 'light3';
+      } else if (f.atkCancelable && kind === 'heavy' && f.atkKind === 'light1' && f.atkHitResult !== 'none') {
+        kind = 'heavy';
+      } else if (f.atkCancelable && kind === 'special' && (
+        ((f.atkKind === 'light1' || f.atkKind === 'light2') && f.atkHitResult !== 'none') ||
+        ((f.atkKind === 'light3' || f.atkKind === 'heavy') && f.atkHitResult === 'hit')
+      )) {
+        // Cancel into special allowed
       } else {
-        f.atkQueued = kind;
+        // Tight input buffer only in last 0.09s of light1/light2
+        const timeLeft = f.atkDuration - f.stateTimer;
+        if ((f.atkKind === 'light1' || f.atkKind === 'light2') && timeLeft <= 0.09) {
+          f.atkQueued = kind;
+        }
         return;
       }
+    } else if (f.atkGapCd > 0) {
+      return;
     }
+
     const is2p = state.mode === 'local2p';
     const holdingDown = f.side === 0
       ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
       : keyHeld['ArrowDown'];
-    if (holdingDown && f.y <= 4 && (kind === 'light' || kind === 'heavy')) {
+
+    if (holdingDown && f.y <= 4 && kind === 'heavy') {
       kind = 'sweep';
-    } else if (f.state === 'block' && kind !== 'special') {
+    } else if (f.state === 'block' && kind !== 'special' && kind !== 'light') {
+      // Pressing Light out of block cleanly punishes blocked moves!
       return;
     }
     if (f.y > 14 && (kind === 'light' || kind === 'heavy')) kind = 'air';
@@ -1267,15 +1373,7 @@ QF.Brawl = (() => {
       return;
     }
 
-    const defs = {
-      light1: { dur: 0.24, a0: 0.055, a1: 0.13 },
-      light2: { dur: 0.26, a0: 0.055, a1: 0.14 },
-      light3: { dur: 0.34, a0: 0.075, a1: 0.17 },
-      heavy:  { dur: 0.48, a0: 0.15,  a1: 0.25 },
-      sweep:  { dur: 0.38, a0: 0.09,  a1: 0.21 },
-      air:    { dur: 0.29, a0: 0.06,  a1: 0.18 }
-    };
-    const d = defs[kind] || defs.light1;
+    const d = ATTACK_DEFS[kind] || ATTACK_DEFS.light1;
     f.state = 'atk';
     f.atkKind = kind;
     f.stateTimer = 0;
@@ -1283,22 +1381,22 @@ QF.Brawl = (() => {
     f.atkActiveStart = d.a0;
     f.atkActiveEnd = d.a1;
     f.atkHitDone = false;
+    f.atkHitResult = 'none';
     f.atkCancelable = false;
     f.atkQueued = '';
+    f.projPending = false;
     if (kind === 'heavy') {
       f.scaleX = 0.88;
       f.scaleY = 1.14;
-      f.vx = f.facing * 260;
-      f.vy = 260;
-      f.y = Math.max(2, f.y);
+      f.vx = f.facing * d.lunge; // Grounded heavy (no accidental hop!)
       spawnRing(f.x + f.facing * 44, f.y + 115, f.glow, 72);
     } else if (kind === 'sweep') {
-      f.vx = f.facing * 390;
+      f.vx = f.facing * d.lunge;
       spawnDust(f.x, -f.facing, 6);
     } else if (kind === 'light3') {
-      f.vx = f.facing * 300;
-    } else {
-      f.vx = f.facing * 135;
+      f.vx = f.facing * d.lunge;
+    } else if (kind !== 'air') {
+      f.vx = f.facing * d.lunge;
     }
     if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
   }
@@ -1308,48 +1406,57 @@ QF.Brawl = (() => {
     f.state = 'atk';
     f.atkKind = 'special';
     f.stateTimer = 0;
-    f.atkDuration = 0.44;
-    f.atkActiveStart = 0.10;
-    f.atkActiveEnd = 0.30;
+    f.atkDuration = 0.66;
+    f.atkActiveStart = 0.18;
+    f.atkActiveEnd = 0.36;
     f.atkHitDone = false;
+    f.atkHitResult = 'none';
     f.atkCancelable = false;
+    f.atkQueued = '';
+    f.projPending = Boolean(sp.projKind);
+    f.vx = 0;
     addAfterimage(f, sp.color);
     spawnPopup(f.x, f.y + 215, sp.name + '!', sp.color, 0.92);
+    spawnRing(f.x + f.facing * 26, f.y + 100, sp.color, 95);
     if (QF.Audio && QF.Audio.superMove && sp.kind === 'power') QF.Audio.superMove();
     else if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
 
-    if (sp.projKind) {
-      const fire = (yOff, spdMult, dmgMult) => {
-        state.projectiles.push({
-          owner: f.side,
-          x: f.x + f.facing * 72,
-          y: f.y + 98 + yOff,
-          vx: f.facing * (sp.speed || 820) * spdMult,
-          vy: 0,
-          r: sp.projKind === 'wave' || sp.projKind === 'tornado' ? 40 : 28,
-          dmg: Math.round((sp.dmg || 19) * dmgMult * (f.overdriveHits > 0 ? 1.45 : 1.0)),
-          color: sp.color,
-          accent: sp.accent,
-          kind: sp.projKind,
-          life: 0,
-          maxLife: sp.projKind === 'boom' ? 1.55 : 2.1,
-          returned: false,
-          guardDmg: f.perks.has('armor_break') ? 45 : 28,
-          hitDone: false
-        });
-      };
-      fire(0, 1.0, 1.0);
-      if (sp.projKind === 'twin' || f.perks.has('double_proj')) {
-        fire(38, 0.92, 0.65);
-      }
-      f.atkHitDone = true; // projectile owns the hitbox
-      spawnSlashArc(f.x + f.facing * 50, f.y + 98, f.facing, sp.color, sp.accent, 74, 16, 0);
-    } else {
-      f.vx = f.facing * (sp.speed || 920);
-      if (sp.kind === 'rush') f.vy = Math.max(f.vy, 180);
+    if (!sp.projKind) {
+      f.vx = f.facing * (sp.speed || 900);
+      if (sp.kind === 'rush') f.vy = Math.max(f.vy, 160);
       if (sp.armor) f.invulnTimer = 0.22;
       spawnDust(f.x, -f.facing, 7);
     }
+  }
+
+  function fireSpecialProjectile(f) {
+    const sp = f.spec;
+    const fire = (yOff, spdMult, dmgMult) => {
+      state.projectiles.push({
+        owner: f.side,
+        x: f.x + f.facing * 72,
+        y: f.y + 98 + yOff,
+        vx: f.facing * (sp.speed || 820) * spdMult,
+        vy: 0,
+        r: sp.projKind === 'wave' || sp.projKind === 'tornado' ? 40 : 28,
+        dmg: Math.round((sp.dmg || 19) * dmgMult * (f.overdriveHits > 0 ? 1.45 : 1.0)),
+        color: sp.color,
+        accent: sp.accent,
+        kind: sp.projKind,
+        life: 0,
+        maxLife: sp.projKind === 'boom' ? 1.55 : 2.1,
+        returned: false,
+        guardDmg: f.perks.has('armor_break') ? 45 : 28,
+        hitDone: false
+      });
+    };
+    fire(0, 1.0, 1.0);
+    if (sp.projKind === 'twin' || f.perks.has('double_proj')) {
+      fire(38, 0.92, 0.65);
+    }
+    f.atkHitDone = true; // projectile owns the hitbox
+    f.atkHitResult = 'none';
+    spawnSlashArc(f.x + f.facing * 50, f.y + 98, f.facing, sp.color, sp.accent, 74, 16, 0);
   }
 
   function applyHit(atk, def, rawDmg, opts = {}) {
@@ -1392,7 +1499,15 @@ QF.Brawl = (() => {
 
     const odBoost = atk.overdriveHits > 0 && opts.kind !== 'ultra';
     const isGuardCrushTry = odBoost || opts.kind === 'heavy' || atk.perks.has('armor_break');
-    const blocking = def.state === 'block' && opts.kind !== 'ultra' && opts.kind !== 'hazard_low';
+    const blocking = !opts.unblockable && opts.kind !== 'throw' && opts.kind !== 'ultra' && opts.kind !== 'hazard_low' && def.state === 'block';
+
+    // SF6-style Counter & Punish Counter detection (only on non-ultra hits)
+    let isPunishCounter = false;
+    let isCounterHit = false;
+    if (!blocking && opts.kind !== 'ultra' && opts.kind !== 'throw' && def.state === 'atk') {
+      if (def.stateTimer > def.atkActiveEnd) isPunishCounter = true;
+      else if (def.stateTimer < def.atkActiveStart) isCounterHit = true;
+    }
 
     let finalDmg = rawDmg;
     if (odBoost) {
@@ -1405,20 +1520,31 @@ QF.Brawl = (() => {
     if (def.isBoss && def.staggerTimer > 0) {
       finalDmg = Math.round(finalDmg * 1.8);
     }
-    if (atk.state === 'hitstun' || def.atkKind === 'heavy') {
-      // counter bonus
-      finalDmg = Math.round(finalDmg * 1.15);
+    if (isPunishCounter) {
+      finalDmg = Math.round(finalDmg * 1.30);
+    } else if (isCounterHit) {
+      finalDmg = Math.round(finalDmg * 1.20);
     }
 
     if (blocking) {
-      const chipRate = def.perks.has('iron_guard') ? 0.12 : 0.22;
-      const gDmg = Math.round((opts.guardDmg || 18) * (odBoost ? 1.7 : 1.0) * (atk.perks.has('armor_break') ? 1.45 : 1.0));
+      atk.atkHitResult = 'block';
+      const chipRate = def.perks.has('iron_guard') ? 0.12 : 0.20;
+      const gDmg = Math.round((opts.guardDmg || 16) * (odBoost ? 1.7 : 1.0) * (atk.perks.has('armor_break') ? 1.45 : 1.0));
       def.guard = Math.max(0, def.guard - gDmg);
       finalDmg = Math.max(1, Math.round(finalDmg * chipRate));
-      def.vx = atk.facing * 240;
+      // True blockstun + dual pushback + corner recoil transfer
+      const bstun = opts.blockstun || 0.14;
+      def.blockstunTimer = Math.max(def.blockstunTimer, bstun);
+      const pushDef = opts.pushBlkDef || 220;
+      const pushAtk = opts.pushBlkAtk || 120;
+      const nearCorner = (atk.facing > 0 && def.x >= X_MAX - 24) || (atk.facing < 0 && def.x <= X_MIN + 24);
+      def.vx = atk.facing * pushDef;
+      atk.vx = -atk.facing * (nearCorner ? (pushAtk + pushDef * 0.65) : pushAtk);
+
       if (def.guard <= 0 && isGuardCrushTry) {
         def.state = 'dizzy';
         def.stateTimer = 1.25;
+        def.blockstunTimer = 0;
         def.guard = def.maxGuard;
         state.hitStop = 0.12;
         state.camShake = Math.max(state.camShake, 14);
@@ -1428,8 +1554,9 @@ QF.Brawl = (() => {
         if (QF.Audio && QF.Audio.guardCrush) QF.Audio.guardCrush();
         if (atk.side === 0) addStyle(38);
       } else {
+        const unsafe = opts.kind === 'heavy' || opts.kind === 'special' || opts.kind === 'hazard_low';
         spawnBurst(def.x - def.facing * 26, def.y + 95, '#38bdf8', '#e0f2fe', 10, 360, 'spark');
-        spawnPopup(def.x, def.y + 185, 'BLOCK', '#93c5fd', 0.8);
+        spawnPopup(def.x, def.y + 188, unsafe ? 'BLOCKED! PUNISH!' : 'BLOCK', unsafe ? '#67e8f9' : '#93c5fd', unsafe ? 0.94 : 0.8);
         if (QF.Audio && QF.Audio.hit) QF.Audio.hit({ shielded: true });
       }
       def.hp = Math.max(1, def.hp - finalDmg);
@@ -1437,21 +1564,29 @@ QF.Brawl = (() => {
     }
 
     // Direct clean hit
+    atk.atkHitResult = 'hit';
     def.hp = Math.max(0, def.hp - finalDmg);
     def.hitFlash = 0.13;
-    def.hitFlashColor = odBoost ? '#fde047' : '#ffffff';
+    def.hitFlashColor = isPunishCounter ? '#fb923c' : (isCounterHit || odBoost ? '#fde047' : '#ffffff');
     def.scaleX = 0.86;
     def.scaleY = 1.16;
 
-    atk.ex = clamp(atk.ex + (opts.kind === 'heavy' ? 12 : 7), 0, 100);
+    const bonusEx = isPunishCounter ? 10 : (isCounterHit ? 4 : 0);
+    atk.ex = clamp(atk.ex + (opts.kind === 'heavy' || opts.kind === 'throw' ? 12 : 7) + bonusEx, 0, 100);
     atk.comboCount += 1;
     atk.comboTimer = 1.35;
     atk.comboDmg += finalDmg;
     def.hitsTakenCombo += 1;
+    if (isPunishCounter) {
+      state.punishCount += 1;
+      showAnnouncer('PUNISH COUNTER!', '1.3× DMG • +10% EX', '#fb923c', 0.72);
+    } else if (isCounterHit) {
+      state.counterCount += 1;
+    }
     if (atk.side === 0) {
       state.maxCombo = Math.max(state.maxCombo, atk.comboCount);
       state.totalScore += finalDmg * 10 + atk.comboCount * 15;
-      addStyle(opts.kind === 'ultra' ? 40 : (opts.kind === 'heavy' ? 16 : (odBoost ? 18 : 10)));
+      addStyle(opts.kind === 'ultra' ? 40 : (isPunishCounter ? 28 : (isCounterHit ? 16 : (opts.kind === 'heavy' ? 16 : (odBoost ? 18 : 10)))));
       state.dojoDpsWindow.push({ t: performance.now(), dmg: finalDmg });
     }
 
@@ -1462,37 +1597,41 @@ QF.Brawl = (() => {
       if (def.armor <= 0) staggerBoss(def);
     } else {
       const dir = opts.dir || (def.x >= atk.x ? 1 : -1);
-      def.vx = dir * (opts.push || (opts.kind === 'heavy' ? 440 : 250));
+      def.vx = dir * (opts.push || (opts.kind === 'heavy' ? 460 : 210));
+      const stunBonus = isPunishCounter ? 0.10 : (isCounterHit ? 0.05 : 0);
+      def.blockstunTimer = 0;
       if ((opts.launch || 0) > 0 || def.y > 12) {
         def.vy = opts.launch || 520;
         def.y = Math.max(10, def.y);
         def.state = 'launch';
-        def.stateTimer = 0.62;
+        def.stateTimer = 0.62 + stunBonus;
       } else {
         def.state = 'hitstun';
-        def.stateTimer = opts.kind === 'heavy' ? 0.36 : 0.24;
+        def.stateTimer = (opts.hitstun || (opts.kind === 'heavy' ? 0.40 : 0.22)) + stunBonus;
       }
     }
 
     // Hit-stop & camera kick
-    state.hitStop = Math.max(state.hitStop, opts.kind === 'heavy' || opts.kind === 'special' ? 0.082 : 0.052);
-    state.camShake = Math.max(state.camShake, opts.kind === 'heavy' || odBoost ? 10 : 5);
-    state.camKickX = (def.x >= atk.x ? 1 : -1) * (opts.kind === 'heavy' ? 12 : 6);
+    state.hitStop = Math.max(state.hitStop, isPunishCounter ? 0.10 : (opts.kind === 'heavy' || opts.kind === 'special' || opts.kind === 'throw' ? 0.082 : 0.052));
+    state.camShake = Math.max(state.camShake, isPunishCounter ? 13 : (opts.kind === 'heavy' || odBoost ? 10 : 5));
+    state.camKickX = (def.x >= atk.x ? 1 : -1) * (opts.kind === 'heavy' || isPunishCounter ? 12 : 6);
     if (odBoost) state.flashAlpha = Math.max(state.flashAlpha, 0.16);
 
     const hitX = (atk.x + def.x) * 0.5;
     const hitY = def.y + 98;
-    if (opts.kind === 'heavy' || opts.kind === 'ultra' || odBoost) {
-      state.impactFlash = Math.max(state.impactFlash, opts.kind === 'ultra' ? 0.055 : 0.036);
+    if (isPunishCounter || opts.kind === 'heavy' || opts.kind === 'ultra' || odBoost) {
+      state.impactFlash = Math.max(state.impactFlash, opts.kind === 'ultra' ? 0.055 : (isPunishCounter ? 0.042 : 0.036));
       state.impactX = hitX;
       state.impactY = hitY;
     }
-    spawnImpactStar(hitX, hitY, odBoost ? '#fde047' : atk.color, opts.kind === 'heavy' || odBoost ? 92 : 64);
+    spawnImpactStar(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost || isCounterHit ? '#fde047' : atk.color), isPunishCounter || opts.kind === 'heavy' || odBoost ? 96 : 64);
     if (opts.kind === 'ultra' || (odBoost && opts.kind === 'heavy')) {
       spawnExplosionVfx(hitX, hitY, opts.kind === 'ultra' ? 290 : 195, false);
     }
-    spawnBurst(hitX, hitY, odBoost ? '#fde047' : atk.color, '#ffffff', opts.kind === 'heavy' ? 18 : 10, opts.kind === 'heavy' ? 540 : 390, 'spark');
-    spawnPopup(def.x, def.y + 190, opts.label || `${finalDmg}${odBoost ? '⚡' : ''}`, odBoost ? '#fde047' : (atk.side === 0 ? '#ffffff' : '#fda4af'), opts.kind === 'heavy' || odBoost ? 1.18 : 0.96);
+    spawnBurst(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost ? '#fde047' : atk.color), '#ffffff', opts.kind === 'heavy' || isPunishCounter ? 18 : 10, opts.kind === 'heavy' ? 540 : 390, 'spark');
+    const popLabel = opts.label || (isPunishCounter ? `💥 PUNISH! ${finalDmg}` : (isCounterHit ? `⚡ COUNTER! ${finalDmg}` : `${finalDmg}${odBoost ? '⚡' : ''}`));
+    const popColor = isPunishCounter ? '#fb923c' : (isCounterHit || odBoost ? '#fde047' : (atk.side === 0 ? '#ffffff' : '#fda4af'));
+    spawnPopup(def.x, def.y + 190, popLabel, popColor, isPunishCounter || opts.kind === 'heavy' || odBoost ? 1.2 : (isCounterHit ? 1.08 : 0.96));
 
     if (QF.Audio && QF.Audio.hit) {
       QF.Audio.hit({
@@ -1681,50 +1820,93 @@ QF.Brawl = (() => {
       }
     }
 
-    if (ai.state === 'block' && opp.state !== 'atk') ai.state = 'idle';
+    if (ai.state === 'block' && opp.state !== 'atk' && ai.blockstunTimer <= 0) ai.state = 'idle';
+    if (ai.blockstunTimer > 0 || ai.atkGapCd > 0) return;
+
+    // Hit-confirm follow-up when AI lands a clean hit with light1
+    if (ai.state === 'atk' && ai.atkCancelable && ai.atkKind === 'light1' && ai.atkHitResult === 'hit' && Math.random() < prof.aggro * 0.72) {
+      startAttack(ai, 'light');
+      return;
+    }
     if (ai.state !== 'idle' && ai.state !== 'walk') return;
 
-    if (opp.state === 'atk' && abs < 185 && Math.random() < prof.blockRate * 0.18) {
+    // Defensive read vs incoming attack
+    if (opp.state === 'atk' && opp.stateTimer <= opp.atkActiveEnd && abs < 195 && Math.random() < prof.blockRate * 0.22) {
       ai.state = 'block';
       ai.parryWindow = Math.random() < prof.parryRate ? 0.16 : 0;
       ai.vx = 0;
       return;
     }
 
+    // Punish Counter check: opponent stuck in recovery after whiff or block!
+    if (opp.state === 'atk' && opp.stateTimer > opp.atkActiveEnd && abs < 210 && ai.aiTimer <= 0.14) {
+      ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
+      if (Math.random() < prof.punishRate) {
+        startAttack(ai, abs < 150 ? 'light' : 'heavy');
+        ai.aiAction = 'wait';
+        return;
+      }
+    }
+
+    // Anti-turtle Throw / Sweep mixup when player holds block too long
+    if (opp.blockHoldTime > 0.7 && abs < 140 && ai.aiTimer <= 0.1) {
+      ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
+      if (Math.random() < prof.throwRate) {
+        if (Math.random() < 0.65) startThrow(ai);
+        else startAttack(ai, 'sweep');
+        ai.aiAction = 'wait';
+        return;
+      }
+    }
+
     if (ai.aiTimer <= 0) {
-      ai.aiTimer = (prof.reactMs / 1000) * rand(0.7, 1.3);
-      if (abs > 380) {
-        ai.aiAction = (ai.spec.projKind && ai.specialCd <= 0 && Math.random() < 0.45) ? 'special' : 'dash_in';
-      } else if (abs > 165) {
+      ai.aiTimer = (prof.reactMs / 1000) * rand(0.85, 1.35);
+      if (abs > 360) {
         const r = Math.random();
-        ai.aiAction = r < prof.aggro * 0.6 ? 'approach' : (r < 0.85 && ai.specialCd <= 0 ? 'special' : 'wait');
+        ai.aiAction = (ai.spec.projKind && ai.specialCd <= 0 && r < 0.42) ? 'special' : (r < 0.78 ? 'approach' : 'dash_in');
+      } else if (abs > 165) {
+        // Mid-range footsies / shimmy / spaced pokes
+        const r = Math.random();
+        if (r < 0.30) ai.aiAction = 'approach';
+        else if (r < 0.56) ai.aiAction = 'retreat';
+        else if (r < 0.72) ai.aiAction = 'wait';
+        else if (r < 0.86 && ai.specialCd <= 0) ai.aiAction = 'special';
+        else ai.aiAction = 'heavy';
       } else {
         const r = Math.random();
-        if (r < prof.aggro * 0.55) ai.aiAction = 'light';
-        else if (r < prof.aggro * 0.82) ai.aiAction = 'heavy';
-        else if (r < 0.94 && ai.specialCd <= 0) ai.aiAction = 'special';
+        if (r < prof.aggro * 0.45) ai.aiAction = 'light';
+        else if (r < prof.aggro * 0.62) ai.aiAction = 'heavy';
+        else if (r < prof.aggro * 0.76) ai.aiAction = 'throw';
+        else if (r < prof.aggro * 0.88 && ai.specialCd <= 0) ai.aiAction = 'special';
         else ai.aiAction = 'retreat';
       }
     }
 
     if (ai.aiAction === 'dash_in') {
       startDash(ai, ai.facing);
-      ai.aiAction = 'approach';
+      ai.aiAction = 'wait';
     } else if (ai.aiAction === 'approach') {
       ai.state = 'walk';
-      ai.vx = ai.facing * 390 * prof.speedMult;
+      ai.vx = ai.facing * 360 * prof.speedMult;
     } else if (ai.aiAction === 'retreat') {
       ai.state = 'walk';
-      ai.vx = -ai.facing * 310;
+      ai.vx = -ai.facing * 300;
     } else if (ai.aiAction === 'light') {
       startAttack(ai, 'light');
-      ai.aiAction = 'approach';
+      ai.aiAction = 'wait';
+      ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
     } else if (ai.aiAction === 'heavy') {
       startAttack(ai, 'heavy');
       ai.aiAction = 'wait';
+      ai.aiTimer = rand(prof.neutralMin + 0.12, prof.neutralMax + 0.16);
+    } else if (ai.aiAction === 'throw') {
+      startThrow(ai);
+      ai.aiAction = 'wait';
+      ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
     } else if (ai.aiAction === 'special') {
       startAttack(ai, 'special');
       ai.aiAction = 'wait';
+      ai.aiTimer = rand(prof.neutralMin + 0.1, prof.neutralMax + 0.2);
     } else {
       ai.state = 'idle';
       ai.vx *= 0.8;
@@ -1784,6 +1966,7 @@ QF.Brawl = (() => {
     if (!already && ((is2p && code === 'KeyF') || (!is2p && code === 'KeyJ'))) startAttack(p0, 'light');
     if (!already && ((is2p && code === 'KeyG') || (!is2p && code === 'KeyK'))) startAttack(p0, 'heavy');
     if (!already && ((is2p && code === 'KeyH') || (!is2p && code === 'KeyL'))) startAttack(p0, 'special');
+    if (!already && ((is2p && code === 'KeyC') || (!is2p && code === 'KeyU'))) startThrow(p0);
     if (!already && ((is2p && code === 'KeyR') || (!is2p && code === 'KeyI'))) tryStartUltra(0);
     if (!already && ((is2p && code === 'KeyE') || (!is2p && code === 'KeyV'))) startVanish(0);
     if (!already && code === 'Space') tryStartBurst(0);
@@ -1799,6 +1982,7 @@ QF.Brawl = (() => {
       if (!already && code === 'KeyJ') startAttack(p1, 'light');
       if (!already && code === 'KeyK') startAttack(p1, 'heavy');
       if (!already && code === 'KeyL') startAttack(p1, 'special');
+      if (!already && code === 'KeyO') startThrow(p1);
       if (!already && code === 'KeyU') tryStartUltra(1);
     }
   }
@@ -1887,6 +2071,7 @@ QF.Brawl = (() => {
     bindTap('bBtnLight', () => state && startAttack(state.fighters[0], 'light'));
     bindTap('bBtnHeavy', () => state && startAttack(state.fighters[0], 'heavy'));
     bindTap('bBtnSpec',  () => state && startAttack(state.fighters[0], 'special'));
+    bindTap('bBtnGrab',  () => state && startThrow(state.fighters[0]));
     bindTap('bBtnVanish',() => state && startVanish(0));
     bindTap('bBtnUltra', () => state && tryStartUltra(0));
     bindTap('bBtnBurst', () => state && tryStartBurst(0));
@@ -2157,6 +2342,11 @@ QF.Brawl = (() => {
   }
 
   function applyPlayerInput(f, side, dt) {
+    if (f.blockstunTimer > 0) {
+      f.state = 'block';
+      f.vx *= Math.pow(0.03, dt);
+      return;
+    }
     if (f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'ko' || f.state === 'atk' || f.state === 'dash') return;
     const is2p = state.mode === 'local2p';
     const left = side === 0 ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) : keyHeld['ArrowLeft'];
@@ -2165,10 +2355,18 @@ QF.Brawl = (() => {
 
     if (blk && f.y <= 2) {
       f.state = 'block';
-      f.vx *= 0.72;
+      f.blockHoldTime = (f.blockHoldTime || 0) + dt;
+      f.vx *= Math.pow(0.015, dt);
       return;
     }
+    f.blockHoldTime = 0;
     if (f.state === 'block' && !blk) f.state = 'idle';
+
+    if (f.atkGapCd > 0) {
+      f.vx *= Math.pow(0.02, dt);
+      if (f.y <= 2) f.state = 'idle';
+      return;
+    }
 
     const opp = state.fighters[1 - side];
     f.facing = opp.x >= f.x ? 1 : -1;
@@ -2194,6 +2392,9 @@ QF.Brawl = (() => {
     f.parryWindow = Math.max(0, f.parryWindow - dt);
     f.specialCd = Math.max(0, f.specialCd - dt);
     f.dashCd = Math.max(0, f.dashCd - dt);
+    f.vanishCd = Math.max(0, f.vanishCd - dt);
+    f.atkGapCd = Math.max(0, f.atkGapCd - dt);
+    f.blockstunTimer = Math.max(0, f.blockstunTimer - dt);
     f.awakenTimer = Math.max(0, f.awakenTimer - dt);
     if (f.overdriveTimer > 0) {
       f.overdriveTimer -= dt;
@@ -2241,46 +2442,135 @@ QF.Brawl = (() => {
       if (f.stateTimer <= 0) { f.state = 'idle'; opp.hitsTakenCombo = 0; }
     } else if (f.state === 'atk') {
       f.stateTimer += dt;
-      f.atkCancelable = f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.92;
+      // Bleed forward lunge quickly during recovery so fighters hold neutral spacing
+      if (f.stateTimer > f.atkActiveEnd) f.vx *= Math.pow(0.015, dt);
+      else if (f.atkKind !== 'special' && f.atkKind !== 'air') f.vx *= Math.pow(0.18, dt);
+
+      // Delayed Special projectile release after startup wind-up!
+      if (f.projPending && f.stateTimer >= f.atkActiveStart) {
+        f.projPending = false;
+        fireSpecialProjectile(f);
+      }
+
+      // Hit-confirm ONLY cancel windows!
+      if (f.atkKind === 'light1' || f.atkKind === 'light2') {
+        f.atkCancelable = f.atkHitResult !== 'none' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.85;
+      } else if (f.atkKind === 'light3' || f.atkKind === 'heavy') {
+        f.atkCancelable = f.atkHitResult === 'hit' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.78;
+      } else {
+        f.atkCancelable = false;
+      }
+
+      // Active frames hitbox resolution
       if (!f.atkHitDone && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkActiveEnd) {
-        const reach = f.atkKind === 'heavy' ? 195 : f.atkKind === 'special' ? 185 : 155;
         const dist = Math.abs(opp.x - f.x);
         const yDiff = Math.abs((opp.y + 80) - (f.y + 80));
-        if (dist <= reach && yDiff <= (f.atkKind === 'heavy' ? 170 : 128)) {
-          f.atkHitDone = true;
-          const dmgMap = { light1: 6, light2: 7, light3: 9, heavy: 16, sweep: 11, air: 11, special: f.spec.dmg || 20 };
-          applyHit(f, opp, dmgMap[f.atkKind] || 8, {
-            kind: f.atkKind === 'sweep' ? 'hazard_low' : (f.atkKind === 'light1' || f.atkKind === 'light2' ? 'light' : (f.atkKind === 'light3' ? 'heavy' : f.atkKind)),
-            launch: f.atkKind === 'heavy' ? 720 : (f.atkKind === 'sweep' ? 430 : (f.atkKind === 'special' ? (f.spec.launch || 420) : (opp.y > 16 ? 410 : 0))),
-            push: f.atkKind === 'heavy' ? 490 : (f.atkKind === 'sweep' ? 320 : (f.atkKind === 'special' ? 580 : 210)),
-            guardDmg: f.atkKind === 'heavy' ? 46 : (f.atkKind === 'sweep' ? 32 : (f.atkKind === 'special' ? 38 : 14)),
-            label: f.atkKind === 'sweep' ? 'TRIP!' : undefined
-          });
-        }
-        // Check Grammar Rune punch!
-        if (state.grammarRune && f.side === 0) {
-          const r = state.grammarRune;
-          const rx = f.x + f.facing * 90;
-          const ry = f.y + 92;
-          if (Math.hypot(rx - r.x, ry - r.y) < 105) {
-            state.grammarRune = null;
-            igniteOverdrive(0, true);
+
+        if (f.atkKind === 'throw') {
+          if (dist <= ATTACK_DEFS.throw.reach && opp.y <= 16 && opp.state !== 'ko' && opp.invulnTimer <= 0) {
+            f.atkHitDone = true;
+            const now = performance.now();
+            if (!opp.isBoss && (opp.atkKind === 'throw' || (now - opp.throwPressAt) < 130)) {
+              // Throw Tech escape!
+              f.state = 'idle';
+              f.atkKind = '';
+              f.atkGapCd = 0.14;
+              opp.state = 'idle';
+              opp.atkKind = '';
+              opp.atkGapCd = 0.14;
+              opp.throwPressAt = 0;
+              f.throwPressAt = 0;
+              const pushSign = opp.x >= f.x ? 1 : -1;
+              f.vx = -pushSign * 480;
+              opp.vx = pushSign * 480;
+              state.hitStop = 0.08;
+              state.camShake = Math.max(state.camShake, 8);
+              state.techCount += 1;
+              spawnRing((f.x + opp.x) * 0.5, 100, '#34d399', 165);
+              spawnPopup((f.x + opp.x) * 0.5, 200, '⚡ THROW TECH!', '#34d399', 1.1);
+              showAnnouncer('THROW TECH!', 'NEUTRAL RESET', '#34d399', 0.7);
+              if (QF.Audio && QF.Audio.parry) QF.Audio.parry();
+            } else if (opp.isBoss) {
+              // Boss grab = short-range Armor-Crack shove
+              f.atkHitResult = 'hit';
+              f.atkDuration = Math.min(f.atkDuration, f.stateTimer + 0.18);
+              applyHit(f, opp, 12, { kind: 'throw', unblockable: true, push: 260, armorDmg: 35, label: '💥 ARMOR SHOVE!' });
+            } else {
+              // Clean Throw beats holding Block!
+              f.atkHitResult = 'hit';
+              f.atkDuration = Math.min(f.atkDuration, 0.34);
+              state.throwCount += 1;
+              applyHit(f, opp, ATTACK_DEFS.throw.dmg, {
+                kind: 'throw',
+                unblockable: true,
+                launch: ATTACK_DEFS.throw.launch,
+                push: ATTACK_DEFS.throw.pushHit,
+                hitstun: ATTACK_DEFS.throw.hitstun,
+                label: '💥 THROW!'
+              });
+            }
           }
+        } else {
+          const def = ATTACK_DEFS[f.atkKind];
+          const reach = def ? def.reach : 180;
+          if (dist <= reach && yDiff <= (f.atkKind === 'heavy' ? 168 : 128)) {
+            f.atkHitDone = true;
+            const dmg = def ? def.dmg : (f.spec.dmg || 20);
+            applyHit(f, opp, dmg, {
+              kind: f.atkKind === 'sweep' ? 'hazard_low' : (f.atkKind === 'light1' || f.atkKind === 'light2' ? 'light' : (f.atkKind === 'light3' ? 'heavy' : f.atkKind)),
+              launch: f.atkKind === 'heavy' ? def.launch : (f.atkKind === 'sweep' ? def.launch : (f.atkKind === 'special' ? (f.spec.launch || 420) : (opp.y > 16 ? 410 : 0))),
+              push: def ? def.pushHit : 560,
+              hitstun: def ? def.hitstun : 0.34,
+              blockstun: def ? def.blockstun : 0.16,
+              pushBlkDef: def ? def.pushBlkDef : 450,
+              pushBlkAtk: def ? def.pushBlkAtk : 220,
+              guardDmg: def ? def.guardDmg : 38,
+              label: f.atkKind === 'sweep' ? 'TRIP!' : undefined
+            });
+          }
+          // Check Grammar Rune punch!
+          if (state.grammarRune && f.side === 0) {
+            const r = state.grammarRune;
+            const rx = f.x + f.facing * 90;
+            const ry = f.y + 92;
+            if (Math.hypot(rx - r.x, ry - r.y) < 105) {
+              state.grammarRune = null;
+              igniteOverdrive(0, true);
+            }
+          }
+          spawnSlashArc(
+            f.x + f.facing * 64, f.y + 98, f.facing,
+            f.overdriveHits > 0 ? '#fde047' : f.color, '#ffffff',
+            f.atkKind === 'heavy' ? 116 : 86,
+            f.atkKind === 'heavy' ? 22 : 14,
+            f.atkKind === 'light2' ? 0.35 : -0.45
+          );
         }
-        spawnSlashArc(
-          f.x + f.facing * 64, f.y + 98, f.facing,
-          f.overdriveHits > 0 ? '#fde047' : f.color, '#ffffff',
-          f.atkKind === 'heavy' ? 116 : 86,
-          f.atkKind === 'heavy' ? 22 : 14,
-          f.atkKind === 'light2' ? 0.35 : -0.45
-        );
       }
+
       if (f.stateTimer >= f.atkDuration) {
+        const prevKind = f.atkKind;
+        const prevHitResult = f.atkHitResult;
         const queued = f.atkQueued;
+        const def = ATTACK_DEFS[prevKind];
         f.state = 'idle';
         f.atkKind = '';
         f.atkQueued = '';
-        if (queued) startAttack(f, queued);
+        f.atkHitResult = 'none';
+        f.atkCancelable = false;
+        f.projPending = false;
+        // Neutral recovery gap after finishing/whiffing! Never zero-gap loop!
+        const gap = (prevKind === 'special') ? 0.16 : (def ? def.gap : 0.10);
+        if (prevKind === 'air' && f.y > 4) {
+          f.atkGapCd = 0;
+        } else {
+          f.atkGapCd = gap;
+          // Only allow queued follow-up on light1/light2 IF the move actually connected
+          if (queued && (prevKind === 'light1' || prevKind === 'light2') && prevHitResult !== 'none') {
+            f.atkGapCd = 0;
+            startAttack(f, queued);
+          }
+        }
       }
     }
 
@@ -2313,6 +2603,11 @@ QF.Brawl = (() => {
           f.scaleY = 0.86;
           spawnDust(f.x, 0, 4);
           if (f.state === 'jump') f.state = 'idle';
+          if (f.state === 'atk' && f.atkKind === 'air') {
+            f.state = 'idle';
+            f.atkKind = '';
+            f.atkGapCd = ATTACK_DEFS.air.gap;
+          }
         }
         f.vy = 0;
       }
@@ -2399,6 +2694,9 @@ QF.Brawl = (() => {
         applyHit(state.fighters[pr.owner], opp, pr.dmg, {
           kind: 'special',
           push: 360,
+          blockstun: 0.16,
+          pushBlkDef: 380,
+          pushBlkAtk: 90,
           guardDmg: pr.guardDmg || 24,
           dir: pr.vx >= 0 ? 1 : -1
         });
@@ -2573,13 +2871,15 @@ QF.Brawl = (() => {
       if (f.atkKind === 'air') return 'awakened';
       return 'attack';
     }
-    if (f.awakenTimer > 0 && !f.isBoss) return 'awakened';
+    if (f.awakenTimer > 0 && !f.isBoss && !(HD_ACTION_FIGHTERS.has(f.fighter.id) && (!f.skinId || f.skinId === 'default'))) return 'awakened';
     return 'idle';
   }
 
   // Returns exact sheet frame draw spec for 20-frame HD fighters or null to use 8-pose sprites
   function getFrameDrawSpec(f) {
     if (f.isBoss || !f.fighter || !HD_ACTION_FIGHTERS.has(f.fighter.id)) return null;
+    // Keep custom Shop skins consistent across idle & attack frames
+    if (f.skinId && f.skinId !== 'default') return null;
     const fid = f.fighter.id;
     let sheet = null;
     let idx = 0;
@@ -2588,10 +2888,11 @@ QF.Brawl = (() => {
       else if (f.atkKind === 'light2') { sheet = 'combo'; idx = 1; }
       else if (f.atkKind === 'light3') { sheet = 'combo'; idx = 2; }
       else if (f.atkKind === 'heavy') { sheet = 'combo'; idx = 3; }
+      else if (f.atkKind === 'throw') { sheet = 'combo'; idx = f.atkHitResult === 'hit' ? 3 : 0; }
       else if (f.atkKind === 'sweep') { sheet = 'special'; idx = 3; }
       else if (f.atkKind === 'air') { sheet = 'move'; idx = 3; }
       else if (f.atkKind === 'special' || f.atkKind === 'ultra') {
-        const charging = f.atkKind === 'special' && f.stateTimer < (f.atkActiveStart || 0.10);
+        const charging = f.atkKind === 'special' && f.stateTimer < (f.atkActiveStart || 0.18);
         sheet = 'special';
         idx = charging ? 0 : 1;
       }
@@ -2609,7 +2910,7 @@ QF.Brawl = (() => {
       idx = 2;
     }
     if (!sheet) return null;
-    const url = `assets/brawl_sheets/${fid}_${sheet}.webp`;
+    const url = `assets/brawl_sheets/${fid}_${sheet}.webp?v=${SHEET_VER}`;
     const im = loadImg(url);
     if (!readyImg(im)) return null;
     return { url, idx, frames: 4, isAerial: (sheet === 'move' && idx >= 2) || (sheet === 'special' && idx === 2) };
@@ -2876,7 +3177,9 @@ QF.Brawl = (() => {
       const url = pose === 'attack' ? f.bossDef.attack : (pose === 'ko' ? f.bossDef.ko : f.bossDef.idle);
       return loadImg(url);
     }
-    const url = QF.Characters.getSpriteUrl(f.fighter.id, pose, pose === 'awakened' || f.awakenTimer > 0, f.skinId);
+    // Keep HD action fighters in consistent base outfit during active combat (ki_aura flames signal Awakened!)
+    const isHdDefault = HD_ACTION_FIGHTERS.has(f.fighter.id) && (!f.skinId || f.skinId === 'default');
+    const url = QF.Characters.getSpriteUrl(f.fighter.id, pose, isHdDefault ? false : (pose === 'awakened' || f.awakenTimer > 0), f.skinId);
     return loadImg(url);
   }
 
@@ -3012,6 +3315,28 @@ QF.Brawl = (() => {
     }
 
     // Dizzy / Stagger indicator
+    // Dizzy / Stagger / Startup Telegraph / Punishable Recovery cues
+    if (f.state === 'atk' && f.stateTimer < f.atkActiveStart && (f.atkKind === 'heavy' || f.atkKind === 'special')) {
+      const pct = clamp(f.stateTimer / Math.max(0.05, f.atkActiveStart), 0, 1);
+      ctx.save();
+      ctx.strokeStyle = f.atkKind === 'heavy' ? '#fb923c' : '#c084fc';
+      ctx.globalAlpha = 0.72 * (1 - pct * 0.4);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(fx + f.facing * 18 * unitScale, fy - baseH * 0.56, (28 + (1 - pct) * 34) * unitScale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (f.state === 'atk' && f.stateTimer > f.atkActiveEnd && (f.atkKind === 'heavy' || f.atkKind === 'sweep' || f.atkKind === 'special' || f.atkKind === 'throw' || f.atkKind === 'light3')) {
+      ctx.save();
+      ctx.globalAlpha = 0.28 + Math.sin(tNow * 32) * 0.14;
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 4, 62 * unitScale, 15 * unitScale, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     if (f.state === 'dizzy' || f.staggerTimer > 0) {
       ctx.save();
       ctx.font = `900 ${Math.round(14 * unitScale)}px system-ui, sans-serif`;
@@ -3112,7 +3437,7 @@ QF.Brawl = (() => {
     const uBtn = document.getElementById('bBtnUltra');
     if (uBtn) uBtn.classList.toggle('ready', p0.ex >= 100);
     const vBtn = document.getElementById('bBtnVanish');
-    if (vBtn) vBtn.classList.toggle('ready', p0.ex >= 25);
+    if (vBtn) vBtn.classList.toggle('ready', p0.ex >= 25 && p0.vanishCd <= 0);
     const bBtn = document.getElementById('bBtnBurst');
     if (bBtn) {
       const canBurst = !p0.burstUsed && (p0.hitsTakenCombo >= 4 || p0.hp <= p0.maxHp * 0.35);
@@ -3153,6 +3478,9 @@ QF.Brawl = (() => {
     getSpecialSpec,
     BOSS_SPECS,
     HD_ACTION_FIGHTERS,
+    ATTACK_DEFS,
+    startAttack,
+    startThrow,
     startVanish,
     triggerGrammarAnswer,
     triggerUltraAnswer,

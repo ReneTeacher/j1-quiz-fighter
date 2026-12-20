@@ -6197,14 +6197,24 @@ body.in-brawl .wr-lobby {
   animation: odPulse 0.4s infinite alternate;
 }
 .bc-act.burst {
-  width: 56px;
-  height: 56px;
-  right: 152px;
-  bottom: 72px;
+  width: 52px;
+  height: 52px;
+  right: 154px;
+  bottom: 136px;
   background: radial-gradient(circle, #38bdf8, #0284c7);
   border-color: #ffffff;
   box-shadow: 0 0 20px #38bdf8;
   animation: odPulse 0.35s infinite alternate;
+  font-size: 15px;
+}
+.bc-act.grab {
+  width: 56px;
+  height: 56px;
+  right: 152px;
+  bottom: 72px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.88), rgba(5, 150, 105, 0.90));
+  border-color: rgba(167, 243, 208, 0.9);
+  font-size: 16px;
 }
 .bc-act.vanish {
   width: 56px;
@@ -6354,7 +6364,8 @@ body.in-brawl .wr-lobby {
   .bc-act.spec, .bc-act.ultra { width: 52px; height: 52px; font-size: 15px; bottom: 62px; }
   .bc-act.ultra { right: 64px; }
   .bc-act.vanish { width: 48px; height: 48px; font-size: 14px; right: 124px; bottom: 4px; }
-  .bc-act.burst  { width: 48px; height: 48px; font-size: 14px; right: 124px; bottom: 62px; }
+  .bc-act.grab   { width: 48px; height: 48px; font-size: 13px; right: 124px; bottom: 62px; }
+  .bc-act.burst  { width: 46px; height: 46px; font-size: 13px; right: 124px; bottom: 116px; }
   .bu-portrait { width: 92px; height: 92px; }
   .bu-prompt { font-size: 13.5px; }
 }
@@ -6379,9 +6390,10 @@ body.in-brawl .wr-lobby {
   .bg-choices { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
   .bg-pill { justify-content: center; padding: 6px 5px; font-size: 10.5px; line-height: 1.15; }
   .bg-pill span { white-space: normal; word-break: break-word; }
-  .brawl-style-badge { top: 148px; width: 56px; right: 6px; padding: 3px 2px; }
+  .brawl-style-badge { top: 178px; width: 56px; right: 6px; padding: 3px 2px; }
   .brawl-style-badge b { font-size: 18px; }
-  .brawl-rule-toast { top: 146px; font-size: 10px; }
+  .brawl-dojo-bar { top: 178px; left: 8px; }
+  .brawl-rule-toast { top: 174px; font-size: 10px; }
   .bc-keyhint { display: none; }
   .bc-stick { width: 88px; height: 88px; }
   .bc-stick-knob { width: 36px; height: 36px; margin-left: -18px; margin-top: -18px; }
@@ -6395,7 +6407,8 @@ body.in-brawl .wr-lobby {
   .bc-act.spec, .bc-act.ultra { width: 50px; height: 50px; font-size: 14px; bottom: 62px; }
   .bc-act.ultra { right: 64px; }
   .bc-act.vanish { width: 48px; height: 48px; font-size: 13px; right: 126px; bottom: 2px; }
-  .bc-act.burst  { width: 48px; height: 48px; font-size: 13px; right: 126px; bottom: 62px; }
+  .bc-act.grab   { width: 48px; height: 48px; font-size: 13px; right: 126px; bottom: 62px; }
+  .bc-act.burst  { width: 46px; height: 46px; font-size: 13px; right: 126px; bottom: 116px; }
   .bu-cutin { flex-direction: column; text-align: center; padding: 12px; }
   .bu-portrait { width: 96px; height: 96px; }
   .bu-choices { grid-template-columns: 1fr; }
