@@ -3248,11 +3248,16 @@ QF.UI = (() => {
       const isBoss = brawlCfg.mode === 'boss';
       const is2p = brawlCfg.mode === 'local2p';
       const isLadder = brawlCfg.mode === 'ladder';
+      const hdSet = QF.Brawl && QF.Brawl.HD_ACTION_FIGHTERS;
+      if (hdSet && hdSet.size) {
+        if (!hdSet.has(brawlCfg.p1Id)) brawlCfg.p1Id = 'brucelee';
+        if (!hdSet.has(brawlCfg.p2Id)) brawlCfg.p2Id = 'elon';
+      }
       if ($('brawlDiffSection')) $('brawlDiffSection').style.display = (isBoss || is2p) ? 'none' : '';
       if ($('brawlBossSection')) $('brawlBossSection').style.display = isBoss ? '' : 'none';
       if ($('brawlOppSection')) $('brawlOppSection').style.display = (isBoss || isLadder) ? 'none' : '';
-      if ($('brawlOppLabel')) $('brawlOppLabel').textContent = is2p ? '4. PLAYER 2 FIGHTER (Arrows + J/K/L/U)' : '4. OPPONENT / RIVAL';
-      if ($('brawlPickLabel')) $('brawlPickLabel').textContent = is2p ? '3. PLAYER 1 FIGHTER (A/D/W/S + F/G/H/R)' : '3. CHOOSE YOUR FIGHTER';
+      if ($('brawlOppLabel')) $('brawlOppLabel').textContent = is2p ? '4. PLAYER 2 FIGHTER (I/J/K/L + P/[/]/\\ • 8/9/0)' : '4. OPPONENT / RIVAL (8 AAA FIGHTERS)';
+      if ($('brawlPickLabel')) $('brawlPickLabel').textContent = is2p ? '3. PLAYER 1 FIGHTER (W/A/S/D + Z/X/C/V • 1/2/3)' : '3. CHOOSE YOUR AAA ACTION FIGHTER (8 HD FIGHTERS)';
 
       const bGrid = $('brawlBossGrid');
       if (bGrid && QF.Brawl && QF.Brawl.BOSS_SPECS) {
@@ -3277,8 +3282,8 @@ QF.UI = (() => {
         });
       }
 
-      const fighters = Array.isArray(QF.FIGHTERS) ? QF.FIGHTERS : [];
-      const hdSet = QF.Brawl && QF.Brawl.HD_ACTION_FIGHTERS;
+      const allFighters = Array.isArray(QF.FIGHTERS) ? QF.FIGHTERS : [];
+      const fighters = (hdSet && hdSet.size) ? allFighters.filter(f => hdSet.has(f.id)) : allFighters;
       const renderGrid = (elId, selectedId, onPick) => {
         const grid = $(elId);
         if (!grid) return;

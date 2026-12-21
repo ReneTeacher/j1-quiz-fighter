@@ -5,8 +5,8 @@ QF.Brawl = (() => {
   const WORLD_W = 1520;
   const X_MIN = 105;
   const X_MAX = 1415;
-  const GRAVITY = 2400;
-  const BASE_MAX_HP = 180;
+  const GRAVITY = 2850;
+  const BASE_MAX_HP = 200;
   const BOSS_MAX_HP = 340;
   const ROUND_SEC = 99;
 
@@ -84,18 +84,18 @@ QF.Brawl = (() => {
     grandmaster: { name: 'GRANDMASTER', aggro: 0.82, blockRate: 0.56, parryRate: 0.18, reactMs: 195, grammarRate: 0.14, speedMult: 1.08, punishRate: 0.90, throwRate: 0.50, neutralMin: 0.18, neutralMax: 0.32 }
   };
 
-  // Authentic Street Fighter Startup / Active / Recovery frame data & neutral gaps (seconds)
+  // Snappy, hard-hitting Street Fighter frame data & neutral gaps (seconds)
   const ATTACK_DEFS = {
-    light1: { dur: 0.30, a0: 0.08, a1: 0.15, gap: 0.08, reach: 142, dmg: 6,  hitstun: 0.22, blockstun: 0.14, pushHit: 180, pushBlkDef: 175, pushBlkAtk: 95,  guardDmg: 35,  lunge: 55 },
-    light2: { dur: 0.36, a0: 0.09, a1: 0.17, gap: 0.10, reach: 154, dmg: 7,  hitstun: 0.24, blockstun: 0.14, pushHit: 215, pushBlkDef: 220, pushBlkAtk: 120, guardDmg: 42,  lunge: 85 },
-    light3: { dur: 0.50, a0: 0.11, a1: 0.20, gap: 0.15, reach: 164, dmg: 9,  hitstun: 0.36, blockstun: 0.15, pushHit: 360, pushBlkDef: 390, pushBlkAtk: 210, guardDmg: 58,  lunge: 185 },
-    heavy:  { dur: 0.72, a0: 0.22, a1: 0.33, gap: 0.18, reach: 188, dmg: 16, hitstun: 0.40, blockstun: 0.16, pushHit: 460, pushBlkDef: 460, pushBlkAtk: 230, guardDmg: 85,  lunge: 150, launch: 680 },
-    sweep:  { dur: 0.62, a0: 0.14, a1: 0.25, gap: 0.16, reach: 176, dmg: 12, hitstun: 0.36, blockstun: 0.14, pushHit: 320, pushBlkDef: 300, pushBlkAtk: 160, guardDmg: 65,  lunge: 230, launch: 400 },
-    air:    { dur: 0.38, a0: 0.09, a1: 0.24, gap: 0.04, reach: 158, dmg: 10, hitstun: 0.28, blockstun: 0.18, pushHit: 210, pushBlkDef: 200, pushBlkAtk: 80,  guardDmg: 48,  lunge: 0 },
-    throw:  { dur: 0.56, a0: 0.08, a1: 0.15, gap: 0.14, reach: 118, dmg: 14, hitstun: 0.42, blockstun: 0,    pushHit: 560, pushBlkDef: 0,   pushBlkAtk: 0,   guardDmg: 0,   lunge: 90, launch: 460 },
-    drive_impact: { dur: 1.48, a0: 0.96, a1: 1.12, gap: 0.22, reach: 205, dmg: 24, hitstun: 0.55, blockstun: 0.22, pushHit: 620, pushBlkDef: 480, pushBlkAtk: 140, guardDmg: 130, lunge: 280, launch: 560 }
+    light1: { dur: 0.25, a0: 0.06, a1: 0.13, gap: 0.06, reach: 148, dmg: 9,  hitstun: 0.24, blockstun: 0.13, pushHit: 190, pushBlkDef: 175, pushBlkAtk: 95,  guardDmg: 35,  lunge: 95 },
+    light2: { dur: 0.29, a0: 0.07, a1: 0.15, gap: 0.08, reach: 160, dmg: 11, hitstun: 0.26, blockstun: 0.14, pushHit: 230, pushBlkDef: 225, pushBlkAtk: 120, guardDmg: 45,  lunge: 125 },
+    light3: { dur: 0.42, a0: 0.09, a1: 0.18, gap: 0.12, reach: 172, dmg: 15, hitstun: 0.36, blockstun: 0.15, pushHit: 390, pushBlkDef: 395, pushBlkAtk: 210, guardDmg: 62,  lunge: 225 },
+    heavy:  { dur: 0.56, a0: 0.16, a1: 0.27, gap: 0.15, reach: 198, dmg: 22, hitstun: 0.42, blockstun: 0.16, pushHit: 500, pushBlkDef: 470, pushBlkAtk: 235, guardDmg: 90,  lunge: 190, launch: 740 },
+    sweep:  { dur: 0.50, a0: 0.11, a1: 0.22, gap: 0.13, reach: 184, dmg: 16, hitstun: 0.38, blockstun: 0.14, pushHit: 350, pushBlkDef: 300, pushBlkAtk: 160, guardDmg: 70,  lunge: 265, launch: 460 },
+    air:    { dur: 0.34, a0: 0.07, a1: 0.23, gap: 0.04, reach: 165, dmg: 14, hitstun: 0.28, blockstun: 0.18, pushHit: 230, pushBlkDef: 210, pushBlkAtk: 90,  guardDmg: 50,  lunge: 0 },
+    throw:  { dur: 0.48, a0: 0.07, a1: 0.14, gap: 0.12, reach: 124, dmg: 18, hitstun: 0.44, blockstun: 0,    pushHit: 600, pushBlkDef: 0,   pushBlkAtk: 0,   guardDmg: 0,   lunge: 110, launch: 520 },
+    drive_impact: { dur: 1.32, a0: 0.86, a1: 1.02, gap: 0.18, reach: 212, dmg: 26, hitstun: 0.56, blockstun: 0.22, pushHit: 650, pushBlkDef: 490, pushBlkAtk: 145, guardDmg: 140, lunge: 310, launch: 600 }
   };
-  const SHEET_VER = '20261220f';
+  const SHEET_VER = '20261221a';
 
   const PET_MAP = {
     pet_drone:  { key: 'drone',  color: '#38bdf8', name: 'DRONE' },
@@ -111,7 +111,7 @@ QF.Brawl = (() => {
   const flashCanvas = document.createElement('canvas');
   const flashCtx = flashCanvas.getContext('2d');
   const imgCache = {};
-  const HD_ACTION_FIGHTERS = new Set(['mrrene', 'mrbryan', 'brucelee', 'ishowspeed', 'mulan', 'elon', 'joan']);
+  const HD_ACTION_FIGHTERS = new Set(['mrrene', 'mrbryan', 'brucelee', 'ishowspeed', 'mulan', 'elon', 'joan', 'lisa']);
 
   function preloadBrawlSheets(fid) {
     if (!HD_ACTION_FIGHTERS.has(fid)) return;
@@ -314,6 +314,9 @@ QF.Brawl = (() => {
       throwPressAt: 0,
       lastLightPressAt: 0,
       lastHeavyPressAt: 0,
+      lastTapDir: 0,
+      lastTapAt: 0,
+      walkPhase: side * 1.3,
       projPending: false,
       comboCount: 0,
       hitsTakenCombo: 0,
@@ -358,7 +361,7 @@ QF.Brawl = (() => {
   }
 
   function makeLadderQueue(playerFighterId) {
-    const all = (QF.FIGHTERS || []).filter(f => f.id !== playerFighterId);
+    const all = (QF.FIGHTERS || []).filter(f => f.id !== playerFighterId && HD_ACTION_FIGHTERS.has(f.id));
     shuffleInPlace(all);
     return all.slice(0, 5).map(f => ({ kind: 'fighter', id: f.id }));
   }
@@ -367,11 +370,15 @@ QF.Brawl = (() => {
     if (QF.Battle && QF.Battle.stopMatch) QF.Battle.stopMatch();
     const mode = opts.mode || 'duel'; // duel|ladder|boss|local2p|dojo
     const diff = AI_PROFILES[opts.diff] ? opts.diff : 'brawler';
-    const p1Def = findFighter(opts.p1Id || (QF.STATE.players[0] && QF.STATE.players[0].fighterId) || 'brucelee');
+    const reqP1 = opts.p1Id || (QF.STATE.players[0] && QF.STATE.players[0].fighterId) || 'brucelee';
+    const safeP1 = HD_ACTION_FIGHTERS.has(reqP1) ? reqP1 : 'brucelee';
+    const p1Def = findFighter(safeP1);
 
     let ladderQueue = [];
     let ladderStage = 0;
-    let oppDef = findFighter(opts.p2Id || 'elon');
+    const reqP2 = opts.p2Id || (safeP1 === 'elon' ? 'brucelee' : 'elon');
+    const safeP2 = HD_ACTION_FIGHTERS.has(reqP2) ? reqP2 : (safeP1 === 'elon' ? 'brucelee' : 'elon');
+    let oppDef = findFighter(safeP2);
     let isBoss = false;
     let bossDef = null;
 
@@ -417,6 +424,7 @@ QF.Brawl = (() => {
       paused: false,
       timeScale: 1,
       hitStop: 0,
+      hitStopTarget: -1,
       camX: 760,
       camY: 0,
       camZoom: 1.04,
@@ -492,6 +500,22 @@ QF.Brawl = (() => {
 
     hideAllOverlays();
     if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('brawl');
+    const brawlSec = document.getElementById('brawl');
+    if (brawlSec) brawlSec.classList.toggle('mode-2p', mode === 'local2p');
+    const kh = document.getElementById('brawlKeyHint');
+    if (kh) {
+      kh.classList.toggle('is-2p', mode === 'local2p');
+      if (mode === 'local2p') {
+        kh.innerHTML = `
+          <div class="kh-side p1"><span class="kh-tag">P1</span><span><b>WASD</b> Move (2× Dash)</span><span><b>Z</b> Light</span><span><b>X</b> Heavy (<b>S+X</b> Sweep • <b>Z+X</b> Grab)</span><span><b>C</b> Special</span><span><b>V</b> Power</span><span><b>1/2/3</b> Quiz</span></div>
+          <div class="kh-side p2"><span class="kh-tag">P2</span><span><b>IJKL</b> Move (2× Dash)</span><span><b>P</b> Light</span><span><b>[</b> Heavy (<b>K+[</b> Sweep • <b>P+[</b> Grab)</span><span><b>]</b> Special</span><span><b>\\</b> Power</span><span><b>8/9/0</b> Quiz</span></div>
+        `;
+      } else {
+        kh.innerHTML = `
+          <span><b>A/D</b> Move (2× Dash)</span><span><b>W</b> Jump</span><span><b>S</b> Block/Parry</span><span><b>S+K</b> Sweep</span><span><b>J</b> Light</span><span><b>K</b> Heavy</span><span><b>L</b> Special</span><span><b>U</b> Grab</span><span><b>V</b> Vanish</span><span><b>I</b> Ultra</span><span><b>1/2/3</b> Quiz</span>
+        `;
+      }
+    }
     if (QF.AnimeVFX) {
       QF.AnimeVFX.clear();
       QF.AnimeVFX.preloadAll();
@@ -1032,58 +1056,94 @@ QF.Brawl = (() => {
     state.clashState = {
       reason,
       prompt: promptObj,
-      timeLeft: 3.2,
-      maxTime: 3.2,
-      elapsed: 0
+      timeLeft: state.mode === 'local2p' ? 4.2 : 3.2,
+      maxTime: state.mode === 'local2p' ? 4.2 : 3.2,
+      elapsed: 0,
+      lock: [0, 0]
     };
     state.phase = 'clash_prompt';
     openUltraOverlay('CLASH', p0, promptObj);
     return true;
   }
 
-  function triggerClashAnswer(choiceIdx) {
+  function triggerClashAnswer(choiceIdx, answerSide = 0) {
     if (!state || state.phase !== 'clash_prompt' || !state.clashState) return;
     const cs = state.clashState;
+    const side = (state.mode === 'local2p' && answerSide === 1) ? 1 : 0;
+    if (choiceIdx >= 0 && cs.lock && cs.lock[side] > 0) return;
+
     const isCorrect = Number(choiceIdx) === cs.prompt.answer;
-    const p0 = state.fighters[0];
-    const p1 = state.fighters[1];
-    recordGrammarStat(isCorrect, cs.prompt, choiceIdx);
+    // In 2P head-to-head Clash race, a wrong answer locks that player briefly so rival can steal!
+    if (state.mode === 'local2p' && choiceIdx >= 0 && !isCorrect) {
+      cs.lock[side] = 0.65;
+      const opp = state.fighters[1 - side];
+      const self = state.fighters[side];
+      self.hitFlash = 0.14;
+      self.hitFlashColor = '#ef4444';
+      spawnPopup(self.x, self.y + 215, 'LOCKED! STEAL CHANCE!', '#f87171', 0.95);
+      if (QF.Audio && QF.Audio.wrong) QF.Audio.wrong();
+      if (opp && cs.lock[1 - side] > 0) {
+        // Both missed -> cancel Clash neutrally
+        state.clashState = null; state.phase = 'fight'; state.timeScale = 1; state.camDim = 0;
+        document.getElementById('brawlUltraOv')?.classList.remove('show');
+        showAnnouncer('DOUBLE MISS!', 'CLASH CANCELLED', '#94a3b8', 0.9);
+      }
+      return;
+    }
+
+    const winner = isCorrect ? state.fighters[side] : state.fighters[1];
+    const loser = isCorrect ? state.fighters[1 - side] : state.fighters[0];
+    if (side === 0 || state.mode !== 'local2p') recordGrammarStat(isCorrect, cs.prompt, choiceIdx);
     state.clashState = null;
     state.phase = 'fight';
     state.timeScale = 1;
     state.camDim = 0;
     document.getElementById('brawlUltraOv')?.classList.remove('show');
 
-    const midX = (p0.x + p1.x) * 0.5;
+    const midX = (winner.x + loser.x) * 0.5;
     if (isCorrect) {
-      state.clashWins += 1;
-      p0.grammarStreak = (p0.grammarStreak || 0) + 1;
-      p0.ex = clamp(p0.ex + 35, 0, 100);
-      p0.guard = clamp(p0.guard + 200, 0, p0.maxGuard);
-      p0.inBurnout = false;
-      p0.burnoutTimer = 0;
-      p0.invulnTimer = 0.65;
-      p1.state = 'idle';
-      p1.atkKind = '';
-      p1.diArmorHits = 0;
+      if (winner.side === 0) state.clashWins += 1;
+      winner.grammarStreak = (winner.grammarStreak || 0) + 1;
+      winner.ex = clamp(winner.ex + 35, 0, 100);
+      winner.guard = clamp(winner.guard + 200, 0, winner.maxGuard);
+      winner.inBurnout = false;
+      winner.burnoutTimer = 0;
+      winner.invulnTimer = 0.65;
+      loser.state = 'idle';
+      loser.atkKind = '';
+      loser.diArmorHits = 0;
       state.impactFlash = 0.065;
       state.impactX = midX;
       state.impactY = 105;
-      spawnExplosionVfx(p1.x, p1.y + 100, 340, true);
-      showAnnouncer('⚡ CLASH WON!', '30 DMG • +35% EX • +2 DRIVE!', '#fde047', 1.3);
-      addStyle(55);
-      state.totalScore += 360;
-      applyHit(p0, p1, 30, { kind: 'clash', unblockable: true, launch: 620, push: 860, armorDmg: 55, label: '⚡ CLASH BREAK!' });
+      spawnExplosionVfx(loser.x, loser.y + 100, 340, true);
+      showAnnouncer(state.mode === 'local2p' ? `⚡ P${winner.side + 1} WINS CLASH!` : '⚡ CLASH WON!', '30 DMG • +35% EX • +2 DRIVE!', '#fde047', 1.3);
+      if (winner.side === 0) { addStyle(55); state.totalScore += 360; }
+      applyHit(winner, loser, 30, { kind: 'clash', unblockable: true, launch: 620, push: 860, armorDmg: 55, label: '⚡ CLASH BREAK!' });
     } else {
-      p0.grammarStreak = 0;
-      p0.guard = Math.max(0, p0.guard - 120);
-      if (p0.guard <= 0 && !p0.inBurnout) triggerBurnout(p0);
+      loser.grammarStreak = 0;
+      loser.guard = Math.max(0, loser.guard - 120);
+      if (loser.guard <= 0 && !loser.inBurnout) triggerBurnout(loser);
       showRuleToast(`CLASH LOST! Fix: "${cs.prompt.choices[cs.prompt.answer]}" — ${cs.prompt.ruleHint}`, 'bad');
       showAnnouncer('CLASH LOST!', 'GUARD SHATTERED!', '#f87171', 1.05);
       if (QF.Audio && QF.Audio.wrong) QF.Audio.wrong();
-      applyHit(p1, p0, 22, { kind: 'clash', unblockable: true, launch: 480, push: 680, label: '💥 BLASTED!' });
+      applyHit(winner, loser, 22, { kind: 'clash', unblockable: true, launch: 480, push: 680, label: '💥 BLASTED!' });
     }
     syncHudDom(true);
+  }
+
+  function triggerSmartPower(side) {
+    if (!state || state.paused || state.phase !== 'fight') return false;
+    const f = state.fighters[side];
+    if (!f || f.state === 'ko') return false;
+    const canBurst = !f.burstUsed && (f.hitsTakenCombo >= 4 || f.hp <= f.maxHp * 0.35) && (f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy');
+    if (canBurst) { tryStartBurst(side); return true; }
+    if (f.ex >= 100) { tryStartUltra(side); return true; }
+    if (f.ex >= 25 && f.vanishCd <= 0) return startVanish(side);
+    if (f.y <= 14 && f.guard >= 150 && !f.inBurnout && f.state !== 'atk' && f.blockstunTimer <= 0) {
+      f.guard = Math.max(0, f.guard - 120);
+      return startDriveImpact(f);
+    }
+    return false;
   }
 
   function tryStartUltra(side) {
@@ -1144,12 +1204,15 @@ QF.Brawl = (() => {
     const skinUrl = (!fighter.isBoss && QF.Characters && QF.Characters.getSpriteUrl)
       ? QF.Characters.getSpriteUrl(fighter.fighter.id, (isUltra || isClash) ? 'super' : 'guard', true, fighter.skinId)
       : '';
+    const is2p = state.mode === 'local2p';
+    const isP2Owned = is2p && fighter.side === 1 && !isClash;
     const tagText = isClash
-      ? `⚡ DRAGON BALL CLASH! — POWER STRUGGLE!`
+      ? (is2p ? `⚡ 2P CLASH RACE! — P1 (1/2/3) vs P2 (8/9/0)!` : `⚡ DRAGON BALL CLASH! — POWER STRUGGLE!`)
       : (isUltra ? `🔥 ${escapeHtml(fighter.name)} — DRIVE ULTRA ART!` : `💥 GRAMMAR BURST — ESCAPE COMBO!`);
     const subText = isClash
-      ? `Nail the grammar fix in 3.2s to BLAST your rival (30 DMG • +35% EX • +2 Drive)!`
+      ? (is2p ? 'First correct answer blasts your rival across the stage (30 DMG)!' : `Nail the grammar fix in 3.2s to BLAST your rival (30 DMG • +35% EX • +2 Drive)!`)
       : (isUltra ? 'Answer under 1.8s for ★★★ PERFECT ULTRA (2.2× DMG)!' : 'Nail the fix to blast opponent back & heal +15% HP!');
+    const kLbl = idx => (isClash && is2p) ? `${idx + 1}/${idx === 2 ? 0 : idx + 8}` : (isP2Owned ? String(idx === 2 ? 0 : idx + 8) : String(idx + 1));
     ov.innerHTML = `
       <div class="bu-speedlines" aria-hidden="true"></div>
       <div class="bu-cutin">
@@ -1160,7 +1223,7 @@ QF.Brawl = (() => {
           <div class="bu-timer"><i id="buTimerFill"></i></div>
           <div class="bu-prompt">${escapeHtml(promptObj.prompt)}</div>
           <div class="bu-choices">
-            ${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn" data-idx="${idx}"><kbd>${idx + 1}</kbd><span>${escapeHtml(c)}</span></button>`).join('')}
+            ${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn" data-idx="${idx}"><kbd>${kLbl(idx)}</kbd><span>${escapeHtml(c)}</span></button>`).join('')}
           </div>
         </div>
       </div>
@@ -1563,7 +1626,7 @@ QF.Brawl = (() => {
     const is2p = state.mode === 'local2p';
     const holdingDown = f.side === 0
       ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
-      : keyHeld['ArrowDown'];
+      : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
 
     if (holdingDown && f.y <= 4 && kind === 'heavy') {
       kind = 'sweep';
@@ -1740,24 +1803,20 @@ QF.Brawl = (() => {
     let finalDmg = rawDmg;
     const isFullPower = odBoost || opts.kind === 'ultra' || opts.kind === 'clash' || opts.kind === 'throw' || opts.kind === 'drive_impact' || (def.isBoss && def.staggerTimer > 0) || def.state === 'dizzy';
     if (odBoost) {
-      // Grammar Streak Tiers: Gold (1.85x) -> Blue (2.05x) -> Ultra Instinct (2.30x)
+      // Grammar Streak Tiers: Gold (1.55x) -> Blue (1.75x) -> Ultra Instinct (2.00x)
       const st = atk.grammarStreak || 1;
-      const odMult = st >= 5 ? 2.30 : (st >= 3 ? 2.05 : (atk.perks.has('long_od') ? 1.95 : 1.85));
+      const odMult = st >= 5 ? 2.00 : (st >= 3 ? 1.75 : (atk.perks.has('long_od') ? 1.65 : 1.55));
       finalDmg = Math.round(finalDmg * odMult);
       atk.overdriveHits = Math.max(0, atk.overdriveHits - 1);
-    } else if (!isFullPower) {
-      // Ki Barrier: uncharged normal mashing deals 0.58x damage!
-      finalDmg = Math.max(2, Math.round(finalDmg * 0.58));
     }
 
-    // Anti-Mash Stale-Move Decay (repeating same move in last 3 strikes scales DMG down)
+    // Lighter Anti-Mash Stale-Move Decay (still rewards variety, never kills raw punch feel!)
     let staleRepeats = 0;
     if (!isFullPower && atk.atkKind && Array.isArray(atk.recentMoves) && atk.recentMoves.length > 1) {
       const lookback = atk.recentMoves.slice(0, -1).slice(-3);
       staleRepeats = lookback.filter(m => m === atk.atkKind).length;
-      if (staleRepeats === 1) finalDmg = Math.round(finalDmg * 0.72);
-      else if (staleRepeats === 2) finalDmg = Math.round(finalDmg * 0.50);
-      else if (staleRepeats >= 3) finalDmg = Math.max(1, Math.round(finalDmg * 0.35));
+      if (staleRepeats === 1) finalDmg = Math.round(finalDmg * 0.85);
+      else if (staleRepeats >= 2) finalDmg = Math.round(finalDmg * 0.72);
     }
 
     // Combo Proration (diminishing returns on long chains)
@@ -1873,8 +1932,9 @@ QF.Brawl = (() => {
       }
     }
 
-    // Variable ArcSys / SF6 Hit-stop & Dynamic Impact Camera Zoom
+    // Variable ArcSys / SF6 Hit-stop, Victim Vibration & Dynamic Impact Camera Zoom
     state.hitStop = Math.max(state.hitStop, (isPunishCounter || isCounterHit || opts.kind === 'drive_impact') ? 0.14 : (opts.kind === 'heavy' || opts.kind === 'special' || opts.kind === 'throw' ? 0.105 : 0.055));
+    state.hitStopTarget = def.side;
     state.camShake = Math.max(state.camShake, isPunishCounter ? 14 : (opts.kind === 'heavy' || odBoost || opts.kind === 'drive_impact' ? 11 : 5));
     state.camHitZoom = Math.max(state.camHitZoom, (isPunishCounter || opts.kind === 'drive_impact') ? 0.14 : (opts.kind === 'heavy' || odBoost ? 0.08 : 0));
     state.camKickX = (def.x >= atk.x ? 1 : -1) * (opts.kind === 'heavy' || isPunishCounter ? 12 : 6);
@@ -2222,28 +2282,48 @@ QF.Brawl = (() => {
     if (!state || state.paused) return;
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     const code = e.code || '';
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code)) e.preventDefault();
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'BracketLeft', 'BracketRight', 'Backslash'].includes(code)) e.preventDefault();
 
     if (code === 'Escape') {
       if (state.paused) resume(); else pause();
       return;
     }
-    if (state.phase === 'ultra_prompt') {
-      if (code === 'Digit1') triggerUltraAnswer(0);
-      else if (code === 'Digit2') triggerUltraAnswer(1);
-      else if (code === 'Digit3') triggerUltraAnswer(2);
+    const is2p = state.mode === 'local2p';
+    if (state.phase === 'ultra_prompt' && state.ultraState) {
+      const owner = state.ultraState.side;
+      if (!is2p || owner === 0) {
+        if (code === 'Digit1') triggerUltraAnswer(0);
+        else if (code === 'Digit2') triggerUltraAnswer(1);
+        else if (code === 'Digit3') triggerUltraAnswer(2);
+      }
+      if (is2p && owner === 1) {
+        if (code === 'Digit8') triggerUltraAnswer(0);
+        else if (code === 'Digit9') triggerUltraAnswer(1);
+        else if (code === 'Digit0') triggerUltraAnswer(2);
+      }
       return;
     }
-    if (state.phase === 'burst_prompt') {
-      if (code === 'Digit1') triggerBurstAnswer(0);
-      else if (code === 'Digit2') triggerBurstAnswer(1);
-      else if (code === 'Digit3') triggerBurstAnswer(2);
+    if (state.phase === 'burst_prompt' && state.burstState) {
+      const owner = state.burstState.side;
+      if (!is2p || owner === 0) {
+        if (code === 'Digit1') triggerBurstAnswer(0);
+        else if (code === 'Digit2') triggerBurstAnswer(1);
+        else if (code === 'Digit3') triggerBurstAnswer(2);
+      }
+      if (is2p && owner === 1) {
+        if (code === 'Digit8') triggerBurstAnswer(0);
+        else if (code === 'Digit9') triggerBurstAnswer(1);
+        else if (code === 'Digit0') triggerBurstAnswer(2);
+      }
       return;
     }
     if (state.phase === 'clash_prompt') {
-      if (code === 'Digit1') triggerClashAnswer(0);
-      else if (code === 'Digit2') triggerClashAnswer(1);
-      else if (code === 'Digit3') triggerClashAnswer(2);
+      if (code === 'Digit1') triggerClashAnswer(0, 0);
+      else if (code === 'Digit2') triggerClashAnswer(1, 0);
+      else if (code === 'Digit3') triggerClashAnswer(2, 0);
+      else if (is2p && code === 'Digit8') triggerClashAnswer(0, 1);
+      else if (is2p && code === 'Digit9') triggerClashAnswer(1, 1);
+      else if (is2p && code === 'Digit0') triggerClashAnswer(2, 1);
       return;
     }
     if (state.phase !== 'fight') return;
@@ -2252,7 +2332,18 @@ QF.Brawl = (() => {
     keyHeld[code] = true;
     const p0 = state.fighters[0];
     const p1 = state.fighters[1];
-    const is2p = state.mode === 'local2p';
+
+    // Double-tap dash helper (240ms window!)
+    const tryDoubleTap = (f, dir) => {
+      const now = performance.now();
+      if (f.lastTapDir === dir && (now - f.lastTapAt) < 240) {
+        f.lastTapDir = 0;
+        startDash(f, dir);
+      } else {
+        f.lastTapDir = dir;
+        f.lastTapAt = now;
+      }
+    };
 
     // Grammar quick pills
     if (code === 'Digit1') { triggerGrammarAnswer(0, 0); return; }
@@ -2262,38 +2353,51 @@ QF.Brawl = (() => {
     if (is2p && code === 'Digit9') { triggerGrammarAnswer(1, 1); return; }
     if (is2p && code === 'Digit0') { triggerGrammarAnswer(1, 2); return; }
 
-    // P1 actions
-    if (code === 'KeyW' || (!is2p && code === 'ArrowUp')) {
-      if (!already && p0.y <= 2) { p0.vy = 880; p0.y = 4; p0.scaleX = 0.86; p0.scaleY = 1.18; spawnDust(p0.x, 0, 5); }
+    // P1 movement & actions (2P: WASD + ZXCV, 1P: WASD/Arrows + JKL/U/I/V)
+    if (!already && (code === 'KeyA' || (!is2p && code === 'ArrowLeft'))) tryDoubleTap(p0, -1);
+    if (!already && (code === 'KeyD' || (!is2p && code === 'ArrowRight'))) tryDoubleTap(p0, 1);
+    if (!already && (code === 'KeyW' || (!is2p && code === 'ArrowUp')) && p0.y <= 2) {
+      p0.vy = 960; p0.y = 4; p0.scaleX = 0.84; p0.scaleY = 1.20; spawnDust(p0.x, 0, 5);
     }
-    if (!already && (code === 'ShiftLeft' || code === 'KeyQ')) {
+    if (!already && (code === 'ShiftLeft' || (!is2p && code === 'KeyQ'))) {
       const dir = (keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) ? -1 : (keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) ? 1 : p0.facing;
       startDash(p0, dir);
     }
-    if (!already && (code === 'KeyS' || (!is2p && code === 'ArrowDown'))) {
-      p0.parryWindow = 0.18;
-    }
-    if (!already && ((is2p && code === 'KeyF') || (!is2p && code === 'KeyJ'))) startAttack(p0, 'light');
-    if (!already && ((is2p && code === 'KeyG') || (!is2p && code === 'KeyK'))) startAttack(p0, 'heavy');
-    if (!already && ((is2p && code === 'KeyH') || (!is2p && code === 'KeyL'))) startAttack(p0, 'special');
-    if (!already && ((is2p && code === 'KeyC') || (!is2p && code === 'KeyU'))) startThrow(p0);
-    if (!already && ((is2p && code === 'KeyR') || (!is2p && code === 'KeyI'))) tryStartUltra(0);
-    if (!already && ((is2p && code === 'KeyE') || (!is2p && code === 'KeyV'))) startVanish(0);
-    if (!already && code === 'Space') tryStartBurst(0);
+    if (!already && (code === 'KeyS' || (!is2p && code === 'ArrowDown'))) p0.parryWindow = 0.18;
 
-    // P2 actions (local2p)
     if (is2p) {
-      if (!already && code === 'ArrowUp' && p1.y <= 2) { p1.vy = 880; p1.y = 4; p1.scaleX = 0.86; p1.scaleY = 1.18; spawnDust(p1.x, 0, 5); }
+      if (!already && code === 'KeyZ') startAttack(p0, 'light');
+      if (!already && code === 'KeyX') startAttack(p0, 'heavy');
+      if (!already && code === 'KeyC') startAttack(p0, 'special');
+      if (!already && code === 'KeyQ') startThrow(p0);
+      if (!already && code === 'KeyV') triggerSmartPower(0);
+    } else {
+      if (!already && code === 'KeyJ') startAttack(p0, 'light');
+      if (!already && code === 'KeyK') startAttack(p0, 'heavy');
+      if (!already && code === 'KeyL') startAttack(p0, 'special');
+      if (!already && code === 'KeyU') startThrow(p0);
+      if (!already && code === 'KeyI') tryStartUltra(0);
+      if (!already && code === 'KeyV') startVanish(0);
+      if (!already && code === 'Space') tryStartBurst(0);
+    }
+
+    // P2 movement & actions (2P: IJKL + P[]\ + optional Arrows mirror!)
+    if (is2p) {
+      if (!already && (code === 'KeyJ' || code === 'ArrowLeft')) tryDoubleTap(p1, -1);
+      if (!already && (code === 'KeyL' || code === 'ArrowRight')) tryDoubleTap(p1, 1);
+      if (!already && (code === 'KeyI' || code === 'ArrowUp') && p1.y <= 2) {
+        p1.vy = 960; p1.y = 4; p1.scaleX = 0.84; p1.scaleY = 1.20; spawnDust(p1.x, 0, 5);
+      }
       if (!already && code === 'ShiftRight') {
-        const dir = keyHeld['ArrowLeft'] ? -1 : keyHeld['ArrowRight'] ? 1 : p1.facing;
+        const dir = (keyHeld['KeyJ'] || keyHeld['ArrowLeft']) ? -1 : (keyHeld['KeyL'] || keyHeld['ArrowRight']) ? 1 : p1.facing;
         startDash(p1, dir);
       }
-      if (!already && code === 'ArrowDown') p1.parryWindow = 0.18;
-      if (!already && code === 'KeyJ') startAttack(p1, 'light');
-      if (!already && code === 'KeyK') startAttack(p1, 'heavy');
-      if (!already && code === 'KeyL') startAttack(p1, 'special');
+      if (!already && (code === 'KeyK' || code === 'ArrowDown')) p1.parryWindow = 0.18;
+      if (!already && code === 'KeyP') startAttack(p1, 'light');
+      if (!already && code === 'BracketLeft') startAttack(p1, 'heavy');
+      if (!already && code === 'BracketRight') startAttack(p1, 'special');
       if (!already && code === 'KeyO') startThrow(p1);
-      if (!already && code === 'KeyU') tryStartUltra(1);
+      if (!already && code === 'Backslash') triggerSmartPower(1);
     }
   }
 
@@ -2471,9 +2575,13 @@ QF.Brawl = (() => {
     if (state.phase === 'clash_prompt' && state.clashState) {
       state.clashState.elapsed += dt;
       state.clashState.timeLeft -= dt;
+      if (state.clashState.lock) {
+        state.clashState.lock[0] = Math.max(0, state.clashState.lock[0] - dt);
+        state.clashState.lock[1] = Math.max(0, state.clashState.lock[1] - dt);
+      }
       const bar = document.getElementById('buTimerFill');
       if (bar) bar.style.width = `${clamp((state.clashState.timeLeft / state.clashState.maxTime) * 100, 0, 100)}%`;
-      if (state.clashState.timeLeft <= 0) triggerClashAnswer(-1);
+      if (state.clashState.timeLeft <= 0) triggerClashAnswer(-1, 0);
       updateVfx(dt * 0.25);
       return;
     }
@@ -2679,9 +2787,9 @@ QF.Brawl = (() => {
     }
     if (f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'ko' || f.state === 'atk' || f.state === 'dash') return;
     const is2p = state.mode === 'local2p';
-    const left = side === 0 ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) : keyHeld['ArrowLeft'];
-    const right = side === 0 ? (touchInput.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) : keyHeld['ArrowRight'];
-    const blk = side === 0 ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown'])) : keyHeld['ArrowDown'];
+    const left = side === 0 ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) : (keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
+    const right = side === 0 ? (touchInput.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) : (keyHeld['KeyL'] || keyHeld['ArrowRight']);
+    const blk = side === 0 ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown'])) : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
 
     if (blk && f.y <= 2) {
       f.state = 'block';
@@ -2708,16 +2816,23 @@ QF.Brawl = (() => {
       f.state = f.y > 2 ? 'jump' : 'walk';
       const isBack = moveDir * f.facing < 0;
       f.walkingBack = (f.y <= 2) && isBack;
-      const baseSpd = isBack ? 290 : 425;
-      const spd = baseSpd * (side === 0 && f.perks.has('turbo_dash') ? 1.1 : 1.0);
-      f.vx = moveDir * spd;
+      const baseMax = isBack ? 330 : 475;
+      const targetVx = moveDir * baseMax * (side === 0 && f.perks.has('turbo_dash') ? 1.12 : 1.0);
+      // Turnaround skid dust when reversing direction at speed!
+      if (f.y <= 2 && Math.abs(f.vx) > 220 && moveDir * f.vx < 0) {
+        spawnDust(f.x, Math.sign(f.vx), 3);
+      }
+      const accel = isBack ? 3000 : 3800;
+      if (f.vx < targetVx) f.vx = Math.min(targetVx, f.vx + accel * dt);
+      else f.vx = Math.max(targetVx, f.vx - accel * dt);
       if (f.y <= 2) {
         f.dustTick += dt;
-        if (f.dustTick > (isBack ? 0.22 : 0.14)) { f.dustTick = 0; spawnDust(f.x, -moveDir, isBack ? 1 : 2); }
+        if (f.dustTick > (isBack ? 0.22 : 0.13)) { f.dustTick = 0; spawnDust(f.x, -moveDir, isBack ? 1 : 2); }
       }
     } else {
       f.walkingBack = false;
-      f.vx *= Math.pow(0.002, dt);
+      f.vx *= Math.pow(0.0008, dt);
+      if (Math.abs(f.vx) < 12) f.vx = 0;
       if (f.y <= 2) f.state = 'idle';
     }
   }
@@ -2770,6 +2885,7 @@ QF.Brawl = (() => {
     f.scaleY += (1 - f.scaleY) * Math.min(1, dt * 14);
     f.rot *= Math.pow(0.01, dt);
     f.bobPhase += dt * (f.state === 'walk' ? 12 : 3.2);
+    if (f.state === 'walk') f.walkPhase = (f.walkPhase || 0) + dt * (f.walkingBack ? 10 : 14);
 
     // Afterimages
     if (f.state === 'dash' || f.atkKind === 'special' || f.awakenTimer > 0 || f.overdriveHits > 0) {
@@ -2877,21 +2993,23 @@ QF.Brawl = (() => {
               label: f.atkKind === 'sweep' ? 'TRIP!' : undefined
             });
           }
-          // Check Grammar Rune punch!
-          if (state.grammarRune && f.side === 0) {
+          // Check Grammar Rune punch (BOTH P1 & P2 in 2P mode!)
+          if (state.grammarRune && (f.side === 0 || state.mode === 'local2p')) {
             const r = state.grammarRune;
-            const rx = f.x + f.facing * 90;
+            const rx = f.x + f.facing * 92;
             const ry = f.y + 92;
-            if (Math.hypot(rx - r.x, ry - r.y) < 105) {
+            if (Math.hypot(rx - r.x, ry - r.y) < 110) {
               state.grammarRune = null;
-              igniteOverdrive(0, true);
+              igniteOverdrive(f.side, true);
             }
           }
+          // Spawn directional motion-smear afterimage right at active snap frame!
+          addAfterimage(f, f.overdriveHits > 0 ? '#fde047' : f.color);
           spawnSlashArc(
-            f.x + f.facing * 64, f.y + 98, f.facing,
+            f.x + f.facing * 92, f.y + 98, f.facing,
             f.overdriveHits > 0 ? '#fde047' : f.color, '#ffffff',
-            f.atkKind === 'heavy' ? 116 : 86,
-            f.atkKind === 'heavy' ? 22 : 14,
+            f.atkKind === 'heavy' ? 126 : 92,
+            f.atkKind === 'heavy' ? 24 : 15,
             f.atkKind === 'light2' ? 0.35 : -0.45
           );
         }
@@ -2923,12 +3041,12 @@ QF.Brawl = (() => {
       }
     }
 
-    // Touching Grammar Rune with dash/jump also collects it!
-    if (state.grammarRune && f.side === 0 && (f.state === 'dash' || f.y > 30)) {
+    // Touching Grammar Rune with dash/jump also collects it (BOTH P1 & P2 in 2P!)
+    if (state.grammarRune && (f.side === 0 || state.mode === 'local2p') && (f.state === 'dash' || f.y > 30)) {
       const r = state.grammarRune;
-      if (Math.hypot(f.x - r.x, (f.y + 85) - r.y) < 78) {
+      if (Math.hypot(f.x - r.x, (f.y + 85) - r.y) < 82) {
         state.grammarRune = null;
-        igniteOverdrive(0, true);
+        igniteOverdrive(f.side, true);
       }
     }
 
@@ -2948,9 +3066,9 @@ QF.Brawl = (() => {
           spawnDust(f.x, 0, 7);
           state.camShake = Math.max(state.camShake, 4);
         } else {
-          f.scaleX = 1.15;
-          f.scaleY = 0.86;
-          spawnDust(f.x, 0, 4);
+          f.scaleX = 1.22;
+          f.scaleY = 0.80;
+          spawnDust(f.x, 0, 5);
           if (f.state === 'jump') f.state = 'idle';
           if (f.state === 'atk' && f.atkKind === 'air') {
             f.state = 'idle';
@@ -3188,12 +3306,17 @@ QF.Brawl = (() => {
     const canNext = state.mode === 'ladder' && won && (state.ladderStage + 1) < state.ladderTotal;
     const ov = document.getElementById('brawlResultOv');
     if (ov) {
-      document.getElementById('brResTitle').textContent = won
-        ? (p1.isBoss ? '👑 BOSS VANQUISHED!' : '🏆 VICTORY!')
-        : '💀 DEFEATED';
-      document.getElementById('brResSub').textContent = state.mode === 'ladder'
-        ? (canNext ? `Stage ${state.ladderStage + 1}/${state.ladderTotal} Cleared — Ready for Next Rival!` : (won ? 'ARCADE LADDER CHAMPION!' : `Fell at Stage ${state.ladderStage + 1}/${state.ladderTotal}`))
-        : `${p0.name} vs ${p1.name}`;
+      if (state.mode === 'local2p') {
+        document.getElementById('brResTitle').textContent = `🏆 PLAYER ${winSide + 1} (${state.fighters[winSide].name}) WINS!`;
+        document.getElementById('brResSub').textContent = 'Best-of-3 Keyboard Duel Complete!';
+      } else {
+        document.getElementById('brResTitle').textContent = won
+          ? (p1.isBoss ? '👑 BOSS VANQUISHED!' : '🏆 VICTORY!')
+          : '💀 DEFEATED';
+        document.getElementById('brResSub').textContent = state.mode === 'ladder'
+          ? (canNext ? `Stage ${state.ladderStage + 1}/${state.ladderTotal} Cleared — Ready for Next Rival!` : (won ? 'ARCADE LADDER CHAMPION!' : `Fell at Stage ${state.ladderStage + 1}/${state.ladderTotal}`))
+          : `${p0.name} vs ${p1.name}`;
+      }
       document.getElementById('brResStats').innerHTML = `
         <div class="br-stat"><span>STYLE RANK</span><b style="color:${rank.color}">${rank.rank}</b></div>
         <div class="br-stat"><span>MAX COMBO</span><b>${state.maxCombo} HIT</b></div>
@@ -3638,20 +3761,56 @@ QF.Brawl = (() => {
     const ratio = spec ? 1.0 : (im.naturalWidth / im.naturalHeight);
     const dw = drawH * ratio;
     const isBackWalk = f.state === 'walk' && f.walkingBack;
+    // Synced kinetic stride bounce even on 20F HD sheets so running glides smoothly with weight!
+    const hdStrideBob = (f.y <= 2 && spec && f.state === 'walk')
+      ? -Math.abs(Math.sin(f.walkPhase || f.bobPhase)) * 7.5 * unitScale
+      : 0;
     const bob = (f.y <= 2 && !spec)
       ? (isBackWalk ? -Math.abs(Math.sin(f.bobPhase * 0.95)) * 4.5 : Math.sin(f.bobPhase) * (f.state === 'walk' ? 6.5 : 2.5)) * unitScale
-      : 0;
+      : hdStrideBob;
     const strideLean = (!spec && f.state === 'walk')
       ? (isBackWalk ? -f.facing * 0.055 : f.facing * (0.09 + Math.sin(f.bobPhase) * 0.04))
+      : (spec && f.state === 'walk' ? f.facing * 0.045 : 0);
+
+    // 3-Phase ArcSys Attack Choreography (Startup Coil-Back -> Active Snap-Lunge -> Recovery Settle)!
+    let atkOffX = 0, atkSx = 1, atkSy = 1, atkRot = 0;
+    if (f.state === 'atk' && f.atkKind !== 'drive_impact' && f.atkKind !== 'ultra') {
+      const a0 = Math.max(0.04, f.atkActiveStart || 0.07);
+      const a1 = Math.max(a0 + 0.04, f.atkActiveEnd || 0.16);
+      const dur = Math.max(a1 + 0.06, f.atkDuration || 0.30);
+      if (f.stateTimer < a0) {
+        const t = f.stateTimer / a0;
+        atkOffX = -f.facing * 14 * t * unitScale;
+        atkSx = 1 - 0.10 * t;
+        atkSy = 1 + 0.08 * t;
+        atkRot = -f.facing * 0.08 * t;
+      } else if (f.stateTimer <= a1) {
+        const isBig = f.atkKind === 'heavy' || f.atkKind === 'light3' || f.atkKind === 'special';
+        atkOffX = f.facing * (isBig ? 28 : 20) * unitScale;
+        atkSx = isBig ? 1.18 : 1.12;
+        atkSy = isBig ? 0.90 : 0.94;
+        atkRot = f.facing * (isBig ? 0.07 : 0.04);
+      } else {
+        const recPct = clamp(1 - (f.stateTimer - a1) / Math.max(0.05, dur - a1), 0, 1);
+        atkOffX = f.facing * 18 * recPct * unitScale;
+        atkSx = 1 + 0.06 * recPct;
+        atkSy = 1 - 0.04 * recPct;
+        atkRot = f.facing * 0.04 * recPct;
+      }
+    }
+
+    // Violent victim vibration during hitstop freeze frames!
+    const freezeVibe = (state.hitStop > 0 && state.hitStopTarget === f.side)
+      ? Math.sin(performance.now() * 0.58) * 10 * unitScale
       : 0;
-    const vibeX = f.hitFlash > 0 ? (Math.random() - 0.5) * 9 : 0;
+    const vibeX = (f.hitFlash > 0 ? (Math.random() - 0.5) * 9 : 0) + freezeVibe;
 
     ctx.save();
-    ctx.translate(fx + vibeX, fy + bob);
+    ctx.translate(fx + vibeX + atkOffX, fy + bob);
     const bossFlip = f.isBoss ? (pose === 'attack' ? (f.bossDef.attackFlip || 1) : (f.bossDef.idleFlip || 1)) : 1;
     const faceSign = f.facing * bossFlip;
-    ctx.scale(faceSign * f.scaleX, f.scaleY);
-    ctx.rotate(f.rot + strideLean);
+    ctx.scale(faceSign * f.scaleX * atkSx, f.scaleY * atkSy);
+    ctx.rotate(f.rot + strideLean + atkRot);
     if (f.state === 'ko') ctx.rotate(-0.95);
     drawUnitImg(im, spec, dw, drawH);
 
@@ -3747,11 +3906,16 @@ QF.Brawl = (() => {
     if (pEl) pEl.textContent = p.prompt;
     const row = document.getElementById('bgChoices');
     if (!row) return;
+    const is2p = state.mode === 'local2p';
     row.innerHTML = p.choices.map((c, idx) => {
       let cls = 'bg-pill';
       if (fb) {
         if (idx === fb.ans) cls += ' ok';
         else if (idx === fb.idx && !fb.ok) cls += ' bad';
+      }
+      if (is2p) {
+        const p2k = idx === 2 ? 0 : idx + 8;
+        return `<button type="button" class="${cls}" data-bidx="${idx}"><kbd class="k-p1">${idx + 1}</kbd><span>${escapeHtml(c)}</span><kbd class="k-p2">${p2k}</kbd></button>`;
       }
       return `<button type="button" class="${cls}" data-bidx="${idx}"><kbd>${idx + 1}</kbd><span>${escapeHtml(c)}</span></button>`;
     }).join('');
@@ -3890,6 +4054,7 @@ QF.Brawl = (() => {
     startVanish,
     startDriveImpact,
     startClash,
+    triggerSmartPower,
     triggerGrammarAnswer,
     triggerUltraAnswer,
     triggerBurstAnswer,
