@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261221a">
+  <link rel="stylesheet" href="css/style.css?v=20261221b">
   <link rel="stylesheet" href="css/wildrift.css?v=20261220a">
 </head>
 <body>
@@ -528,6 +528,18 @@
         <button id="brawlInfExBtn" type="button">INF EX: ON</button>
       </div>
 
+      <!-- Live Street Fighter Combo Route Tracker -->
+      <div id="brawlComboGuide" class="brawl-combo-guide collapsed">
+        <div class="bcg-head">
+          <button id="brawlCmbPrev" class="bcg-nav" type="button" title="Previous combo route">◄</button>
+          <span id="bcgName" class="bcg-name">1/4 STREET TARGET</span>
+          <button id="brawlCmbNext" class="bcg-nav" type="button" title="Next combo route">►</button>
+          <button id="brawlComboToggle" class="bcg-toggle" type="button">COMBOS</button>
+        </div>
+        <div id="bcgSteps" class="bcg-steps"></div>
+        <div id="bcgReward" class="bcg-reward">REWARD: +14% EX • +10 DMG</div>
+      </div>
+
       <!-- Kinetic Arcade Announcer Banner -->
       <div id="brawlAnnouncer" class="brawl-announcer" aria-live="assertive"></div>
 
@@ -580,6 +592,17 @@
       <div id="brawlPauseOv" class="brawl-overlay">
         <div class="bp-card small">
           <div class="bp-head">❚❚ PAUSED</div>
+          <div class="bp-movelist">
+            <div class="bp-mv-title">COMMAND MOVES &amp; COMBOS</div>
+            <div class="bp-mv-grid">
+              <span><b>→ + Heavy</b> Overhead (breaks Block)</span>
+              <span><b>↓ + Heavy</b> Low Sweep (trips)</span>
+              <span><b>↓ + Special</b> Rising Dragon (Anti-Air)</span>
+              <span><b>← + Special</b> Hurricane Spin (Corner Carry)</span>
+              <span><b>Heavy → Jump</b> Air Rave Cancel</span>
+              <span><b>1/2/3 Mid-Combo</b> Drive Rush Cancel</span>
+            </div>
+          </div>
           <div class="bp-actions">
             <button id="brawlResumeBtn" class="btn big" type="button">▶ RESUME</button>
             <button id="brawlRetryBtn" class="btn small alt" type="button">↻ RESTART MATCH</button>
@@ -1481,7 +1504,7 @@ Player 6</textarea>
   <script src="js/ai.js?v=20261220b"></script>
   <script src="js/net.js?v=20261220b"></script>
   <script src="js/battle.js?v=20261220b"></script>
-  <script src="js/brawl.js?v=20261221a"></script>
+  <script src="js/brawl.js?v=20261221b"></script>
   <script src="js/ui.js?v=20261221a"></script>
   <script src="js/main.js?v=20261220b"></script>
 </body>

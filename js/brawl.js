@@ -84,18 +84,71 @@ QF.Brawl = (() => {
     grandmaster: { name: 'GRANDMASTER', aggro: 0.82, blockRate: 0.56, parryRate: 0.18, reactMs: 195, grammarRate: 0.14, speedMult: 1.08, punishRate: 0.90, throwRate: 0.50, neutralMin: 0.18, neutralMax: 0.32 }
   };
 
-  // Snappy, hard-hitting Street Fighter frame data & neutral gaps (seconds)
+  // Snappy, hard-hitting Street Fighter frame data, neutral gaps & command moves (seconds)
   const ATTACK_DEFS = {
-    light1: { dur: 0.25, a0: 0.06, a1: 0.13, gap: 0.06, reach: 148, dmg: 9,  hitstun: 0.24, blockstun: 0.13, pushHit: 190, pushBlkDef: 175, pushBlkAtk: 95,  guardDmg: 35,  lunge: 95 },
-    light2: { dur: 0.29, a0: 0.07, a1: 0.15, gap: 0.08, reach: 160, dmg: 11, hitstun: 0.26, blockstun: 0.14, pushHit: 230, pushBlkDef: 225, pushBlkAtk: 120, guardDmg: 45,  lunge: 125 },
-    light3: { dur: 0.42, a0: 0.09, a1: 0.18, gap: 0.12, reach: 172, dmg: 15, hitstun: 0.36, blockstun: 0.15, pushHit: 390, pushBlkDef: 395, pushBlkAtk: 210, guardDmg: 62,  lunge: 225 },
-    heavy:  { dur: 0.56, a0: 0.16, a1: 0.27, gap: 0.15, reach: 198, dmg: 22, hitstun: 0.42, blockstun: 0.16, pushHit: 500, pushBlkDef: 470, pushBlkAtk: 235, guardDmg: 90,  lunge: 190, launch: 740 },
-    sweep:  { dur: 0.50, a0: 0.11, a1: 0.22, gap: 0.13, reach: 184, dmg: 16, hitstun: 0.38, blockstun: 0.14, pushHit: 350, pushBlkDef: 300, pushBlkAtk: 160, guardDmg: 70,  lunge: 265, launch: 460 },
-    air:    { dur: 0.34, a0: 0.07, a1: 0.23, gap: 0.04, reach: 165, dmg: 14, hitstun: 0.28, blockstun: 0.18, pushHit: 230, pushBlkDef: 210, pushBlkAtk: 90,  guardDmg: 50,  lunge: 0 },
-    throw:  { dur: 0.48, a0: 0.07, a1: 0.14, gap: 0.12, reach: 124, dmg: 18, hitstun: 0.44, blockstun: 0,    pushHit: 600, pushBlkDef: 0,   pushBlkAtk: 0,   guardDmg: 0,   lunge: 110, launch: 520 },
+    light1:   { dur: 0.24, a0: 0.05, a1: 0.12, gap: 0.05, reach: 150, dmg: 9,  hitstun: 0.25, blockstun: 0.13, pushHit: 185, pushBlkDef: 170, pushBlkAtk: 95,  guardDmg: 34,  lunge: 90 },
+    light2:   { dur: 0.28, a0: 0.06, a1: 0.14, gap: 0.07, reach: 162, dmg: 11, hitstun: 0.27, blockstun: 0.14, pushHit: 225, pushBlkDef: 220, pushBlkAtk: 115, guardDmg: 44,  lunge: 120 },
+    light3:   { dur: 0.40, a0: 0.08, a1: 0.17, gap: 0.11, reach: 174, dmg: 15, hitstun: 0.36, blockstun: 0.15, pushHit: 360, pushBlkDef: 380, pushBlkAtk: 200, guardDmg: 60,  lunge: 210 },
+    heavy:    { dur: 0.54, a0: 0.14, a1: 0.26, gap: 0.14, reach: 198, dmg: 22, hitstun: 0.44, blockstun: 0.16, pushHit: 420, pushBlkDef: 450, pushBlkAtk: 225, guardDmg: 90,  lunge: 180, launch: 760 },
+    overhead: { dur: 0.56, a0: 0.20, a1: 0.30, gap: 0.14, reach: 178, dmg: 17, hitstun: 0.38, blockstun: 0.16, pushHit: 185, pushBlkDef: 220, pushBlkAtk: 130, guardDmg: 85,  lunge: 180, overhead: true },
+    sweep:    { dur: 0.48, a0: 0.10, a1: 0.21, gap: 0.13, reach: 184, dmg: 16, hitstun: 0.38, blockstun: 0.14, pushHit: 340, pushBlkDef: 290, pushBlkAtk: 155, guardDmg: 70,  lunge: 255, launch: 460 },
+    air:      { dur: 0.34, a0: 0.06, a1: 0.24, gap: 0.04, reach: 168, dmg: 14, hitstun: 0.32, blockstun: 0.18, pushHit: 210, pushBlkDef: 200, pushBlkAtk: 85,  guardDmg: 50,  lunge: 0 },
+    throw:    { dur: 0.46, a0: 0.07, a1: 0.14, gap: 0.12, reach: 124, dmg: 18, hitstun: 0.44, blockstun: 0,    pushHit: 600, pushBlkDef: 0,   pushBlkAtk: 0,   guardDmg: 0,   lunge: 110, launch: 520 },
+    shoryuken:{ dur: 0.68, a0: 0.08, a1: 0.28, gap: 0.20, reach: 160, dmg: 23, hitstun: 0.48, blockstun: 0.16, pushHit: 320, pushBlkDef: 360, pushBlkAtk: 210, guardDmg: 95,  lunge: 155, launch: 790, antiAir: true },
+    tatsu:    { dur: 0.58, a0: 0.10, a1: 0.34, gap: 0.16, reach: 176, dmg: 20, hitstun: 0.40, blockstun: 0.16, pushHit: 540, pushBlkDef: 420, pushBlkAtk: 160, guardDmg: 80,  lunge: 480, launch: 340, cornerCarry: true },
     drive_impact: { dur: 1.32, a0: 0.86, a1: 1.02, gap: 0.18, reach: 212, dmg: 26, hitstun: 0.56, blockstun: 0.22, pushHit: 650, pushBlkDef: 490, pushBlkAtk: 145, guardDmg: 140, lunge: 310, launch: 600 }
   };
-  const SHEET_VER = '20261221a';
+
+  // Authentic Street Fighter combo routes with live step tracking & completion bonuses
+  const COMBO_ROUTES = [
+    {
+      id: 'street_target',
+      name: 'STREET TARGET',
+      tokens: ['light', 'light', 'special_any'],
+      labels: ['LIGHT', 'LIGHT', 'SPECIAL'],
+      keys1p: ['J', 'J', 'L'],
+      keys2p: ['Z', 'Z', 'C'],
+      bonusEx: 14, bonusDmg: 10, bonusStyle: 36
+    },
+    {
+      id: 'air_rave',
+      name: 'AIR RAVE LAUNCHER',
+      tokens: ['light', 'heavy', 'air', 'special_any'],
+      labels: ['LIGHT', 'HEAVY', 'JUMP+AIR', 'DRAGON/SPEC'],
+      keys1p: ['J', 'K', 'W→J', '↓+L'],
+      keys2p: ['Z', 'X', 'W→Z', 'S+C'],
+      bonusEx: 22, bonusDmg: 15, bonusStyle: 52
+    },
+    {
+      id: 'guard_breaker',
+      name: 'GUARD BREAKER MIX',
+      tokens: ['overhead', 'light', 'tatsu_or_spec'],
+      labels: ['OVERHEAD', 'LIGHT', 'HURRICANE'],
+      keys1p: ['→+K', 'J', '←+L'],
+      keys2p: ['→+X', 'Z', '←+C'],
+      bonusEx: 18, bonusDmg: 12, bonusStyle: 45
+    },
+    {
+      id: 'grammar_drive',
+      name: 'GRAMMAR DRIVE COMBO',
+      tokens: ['light', 'heavy', 'drive_rush', 'special_any'],
+      labels: ['LIGHT', 'HEAVY', 'GRAMMAR', 'SPECIAL'],
+      keys1p: ['J', 'K', '1/2/3', '↓+L'],
+      keys2p: ['Z', 'X', '1/2/3', 'S+C'],
+      bonusEx: 30, bonusDmg: 22, bonusStyle: 70
+    }
+  ];
+
+  // Auto-calibrated per-frame body-height boosts from normalize_all_brawl_sheets.py
+  // (Low crouch-sweep special[3] kept natural at 1.0 except wide-weapon Joan/Mulan)
+  const SHEET_FRAME_SCALES = {
+    mrbryan: { combo: [1.10, 1.0, 1.09, 1.0], special: [1.0, 1.10, 1.0, 1.0] },
+    mulan:   { combo: [1.16, 1.0, 1.0, 1.0],  special: [1.0, 1.16, 1.0, 1.06] },
+    joan:    { move:  [1.0, 1.09, 1.0, 1.0],  combo:   [1.20, 1.38, 1.07, 1.0], special: [1.34, 1.38, 1.0, 1.22] }
+  };
+
+  const SHEET_VER = '20261221b';
+  const SHEET_PAD_B_RATIO = 4 / 512;
 
   const PET_MAP = {
     pet_drone:  { key: 'drone',  color: '#38bdf8', name: 'DRONE' },
@@ -115,7 +168,7 @@ QF.Brawl = (() => {
 
   function preloadBrawlSheets(fid) {
     if (!HD_ACTION_FIGHTERS.has(fid)) return;
-    ['move', 'combo', 'special'].forEach(k => loadImg(`assets/brawl_sheets/${fid}_${k}.webp?v=${SHEET_VER}`));
+    ['stance', 'walk', 'move', 'combo', 'special'].forEach(k => loadImg(`assets/brawl_sheets/${fid}_${k}.webp?v=${SHEET_VER}`));
   }
 
   let state = null;
@@ -305,6 +358,7 @@ QF.Brawl = (() => {
       atkActiveEnd: 0,
       atkHitDone: false,
       atkHitResult: 'none', // none|hit|block
+      atkVfxSpawned: false,
       atkCancelable: false,
       atkQueued: '',
       atkGapCd: 0,
@@ -317,9 +371,16 @@ QF.Brawl = (() => {
       lastTapDir: 0,
       lastTapAt: 0,
       walkPhase: side * 1.3,
+      walkDist: 0,
       projPending: false,
       comboCount: 0,
       hitsTakenCombo: 0,
+      comboChain: [],
+      completedRoutesInCombo: new Set(),
+      activeRouteIdx: 0,
+      comboMasterFlash: 0,
+      lastRouteCompleted: '',
+      driveRushedInCombo: false,
       lastHitBy: 0,
       hitFlash: 0,
       hitFlashColor: '#ffffff',
@@ -475,6 +536,8 @@ QF.Brawl = (() => {
       punishCount: 0,
       throwCount: 0,
       techCount: 0,
+      comboMasterCount: 0,
+      comboGuideOpen: !(mode === 'local2p' || (window.innerWidth <= 560 && window.innerHeight > window.innerWidth)),
       grammarCorrect: 0,
       grammarTotal: 0,
       roundGrammarCorrect: 0,
@@ -507,12 +570,12 @@ QF.Brawl = (() => {
       kh.classList.toggle('is-2p', mode === 'local2p');
       if (mode === 'local2p') {
         kh.innerHTML = `
-          <div class="kh-side p1"><span class="kh-tag">P1</span><span><b>WASD</b> Move (2× Dash)</span><span><b>Z</b> Light</span><span><b>X</b> Heavy (<b>S+X</b> Sweep • <b>Z+X</b> Grab)</span><span><b>C</b> Special</span><span><b>V</b> Power</span><span><b>1/2/3</b> Quiz</span></div>
-          <div class="kh-side p2"><span class="kh-tag">P2</span><span><b>IJKL</b> Move (2× Dash)</span><span><b>P</b> Light</span><span><b>[</b> Heavy (<b>K+[</b> Sweep • <b>P+[</b> Grab)</span><span><b>]</b> Special</span><span><b>\\</b> Power</span><span><b>8/9/0</b> Quiz</span></div>
+          <div class="kh-side p1"><span class="kh-tag">P1</span><span><b>WASD</b> Move (2× Dash)</span><span><b>Z</b> Light</span><span><b>X</b> Heavy (<b>→+X</b> Over • <b>S+X</b> Sweep)</span><span><b>C</b> Spec (<b>S+C</b> Dragon • <b>←+C</b> Spin)</span><span><b>V</b> Power</span><span><b>1/2/3</b> Quiz</span></div>
+          <div class="kh-side p2"><span class="kh-tag">P2</span><span><b>IJKL</b> Move (2× Dash)</span><span><b>P</b> Light</span><span><b>[</b> Heavy (<b>→+[</b> Over • <b>K+[</b> Sweep)</span><span><b>]</b> Spec (<b>K+]</b> Dragon • <b>←+]</b> Spin)</span><span><b>\\</b> Power</span><span><b>8/9/0</b> Quiz</span></div>
         `;
       } else {
         kh.innerHTML = `
-          <span><b>A/D</b> Move (2× Dash)</span><span><b>W</b> Jump</span><span><b>S</b> Block/Parry</span><span><b>S+K</b> Sweep</span><span><b>J</b> Light</span><span><b>K</b> Heavy</span><span><b>L</b> Special</span><span><b>U</b> Grab</span><span><b>V</b> Vanish</span><span><b>I</b> Ultra</span><span><b>1/2/3</b> Quiz</span>
+          <span><b>A/D</b> Move (2× Dash)</span><span><b>W</b> Jump (Cancel!)</span><span><b>S</b> Block/Parry</span><span><b>→+K</b> Overhead</span><span><b>S+K</b> Sweep</span><span><b>J</b> Light</span><span><b>K</b> Launch</span><span><b>L</b> Spec (<b>S+L</b> Dragon • <b>←+L</b> Spin)</span><span><b>U</b> Grab</span><span><b>V</b> Vanish</span><span><b>I</b> Ultra</span><span><b>1/2/3</b> Drive Rush</span>
         `;
       }
     }
@@ -707,7 +770,7 @@ QF.Brawl = (() => {
   function spawnSlashArc(x, y, facing, color, accent, radius = 92, thickness = 18, angle = -0.35) {
     if (!state) return;
     if (QF.AnimeVFX && QF.AnimeVFX.isReady('slash_arc')) {
-      const sz = Math.max(150, radius * 2.55);
+      const sz = Math.max(104, radius * 1.50);
       QF.AnimeVFX.spawn({
         id: 'slash_arc',
         x, y,
@@ -716,14 +779,14 @@ QF.Brawl = (() => {
         rot: angle,
         facing,
         color: color || '#38bdf8',
-        fps: 32,
-        duration: 0.25,
-        alpha: 0.96,
-        doubleHot: true
+        fps: 36,
+        duration: 0.16,
+        alpha: 0.78,
+        doubleHot: false
       });
       return;
     }
-    state.slashes.push({ x, y, facing, color, accent, radius, thickness, angle, life: 0, max: 0.19 });
+    state.slashes.push({ x, y, facing, color, accent, radius: radius * 0.85, thickness: thickness * 0.8, angle, life: 0, max: 0.16 });
   }
 
   function spawnRing(x, y, color, maxR = 145) {
@@ -745,10 +808,10 @@ QF.Brawl = (() => {
     state.rings.push({ x, y, color, r: 16, maxR, life: 0, max: 0.34 });
   }
 
-  function spawnImpactStar(x, y, color, size = 78) {
+  function spawnImpactStar(x, y, color, size = 78, isBig = false) {
     if (!state) return;
     if (QF.AnimeVFX && QF.AnimeVFX.isReady('hit_spark')) {
-      const sz = Math.max(140, size * 2.85);
+      const sz = Math.max(96, size * (isBig ? 2.15 : 1.80));
       QF.AnimeVFX.spawn({
         id: 'hit_spark',
         x, y,
@@ -756,14 +819,14 @@ QF.Brawl = (() => {
         h: sz,
         rot: rand(-0.6, 0.6),
         color: color || '#fde047',
-        fps: 34,
-        duration: 0.24,
-        alpha: 1.0,
-        doubleHot: true
+        fps: 36,
+        duration: isBig ? 0.21 : 0.17,
+        alpha: isBig ? 0.98 : 0.88,
+        doubleHot: Boolean(isBig)
       });
       return;
     }
-    state.stars.push({ x, y, color, size, rot: rand(0, 3.14), life: 0, max: 0.16 });
+    state.stars.push({ x, y, color, size: size * 0.85, rot: rand(0, 3.14), life: 0, max: 0.15 });
   }
 
   function spawnExplosionVfx(x, y, size = 260, isKo = false) {
@@ -801,10 +864,11 @@ QF.Brawl = (() => {
     f.afterimages.push({
       x: f.x, y: f.y, facing: f.facing, pose: getDesiredPose(f),
       spec,
+      scaleBoost: spec ? (spec.scaleBoost || 1.0) : 1.0,
       scaleX: f.scaleX, scaleY: f.scaleY, rot: f.rot,
-      color: color || f.color, alpha: 0.62, life: 0, max: 0.26
+      color: color || f.color, life: 0, max: 0.15
     });
-    if (f.afterimages.length > 7) f.afterimages.shift();
+    if (f.afterimages.length > 2) f.afterimages.shift();
   }
 
   // ===== GRAMMAR-TO-POWER (4 PILLARS) =====
@@ -842,6 +906,30 @@ QF.Brawl = (() => {
     }
     if (tier === 'ultra') {
       f.awakenTimer = Math.max(f.awakenTimer, 6.0);
+    }
+    // SF6 Grammar Drive Rush Cancel: answering correctly mid-combo cancels recovery into green dash!
+    const midComboCancel = !fromRune && ((f.state === 'atk' && f.atkHitResult === 'hit') || (f.comboCount >= 1 && f.comboTimer > 0.35));
+    if (midComboCancel) {
+      f.state = 'dash';
+      f.atkKind = '';
+      f.atkHitResult = 'none';
+      f.atkCancelable = false;
+      f.atkQueued = '';
+      f.atkGapCd = 0;
+      f.projPending = false;
+      f.stateTimer = 0.12;
+      f.vx = f.facing * 680;
+      f.driveRushedInCombo = true;
+      f.comboTimer = Math.max(f.comboTimer, 1.45);
+      const opp = state.fighters[1 - side];
+      if (opp && (opp.state === 'hitstun' || opp.state === 'launch')) {
+        opp.stateTimer += 0.26;
+      }
+      f.afterimages = [];
+      addAfterimage(f, '#10b981');
+      spawnRing(f.x, f.y + 95, '#10b981', 165);
+      spawnPopup(f.x, f.y + 245, 'DRIVE RUSH CANCEL!', '#34d399', 1.12);
+      recordComboToken(f, 'drive_rush', opp);
     }
     state.flashAlpha = tier === 'ultra' ? 0.34 : 0.24;
     state.flashColor = tier === 'ultra' ? '#e2e8f0' : (tier === 'blue' ? '#38bdf8' : (fromRune ? '#22d3ee' : '#fde047'));
@@ -1451,6 +1539,7 @@ QF.Brawl = (() => {
       f.atkKind = '';
       f.atkHitDone = false;
       f.atkHitResult = 'none';
+      f.atkVfxSpawned = false;
       f.atkCancelable = false;
       f.atkQueued = '';
       f.atkGapCd = 0;
@@ -1463,6 +1552,10 @@ QF.Brawl = (() => {
       f.projPending = false;
       f.hitsTakenCombo = 0;
       f.comboCount = 0;
+      f.comboChain = [];
+      f.completedRoutesInCombo = new Set();
+      f.driveRushedInCombo = false;
+      f.walkDist = 0;
       f.burstUsed = false;
       f.overdriveHits = 0;
       f.overdriveTimer = 0;
@@ -1487,11 +1580,163 @@ QF.Brawl = (() => {
     f.dashCd = f.perks.has('turbo_dash') ? 0.42 : 0.58;
     f.vx = dir * 920 * mult;
     if (dir !== f.facing) f.invulnTimer = 0.18; // generous backdash i-frames
-    f.scaleX = 1.24;
-    f.scaleY = 0.86;
+    f.scaleX = 1.08;
+    f.scaleY = 0.94;
     spawnDust(f.x, -dir, 6);
     addAfterimage(f, f.color);
     if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
+  }
+
+  function getDirectionalIntent(f) {
+    if (!state || !f) return { fwd: false, back: false, down: false };
+    const is2p = state.mode === 'local2p';
+    const left = f.side === 0
+      ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft']))
+      : (keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
+    const right = f.side === 0
+      ? (touchInput.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight']))
+      : (keyHeld['KeyL'] || keyHeld['ArrowRight']);
+    const down = f.side === 0
+      ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
+      : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
+    const moveDir = (right ? 1 : 0) - (left ? 1 : 0);
+    return {
+      fwd: moveDir * f.facing > 0,
+      back: moveDir * f.facing < 0,
+      down: Boolean(down)
+    };
+  }
+
+  function tryJump(f) {
+    if (!state || state.phase !== 'fight' || !f) return false;
+    if (f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.blockstunTimer > 0) return false;
+    // Jump-Cancel Air Rave out of a landed Heavy launcher!
+    if (f.state === 'atk' && f.atkKind === 'heavy' && f.atkHitResult === 'hit') {
+      f.state = 'jump';
+      f.atkKind = '';
+      f.atkHitResult = 'none';
+      f.atkCancelable = false;
+      f.atkQueued = '';
+      f.atkGapCd = 0;
+      f.vy = 940;
+      f.vx = f.facing * 270;
+      f.y = 6;
+      f.scaleX = 0.95;
+      f.scaleY = 1.05;
+      spawnRing(f.x, f.y + 70, '#38bdf8', 110);
+      spawnPopup(f.x, f.y + 210, 'JUMP CANCEL!', '#7dd3fc', 0.98);
+      if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
+      return true;
+    }
+    if (f.y <= 2 && f.state !== 'atk') {
+      f.state = 'jump';
+      f.vy = 960;
+      f.y = 4;
+      f.scaleX = 0.95;
+      f.scaleY = 1.05;
+      spawnDust(f.x, 0, 5);
+      return true;
+    }
+    return false;
+  }
+
+  function normalizeComboToken(atkKind) {
+    if (atkKind === 'light1' || atkKind === 'light2' || atkKind === 'light3' || atkKind === 'light') return 'light';
+    if (atkKind === 'heavy') return 'heavy';
+    if (atkKind === 'overhead') return 'overhead';
+    if (atkKind === 'sweep') return 'sweep';
+    if (atkKind === 'air') return 'air';
+    if (atkKind === 'shoryuken') return 'shoryuken';
+    if (atkKind === 'tatsu') return 'tatsu';
+    if (atkKind === 'special' || atkKind === 'ultra') return 'special';
+    if (atkKind === 'drive_rush') return 'drive_rush';
+    return '';
+  }
+
+  function matchesComboStep(actualTok, expectedTok) {
+    if (expectedTok === actualTok) return true;
+    if (expectedTok === 'special_any') {
+      return actualTok === 'special' || actualTok === 'shoryuken' || actualTok === 'tatsu';
+    }
+    if (expectedTok === 'tatsu_or_spec') {
+      return actualTok === 'tatsu' || actualTok === 'special';
+    }
+    return false;
+  }
+
+  function getRouteProgress(chain, route) {
+    if (!chain || !chain.length || !route) return 0;
+    const toks = route.tokens;
+    // Best suffix prefix match length so partial chains light up live step-by-step
+    let best = 0;
+    for (let start = 0; start < chain.length; start++) {
+      let k = 0;
+      for (let j = start; j < chain.length && k < toks.length; j++) {
+        if (matchesComboStep(chain[j], toks[k])) k++;
+        else break;
+      }
+      if (k > best) best = k;
+    }
+    return best;
+  }
+
+  function recordComboToken(atk, rawKind, def) {
+    if (!state || !atk || atk.isBoss) return;
+    const tok = normalizeComboToken(rawKind);
+    if (!tok) return;
+    atk.comboChain = atk.comboChain || [];
+    atk.comboChain.push(tok);
+    if (atk.comboChain.length > 8) atk.comboChain.shift();
+    if (!atk.completedRoutesInCombo) atk.completedRoutesInCombo = new Set();
+
+    let completed = null;
+    for (const r of COMBO_ROUTES) {
+      if (atk.completedRoutesInCombo.has(r.id)) continue;
+      if (getRouteProgress(atk.comboChain, r) >= r.tokens.length) {
+        atk.completedRoutesInCombo.add(r.id);
+        completed = r;
+        break;
+      }
+    }
+    if (completed) {
+      atk.ex = clamp(atk.ex + completed.bonusEx, 0, 100);
+      atk.comboMasterFlash = 1.4;
+      atk.lastRouteCompleted = completed.name;
+      if (atk.side === 0) {
+        state.comboMasterCount = (state.comboMasterCount || 0) + 1;
+        state.totalScore += completed.bonusDmg * 25;
+        addStyle(completed.bonusStyle);
+      }
+      if (def && def.state !== 'ko' && def.hp > 0) {
+        def.hp = Math.max(0, def.hp - completed.bonusDmg);
+        spawnPopup(def.x, def.y + 238, `COMBO MASTER +${completed.bonusDmg}!`, '#fde047', 1.18);
+      }
+      showAnnouncer(`${completed.name}!`, `+${completed.bonusEx}% EX • +${completed.bonusDmg} DMG`, '#34d399', 1.15);
+      if (QF.Audio && QF.Audio.parry) QF.Audio.parry();
+      if (atk.side === 0 && state.mode === 'dojo') {
+        const nextIdx = (atk.activeRouteIdx + 1) % COMBO_ROUTES.length;
+        setTimeout(() => {
+          if (state && state.fighters[0]) {
+            state.fighters[0].activeRouteIdx = nextIdx;
+            syncComboGuideDom();
+          }
+        }, 1100);
+      }
+    }
+    if (atk.side === 0) syncComboGuideDom();
+  }
+
+  function cycleComboRoute(delta = 1) {
+    if (!state || !state.fighters[0]) return;
+    const p0 = state.fighters[0];
+    p0.activeRouteIdx = (p0.activeRouteIdx + delta + COMBO_ROUTES.length) % COMBO_ROUTES.length;
+    syncComboGuideDom();
+  }
+
+  function toggleComboGuide(forceOpen) {
+    if (!state) return;
+    state.comboGuideOpen = typeof forceOpen === 'boolean' ? forceOpen : !state.comboGuideOpen;
+    syncComboGuideDom();
   }
 
   function startVanish(side) {
@@ -1574,6 +1819,7 @@ QF.Brawl = (() => {
     f.atkActiveEnd = d.a1;
     f.atkHitDone = false;
     f.atkHitResult = 'none';
+    f.atkVfxSpawned = false;
     f.atkCancelable = false;
     f.atkQueued = '';
     f.projPending = false;
@@ -1584,7 +1830,7 @@ QF.Brawl = (() => {
     return true;
   }
 
-  function startAttack(f, kind) {
+  function startAttack(f, kind, forcedDir = null) {
     if (!state || state.phase !== 'fight' || f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'dash') return;
     if (f.blockstunTimer > 0) return;
     const now = performance.now();
@@ -1592,25 +1838,28 @@ QF.Brawl = (() => {
     if (kind === 'heavy') f.lastHeavyPressAt = now;
 
     // Classic Street Fighter Light + Heavy chord grab (within 75ms)
-    if (f.y <= 14 && ((kind === 'heavy' && (now - f.lastLightPressAt) < 75 && f.atkKind === 'light1' && !f.atkHitDone) ||
+    if (f.y <= 14 && !forcedDir && ((kind === 'heavy' && (now - f.lastLightPressAt) < 75 && f.atkKind === 'light1' && !f.atkHitDone) ||
                       (kind === 'light' && (now - f.lastHeavyPressAt) < 75 && f.atkKind === 'heavy' && !f.atkHitDone))) {
       startThrow(f);
       return;
     }
 
+    let isComboCancel = false;
     if (f.state === 'atk') {
       // Strictly hit-confirm only cancels! No free whiff cancels!
       if (f.atkCancelable && kind === 'light' && f.atkKind === 'light1' && f.atkHitResult !== 'none') {
-        kind = 'light2';
+        kind = 'light2'; isComboCancel = true;
       } else if (f.atkCancelable && kind === 'light' && f.atkKind === 'light2' && f.atkHitResult !== 'none') {
-        kind = 'light3';
-      } else if (f.atkCancelable && kind === 'heavy' && f.atkKind === 'light1' && f.atkHitResult !== 'none') {
-        kind = 'heavy';
-      } else if (f.atkCancelable && kind === 'special' && (
+        kind = 'light3'; isComboCancel = true;
+      } else if (f.atkCancelable && kind === 'light' && f.atkKind === 'overhead' && f.atkHitResult === 'hit') {
+        kind = 'light2'; isComboCancel = true;
+      } else if (f.atkCancelable && kind === 'heavy' && (f.atkKind === 'light1' || f.atkKind === 'light2' || f.atkKind === 'overhead') && f.atkHitResult !== 'none') {
+        kind = 'heavy'; isComboCancel = true;
+      } else if (f.atkCancelable && (kind === 'special' || kind === 'shoryuken' || kind === 'tatsu') && (
         ((f.atkKind === 'light1' || f.atkKind === 'light2') && f.atkHitResult !== 'none') ||
-        ((f.atkKind === 'light3' || f.atkKind === 'heavy') && f.atkHitResult === 'hit')
+        ((f.atkKind === 'light3' || f.atkKind === 'heavy' || f.atkKind === 'overhead' || f.atkKind === 'sweep') && f.atkHitResult === 'hit')
       )) {
-        // Cancel into special allowed
+        isComboCancel = true;
       } else {
         // Tight input buffer only in last 0.09s of light1/light2
         const timeLeft = f.atkDuration - f.stateTimer;
@@ -1623,27 +1872,57 @@ QF.Brawl = (() => {
       return;
     }
 
-    const is2p = state.mode === 'local2p';
-    const holdingDown = f.side === 0
-      ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
-      : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
-
-    if (holdingDown && f.y <= 4 && kind === 'heavy') {
-      kind = 'sweep';
-    } else if (f.state === 'block' && kind !== 'special' && kind !== 'light') {
-      // Pressing Light out of block cleanly punishes blocked moves!
-      return;
+    const dir = forcedDir || getDirectionalIntent(f);
+    if (f.y <= 14 && (kind === 'heavy' || kind === 'light')) {
+      if (kind === 'heavy' && dir.down) kind = 'sweep';
+      else if (kind === 'heavy' && dir.fwd && !isComboCancel) kind = 'overhead';
+      else if (f.state === 'block' && kind !== 'light') return;
     }
     if (f.y > 14 && (kind === 'light' || kind === 'heavy')) kind = 'air';
 
-    if (kind === 'light') {
-      kind = 'light1';
-    }
+    if (kind === 'light') kind = 'light1';
+
     if (kind === 'special') {
-      if (f.specialCd > 0 && f.ex < 20) return;
-      if (f.specialCd > 0) f.ex = Math.max(0, f.ex - 20);
-      f.specialCd = 2.6;
-      executeSpecial(f);
+      if (f.y <= 14 && dir.down) kind = 'shoryuken';
+      else if (f.y <= 14 && dir.back) kind = 'tatsu';
+    }
+
+    if (kind === 'special' || kind === 'shoryuken' || kind === 'tatsu') {
+      // Canceling from a landed combo hit makes command specials crisp & free of cooldown penalty!
+      if (!isComboCancel && f.specialCd > 0 && f.ex < 20) return;
+      if (!isComboCancel && f.specialCd > 0) f.ex = Math.max(0, f.ex - 20);
+      f.specialCd = (kind === 'special') ? 2.4 : 1.5;
+      if (kind === 'special') { executeSpecial(f); return; }
+      const d = ATTACK_DEFS[kind];
+      f.state = 'atk';
+      f.atkKind = kind;
+      f.stateTimer = 0;
+      f.atkDuration = d.dur;
+      f.atkActiveStart = d.a0;
+      f.atkActiveEnd = d.a1;
+      f.atkHitDone = false;
+      f.atkHitResult = 'none';
+      f.atkVfxSpawned = false;
+      f.atkCancelable = false;
+      f.atkQueued = '';
+      f.projPending = false;
+      f.recentMoves = f.recentMoves || [];
+      f.recentMoves.push(kind);
+      if (f.recentMoves.length > 5) f.recentMoves.shift();
+      f.vx = f.facing * d.lunge;
+      if (kind === 'shoryuken') {
+        f.vy = 720;
+        f.y = Math.max(f.y, 4);
+        f.invulnTimer = 0.18;
+        spawnPopup(f.x, f.y + 215, 'RISING DRAGON!', '#fde047', 0.96);
+        spawnDust(f.x, -f.facing, 6);
+        addAfterimage(f, f.color);
+      } else {
+        spawnPopup(f.x, f.y + 215, 'HURRICANE SPIN!', '#38bdf8', 0.92);
+        spawnDust(f.x, -f.facing, 5);
+        addAfterimage(f, f.color);
+      }
+      if (QF.Audio && QF.Audio.superMove) QF.Audio.superMove();
       return;
     }
 
@@ -1656,21 +1935,21 @@ QF.Brawl = (() => {
     f.atkActiveEnd = d.a1;
     f.atkHitDone = false;
     f.atkHitResult = 'none';
+    f.atkVfxSpawned = false;
     f.atkCancelable = false;
     f.atkQueued = '';
     f.projPending = false;
-    // Track recent moves for anti-mash stale-move decay & adaptive AI
     f.recentMoves = f.recentMoves || [];
     f.recentMoves.push(kind);
     if (f.recentMoves.length > 5) f.recentMoves.shift();
     if (kind === 'heavy') {
-      f.scaleX = 0.88;
-      f.scaleY = 1.14;
-      f.vx = f.facing * d.lunge; // Grounded heavy (no accidental hop!)
-      spawnRing(f.x + f.facing * 44, f.y + 115, f.glow, 72);
+      f.vx = f.facing * d.lunge;
+    } else if (kind === 'overhead') {
+      f.vx = f.facing * d.lunge;
+      spawnPopup(f.x, f.y + 205, 'OVERHEAD!', '#fb923c', 0.86);
     } else if (kind === 'sweep') {
       f.vx = f.facing * d.lunge;
-      spawnDust(f.x, -f.facing, 6);
+      spawnDust(f.x, -f.facing, 5);
     } else if (kind === 'light3') {
       f.vx = f.facing * d.lunge;
     } else if (kind !== 'air') {
@@ -1684,18 +1963,18 @@ QF.Brawl = (() => {
     f.state = 'atk';
     f.atkKind = 'special';
     f.stateTimer = 0;
-    f.atkDuration = 0.66;
-    f.atkActiveStart = 0.18;
-    f.atkActiveEnd = 0.36;
+    f.atkDuration = 0.64;
+    f.atkActiveStart = 0.16;
+    f.atkActiveEnd = 0.34;
     f.atkHitDone = false;
     f.atkHitResult = 'none';
+    f.atkVfxSpawned = false;
     f.atkCancelable = false;
     f.atkQueued = '';
     f.projPending = Boolean(sp.projKind);
     f.vx = 0;
-    addAfterimage(f, sp.color);
     spawnPopup(f.x, f.y + 215, sp.name + '!', sp.color, 0.92);
-    spawnRing(f.x + f.facing * 26, f.y + 100, sp.color, 95);
+    spawnRing(f.x + f.facing * 26, f.y + 100, sp.color, 84);
     if (QF.Audio && QF.Audio.superMove && sp.kind === 'power') QF.Audio.superMove();
     else if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
 
@@ -1703,7 +1982,7 @@ QF.Brawl = (() => {
       f.vx = f.facing * (sp.speed || 900);
       if (sp.kind === 'rush') f.vy = Math.max(f.vy, 160);
       if (sp.armor) f.invulnTimer = 0.22;
-      spawnDust(f.x, -f.facing, 7);
+      spawnDust(f.x, -f.facing, 6);
     }
   }
 
@@ -1790,7 +2069,8 @@ QF.Brawl = (() => {
 
     const odBoost = atk.overdriveHits > 0 && opts.kind !== 'ultra' && opts.kind !== 'clash';
     const isGuardCrushTry = odBoost || opts.kind === 'heavy' || opts.kind === 'drive_impact' || atk.perks.has('armor_break');
-    const blocking = !opts.unblockable && opts.kind !== 'throw' && opts.kind !== 'ultra' && opts.kind !== 'clash' && opts.kind !== 'hazard_low' && (def.state === 'block' || def.walkingBack);
+    const overheadBreak = Boolean(opts.overhead && def.state === 'block' && !def.walkingBack);
+    const blocking = !overheadBreak && !opts.unblockable && opts.kind !== 'throw' && opts.kind !== 'ultra' && opts.kind !== 'clash' && opts.kind !== 'hazard_low' && (def.state === 'block' || def.walkingBack);
 
     // SF6-style Counter & Punish Counter detection (only on non-ultra hits)
     let isPunishCounter = false;
@@ -1831,6 +2111,10 @@ QF.Brawl = (() => {
     }
     if (def.isBoss && def.staggerTimer > 0) {
       finalDmg = Math.round(finalDmg * 1.8);
+    }
+    const isAntiAir = Boolean(opts.antiAir && def.y > 24);
+    if (isAntiAir) {
+      finalDmg = Math.round(finalDmg * 1.25);
     }
     if (isPunishCounter) {
       finalDmg = Math.round(finalDmg * 1.30);
@@ -1883,10 +2167,10 @@ QF.Brawl = (() => {
     // Direct clean hit
     atk.atkHitResult = 'hit';
     def.hp = Math.max(0, def.hp - finalDmg);
-    def.hitFlash = 0.13;
+    def.hitFlash = 0.11;
     def.hitFlashColor = isPunishCounter ? '#fb923c' : (isCounterHit || odBoost ? '#fde047' : '#ffffff');
-    def.scaleX = 0.86;
-    def.scaleY = 1.16;
+    def.scaleX = 0.96;
+    def.scaleY = 1.04;
 
     const bonusEx = isPunishCounter ? 10 : (isCounterHit ? 4 : 0);
     // Uncharged normals give minimal EX so Grammar powers your Super/Ultra!
@@ -1947,15 +2231,19 @@ QF.Brawl = (() => {
       state.impactX = hitX;
       state.impactY = hitY;
     }
-    spawnImpactStar(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost || isCounterHit ? '#fde047' : atk.color), isPunishCounter || opts.kind === 'heavy' || odBoost ? 96 : 64);
+    spawnImpactStar(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost || isCounterHit ? '#fde047' : atk.color), isPunishCounter || opts.kind === 'heavy' || odBoost ? 84 : 60, Boolean(isPunishCounter || opts.kind === 'ultra' || opts.kind === 'drive_impact'));
     if (opts.kind === 'ultra' || (odBoost && opts.kind === 'heavy')) {
-      spawnExplosionVfx(hitX, hitY, opts.kind === 'ultra' ? 290 : 195, false);
+      spawnExplosionVfx(hitX, hitY, opts.kind === 'ultra' ? 280 : 185, false);
     }
-    spawnBurst(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost ? '#fde047' : atk.color), '#ffffff', opts.kind === 'heavy' || isPunishCounter ? 18 : 10, opts.kind === 'heavy' ? 540 : 390, 'spark');
+    spawnBurst(hitX, hitY, isPunishCounter ? '#fb923c' : (odBoost ? '#fde047' : atk.color), '#ffffff', opts.kind === 'heavy' || isPunishCounter ? 14 : 8, opts.kind === 'heavy' ? 490 : 350, 'spark');
     const staleTag = staleRepeats >= 2 ? ' (STALE)' : '';
-    const popLabel = opts.label || (isPunishCounter ? `💥 PUNISH! ${finalDmg}` : (isCounterHit ? `⚡ COUNTER! ${finalDmg}` : `${finalDmg}${odBoost ? '⚡' : staleTag}`));
-    const popColor = isPunishCounter ? '#fb923c' : (isCounterHit || odBoost ? '#fde047' : (staleRepeats >= 2 ? '#94a3b8' : (atk.side === 0 ? '#ffffff' : '#fda4af')));
-    spawnPopup(def.x, def.y + 190, popLabel, popColor, isPunishCounter || opts.kind === 'heavy' || odBoost ? 1.2 : (isCounterHit ? 1.08 : 0.96));
+    const popLabel = overheadBreak ? `OVERHEAD BREAK! ${finalDmg}` : (isAntiAir ? `ANTI-AIR! ${finalDmg}` : (opts.label || (isPunishCounter ? `PUNISH! ${finalDmg}` : (isCounterHit ? `COUNTER! ${finalDmg}` : `${finalDmg}${odBoost ? '!' : staleTag}`))));
+    const popColor = overheadBreak ? '#fb923c' : (isAntiAir ? '#fde047' : (isPunishCounter ? '#fb923c' : (isCounterHit || odBoost ? '#fde047' : (staleRepeats >= 2 ? '#94a3b8' : (atk.side === 0 ? '#ffffff' : '#fda4af')))));
+    spawnPopup(def.x, def.y + 190, popLabel, popColor, overheadBreak || isAntiAir || isPunishCounter || opts.kind === 'heavy' || odBoost ? 1.16 : (isCounterHit ? 1.06 : 0.94));
+    // Track authentic Street Fighter combo routes!
+    if (opts.rawAtkKind) {
+      recordComboToken(atk, opts.rawAtkKind, def);
+    }
 
     // Mid-Round DBZ Dramatic Clash trigger when rival hits <= 50% HP!
     if (state.mode !== 'dojo' && state.phase === 'fight' && !state.clashUsedThisRound && def.side === 1 && def.hp > 0 && def.hp <= def.maxHp * 0.5 && atk.hp > 0) {
@@ -2166,10 +2454,10 @@ QF.Brawl = (() => {
       const reps = opp.recentMoves.slice(-3).filter(m => m === last).length;
       if (reps >= 2) spamPenalty = 0.35;
     }
-    // Anti-Air uppercut check!
+    // Anti-Air Rising Dragon uppercut check!
     const aaChance = state.diff === 'grandmaster' ? 0.90 : (state.diff === 'champion' ? 0.76 : (state.diff === 'brawler' ? 0.52 : 0.25));
     if (opp.y > 42 && abs < 195 && ai.aiTimer <= 0.14 && Math.random() < aaChance * 0.35) {
-      startAttack(ai, 'heavy');
+      startAttack(ai, 'special', { fwd: false, back: false, down: true });
       ai.aiAction = 'wait';
       ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
       return;
@@ -2202,11 +2490,13 @@ QF.Brawl = (() => {
       }
     }
 
-    // Anti-turtle Throw / Sweep mixup when player holds block too long
-    if (opp.blockHoldTime > 0.65 && abs < 140 && ai.aiTimer <= 0.1) {
+    // Anti-turtle Throw / Overhead / Sweep mixup when player holds block too long
+    if (opp.blockHoldTime > 0.65 && abs < 150 && ai.aiTimer <= 0.1) {
       ai.aiTimer = rand(prof.neutralMin, prof.neutralMax);
       if (Math.random() < prof.throwRate) {
-        if (Math.random() < 0.65) startThrow(ai);
+        const mr = Math.random();
+        if (mr < 0.45) startThrow(ai);
+        else if (mr < 0.75) startAttack(ai, 'heavy', { fwd: true, back: false, down: false });
         else startAttack(ai, 'sweep');
         ai.aiAction = 'wait';
         return;
@@ -2356,9 +2646,7 @@ QF.Brawl = (() => {
     // P1 movement & actions (2P: WASD + ZXCV, 1P: WASD/Arrows + JKL/U/I/V)
     if (!already && (code === 'KeyA' || (!is2p && code === 'ArrowLeft'))) tryDoubleTap(p0, -1);
     if (!already && (code === 'KeyD' || (!is2p && code === 'ArrowRight'))) tryDoubleTap(p0, 1);
-    if (!already && (code === 'KeyW' || (!is2p && code === 'ArrowUp')) && p0.y <= 2) {
-      p0.vy = 960; p0.y = 4; p0.scaleX = 0.84; p0.scaleY = 1.20; spawnDust(p0.x, 0, 5);
-    }
+    if (!already && (code === 'KeyW' || (!is2p && code === 'ArrowUp'))) tryJump(p0);
     if (!already && (code === 'ShiftLeft' || (!is2p && code === 'KeyQ'))) {
       const dir = (keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) ? -1 : (keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) ? 1 : p0.facing;
       startDash(p0, dir);
@@ -2385,9 +2673,7 @@ QF.Brawl = (() => {
     if (is2p) {
       if (!already && (code === 'KeyJ' || code === 'ArrowLeft')) tryDoubleTap(p1, -1);
       if (!already && (code === 'KeyL' || code === 'ArrowRight')) tryDoubleTap(p1, 1);
-      if (!already && (code === 'KeyI' || code === 'ArrowUp') && p1.y <= 2) {
-        p1.vy = 960; p1.y = 4; p1.scaleX = 0.84; p1.scaleY = 1.20; spawnDust(p1.x, 0, 5);
-      }
+      if (!already && (code === 'KeyI' || code === 'ArrowUp')) tryJump(p1);
       if (!already && code === 'ShiftRight') {
         const dir = (keyHeld['KeyJ'] || keyHeld['ArrowLeft']) ? -1 : (keyHeld['KeyL'] || keyHeld['ArrowRight']) ? 1 : p1.facing;
         startDash(p1, dir);
@@ -2473,8 +2759,7 @@ QF.Brawl = (() => {
     });
     bindTap('bBtnJump', () => {
       if (!state || state.phase !== 'fight') return;
-      const p0 = state.fighters[0];
-      if (p0.y <= 2) { p0.vy = 880; p0.y = 4; p0.scaleX = 0.86; p0.scaleY = 1.18; spawnDust(p0.x, 0, 5); }
+      tryJump(state.fighters[0]);
     });
     bindTap('bBtnDash', () => {
       if (!state || state.phase !== 'fight') return;
@@ -2514,6 +2799,9 @@ QF.Brawl = (() => {
       setDojoDummy(order[(order.indexOf(state.dojoDummy) + 1) % order.length]);
     });
     bindClick('brawlInfExBtn', () => toggleInfiniteEx());
+    bindClick('brawlCmbPrev', () => cycleComboRoute(-1));
+    bindClick('brawlCmbNext', () => cycleComboRoute(1));
+    bindClick('brawlComboToggle', () => toggleComboGuide());
   }
 
   function updateStick(cx, cy, knob) {
@@ -2524,10 +2812,8 @@ QF.Brawl = (() => {
     touchInput.stickX = dx / maxR;
     touchInput.left = dx < -11;
     touchInput.right = dx > 11;
-    if (dy < -24 && state && state.phase === 'fight' && state.fighters[0].y <= 2) {
-      state.fighters[0].vy = 880;
-      state.fighters[0].y = 4;
-      spawnDust(state.fighters[0].x, 0, 5);
+    if (dy < -24 && state && state.phase === 'fight') {
+      tryJump(state.fighters[0]);
     }
   }
 
@@ -2860,8 +3146,15 @@ QF.Brawl = (() => {
       if (f.comboTimer <= 0) {
         f.comboCount = 0;
         f.comboDmg = 0;
+        f.comboChain = [];
+        f.driveRushedInCombo = false;
+        if (f.completedRoutesInCombo) f.completedRoutesInCombo.clear();
         opp.hitsTakenCombo = 0;
+        if (f.side === 0) syncComboGuideDom();
       }
+    }
+    if (f.comboMasterFlash > 0) {
+      f.comboMasterFlash = Math.max(0, f.comboMasterFlash - dt);
     }
     if (f.inBurnout) {
       f.burnoutTimer -= dt;
@@ -2880,17 +3173,23 @@ QF.Brawl = (() => {
       f.guard = Math.min(f.maxGuard, f.guard + dt * regen);
     }
 
-    // Spring scale back
-    f.scaleX += (1 - f.scaleX) * Math.min(1, dt * 14);
-    f.scaleY += (1 - f.scaleY) * Math.min(1, dt * 14);
+    // Spring scale back cleanly (crisp arcade proportions, zero balloon warping)
+    f.scaleX += (1 - f.scaleX) * Math.min(1, dt * 18);
+    f.scaleY += (1 - f.scaleY) * Math.min(1, dt * 18);
     f.rot *= Math.pow(0.01, dt);
     f.bobPhase += dt * (f.state === 'walk' ? 12 : 3.2);
-    if (f.state === 'walk') f.walkPhase = (f.walkPhase || 0) + dt * (f.walkingBack ? 10 : 14);
+    if (f.state === 'walk') {
+      f.walkPhase = (f.walkPhase || 0) + dt * (f.walkingBack ? 10 : 14);
+      f.walkDist = (f.walkDist || 0) + Math.abs(f.vx) * dt;
+    }
 
-    // Afterimages
-    if (f.state === 'dash' || f.atkKind === 'special' || f.awakenTimer > 0 || f.overdriveHits > 0) {
+    // Crisp selective afterimages ONLY on dash / Rising Dragon / Hurricane Spin (NEVER idle/walk/overdrive/normals!)
+    if (f.state === 'dash' || f.atkKind === 'shoryuken' || f.atkKind === 'tatsu') {
       f.afterTick += dt;
-      if (f.afterTick > 0.032) { f.afterTick = 0; addAfterimage(f, f.overdriveHits > 0 ? '#fde047' : f.color); }
+      if (f.afterTick > 0.06) {
+        f.afterTick = 0;
+        addAfterimage(f, f.driveRushedInCombo ? '#10b981' : f.color);
+      }
     }
     for (let i = f.afterimages.length - 1; i >= 0; i--) {
       f.afterimages[i].life += dt;
@@ -2919,9 +3218,11 @@ QF.Brawl = (() => {
 
       // Hit-confirm ONLY cancel windows!
       if (f.atkKind === 'light1' || f.atkKind === 'light2') {
-        f.atkCancelable = f.atkHitResult !== 'none' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.85;
-      } else if (f.atkKind === 'light3' || f.atkKind === 'heavy') {
-        f.atkCancelable = f.atkHitResult === 'hit' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.78;
+        f.atkCancelable = f.atkHitResult !== 'none' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.88;
+      } else if (f.atkKind === 'overhead') {
+        f.atkCancelable = f.atkHitResult === 'hit' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.84;
+      } else if (f.atkKind === 'light3' || f.atkKind === 'heavy' || f.atkKind === 'sweep') {
+        f.atkCancelable = f.atkHitResult === 'hit' && f.stateTimer >= f.atkActiveStart && f.stateTimer <= f.atkDuration * 0.82;
       } else {
         f.atkCancelable = false;
       }
@@ -2978,17 +3279,24 @@ QF.Brawl = (() => {
         } else {
           const def = ATTACK_DEFS[f.atkKind];
           const reach = def ? def.reach : 180;
-          if (dist <= reach && yDiff <= (f.atkKind === 'heavy' ? 168 : 128)) {
+          if (dist <= reach && yDiff <= (f.atkKind === 'heavy' || f.atkKind === 'shoryuken' || f.atkKind === 'overhead' ? 172 : 128)) {
             f.atkHitDone = true;
             const dmg = def ? def.dmg : (f.spec.dmg || 20);
+            const effKind = f.atkKind === 'sweep' ? 'hazard_low'
+              : (f.atkKind === 'light1' || f.atkKind === 'light2' ? 'light'
+              : (f.atkKind === 'light3' || f.atkKind === 'overhead' ? 'heavy'
+              : (f.atkKind === 'shoryuken' || f.atkKind === 'tatsu' ? 'special' : f.atkKind)));
             applyHit(f, opp, dmg, {
-              kind: f.atkKind === 'sweep' ? 'hazard_low' : (f.atkKind === 'light1' || f.atkKind === 'light2' ? 'light' : (f.atkKind === 'light3' ? 'heavy' : f.atkKind)),
-              launch: f.atkKind === 'heavy' ? def.launch : (f.atkKind === 'sweep' ? def.launch : (f.atkKind === 'special' ? (f.spec.launch || 420) : (opp.y > 16 ? 410 : 0))),
-              push: def ? def.pushHit : 560,
+              kind: effKind,
+              rawAtkKind: f.atkKind,
+              overhead: Boolean(def && def.overhead),
+              antiAir: Boolean(def && def.antiAir),
+              launch: (def && def.launch) ? def.launch : (f.atkKind === 'special' ? (f.spec.launch || 420) : (opp.y > 16 ? 410 : 0)),
+              push: def ? def.pushHit : 540,
               hitstun: def ? def.hitstun : 0.34,
               blockstun: def ? def.blockstun : 0.16,
-              pushBlkDef: def ? def.pushBlkDef : 450,
-              pushBlkAtk: def ? def.pushBlkAtk : 220,
+              pushBlkDef: def ? def.pushBlkDef : 440,
+              pushBlkAtk: def ? def.pushBlkAtk : 210,
               guardDmg: def ? def.guardDmg : 38,
               label: f.atkKind === 'sweep' ? 'TRIP!' : undefined
             });
@@ -3003,15 +3311,17 @@ QF.Brawl = (() => {
               igniteOverdrive(f.side, true);
             }
           }
-          // Spawn directional motion-smear afterimage right at active snap frame!
-          addAfterimage(f, f.overdriveHits > 0 ? '#fde047' : f.color);
-          spawnSlashArc(
-            f.x + f.facing * 92, f.y + 98, f.facing,
-            f.overdriveHits > 0 ? '#fde047' : f.color, '#ffffff',
-            f.atkKind === 'heavy' ? 126 : 92,
-            f.atkKind === 'heavy' ? 24 : 15,
-            f.atkKind === 'light2' ? 0.35 : -0.45
-          );
+          // Spawn crisp single slash arc strictly ONCE per heavy/special/finisher swing (NEVER per-frame & NEVER on light1/light2 jabs!)
+          if (!f.atkVfxSpawned && f.atkKind !== 'light1' && f.atkKind !== 'light2' && f.atkKind !== 'throw') {
+            f.atkVfxSpawned = true;
+            spawnSlashArc(
+              f.x + f.facing * 86, f.y + 98, f.facing,
+              f.overdriveHits > 0 ? '#fde047' : f.color, '#ffffff',
+              (f.atkKind === 'heavy' || f.atkKind === 'shoryuken' || f.atkKind === 'tatsu') ? 104 : 84,
+              18,
+              f.atkKind === 'overhead' ? 0.55 : (f.atkKind === 'sweep' ? 0.95 : -0.35)
+            );
+          }
         }
       }
 
@@ -3066,14 +3376,20 @@ QF.Brawl = (() => {
           spawnDust(f.x, 0, 7);
           state.camShake = Math.max(state.camShake, 4);
         } else {
-          f.scaleX = 1.22;
-          f.scaleY = 0.80;
-          spawnDust(f.x, 0, 5);
+          f.scaleX = 1.06;
+          f.scaleY = 0.94;
+          spawnDust(f.x, 0, 4);
           if (f.state === 'jump') f.state = 'idle';
           if (f.state === 'atk' && f.atkKind === 'air') {
+            const landedAirHit = f.atkHitResult === 'hit';
             f.state = 'idle';
             f.atkKind = '';
-            f.atkGapCd = ATTACK_DEFS.air.gap;
+            // Air-to-ground combo cancel! Landed air strike links cleanly into Rising Dragon / Special!
+            f.atkGapCd = landedAirHit ? 0 : ATTACK_DEFS.air.gap;
+          } else if (f.state === 'atk' && f.atkKind === 'shoryuken' && f.stateTimer > f.atkActiveEnd) {
+            f.state = 'idle';
+            f.atkKind = '';
+            f.atkGapCd = ATTACK_DEFS.shoryuken.gap;
           }
         }
         f.vy = 0;
@@ -3160,6 +3476,7 @@ QF.Brawl = (() => {
         pr.hitDone = true;
         applyHit(state.fighters[pr.owner], opp, pr.dmg, {
           kind: 'special',
+          rawAtkKind: pr.kind === 'pet' ? '' : 'special',
           push: 360,
           blockstun: 0.16,
           pushBlkDef: 380,
@@ -3348,60 +3665,94 @@ QF.Brawl = (() => {
     return 'idle';
   }
 
-  // Returns exact sheet frame draw spec for 20-frame HD fighters or null to use 8-pose sprites
+  // Unified 20-frame HD sheet resolver (ZERO fallback to mismatched single PNGs for default HD fighters!)
   function getFrameDrawSpec(f) {
     if (f.isBoss || !f.fighter || !HD_ACTION_FIGHTERS.has(f.fighter.id)) return null;
-    // Keep custom Shop skins consistent across idle & attack frames
     if (f.skinId && f.skinId !== 'default') return null;
     const fid = f.fighter.id;
-    let sheet = null;
+    const tNow = performance.now() * 0.001;
+    let sheet = 'stance';
     let idx = 0;
-    if (f.state === 'atk') {
-      if (f.atkKind === 'light1') { sheet = 'combo'; idx = 0; }
-      else if (f.atkKind === 'light2') { sheet = 'combo'; idx = 1; }
-      else if (f.atkKind === 'light3') { sheet = 'combo'; idx = 2; }
-      else if (f.atkKind === 'heavy') { sheet = 'combo'; idx = 3; }
-      else if (f.atkKind === 'drive_impact') {
-        sheet = 'special';
-        idx = f.stateTimer < (f.atkActiveStart || 0.96) ? 0 : 1;
+
+    if (f.state === 'ko' || f.state === 'launch') {
+      sheet = 'special'; idx = 2;
+    } else if (f.state === 'victory') {
+      sheet = 'stance'; idx = 0;
+    } else if (f.state === 'hitstun' || f.state === 'dizzy') {
+      sheet = 'stance'; idx = 3;
+    } else if (f.state === 'block') {
+      sheet = 'stance'; idx = 2;
+    } else if (f.state === 'atk') {
+      const a0 = f.atkActiveStart || 0.06;
+      const a1 = f.atkActiveEnd || 0.16;
+      const inStart = f.stateTimer < a0;
+      const inLateRec = f.stateTimer > a1 + 0.09;
+      if (f.atkKind === 'light1') {
+        if (inStart) { sheet = 'stance'; idx = 1; }
+        else if (inLateRec) { sheet = 'stance'; idx = 0; }
+        else { sheet = 'combo'; idx = 0; }
+      } else if (f.atkKind === 'light2') {
+        if (inStart) { sheet = 'combo'; idx = 0; }
+        else if (inLateRec) { sheet = 'stance'; idx = 1; }
+        else { sheet = 'combo'; idx = 1; }
+      } else if (f.atkKind === 'light3') {
+        if (inStart) { sheet = 'combo'; idx = 1; }
+        else if (inLateRec) { sheet = 'stance'; idx = 0; }
+        else { sheet = 'combo'; idx = 2; }
+      } else if (f.atkKind === 'heavy') {
+        if (inStart) { sheet = 'special'; idx = 0; }
+        else if (inLateRec) { sheet = 'stance'; idx = 1; }
+        else { sheet = 'combo'; idx = 3; }
+      } else if (f.atkKind === 'overhead') {
+        if (inStart) { sheet = 'move'; idx = 2; }
+        else if (inLateRec) { sheet = 'stance'; idx = 0; }
+        else { sheet = 'combo'; idx = 2; }
+      } else if (f.atkKind === 'sweep') {
+        if (inStart) { sheet = 'stance'; idx = 1; }
+        else if (inLateRec) { sheet = 'stance'; idx = 0; }
+        else { sheet = 'special'; idx = 3; }
+      } else if (f.atkKind === 'air') {
+        sheet = 'move'; idx = 3;
+      } else if (f.atkKind === 'throw') {
+        sheet = 'combo'; idx = f.atkHitResult === 'hit' ? 3 : 0;
+      } else if (f.atkKind === 'shoryuken') {
+        if (inStart) { sheet = 'special'; idx = 0; }
+        else if (f.vy > -80) { sheet = 'combo'; idx = 3; }
+        else { sheet = 'move'; idx = 2; }
+      } else if (f.atkKind === 'tatsu') {
+        if (inStart) { sheet = 'special'; idx = 0; }
+        else {
+          const spin = Math.floor(f.stateTimer * 20) % 2;
+          sheet = spin === 0 ? 'combo' : 'move';
+          idx = spin === 0 ? 2 : 3;
+        }
+      } else if (f.atkKind === 'drive_impact') {
+        sheet = 'special'; idx = inStart ? 0 : 1;
+      } else {
+        // special / ultra
+        if (inStart) { sheet = 'special'; idx = 0; }
+        else if (inLateRec) { sheet = 'stance'; idx = 0; }
+        else { sheet = 'special'; idx = 1; }
       }
-      else if (f.atkKind === 'throw') { sheet = 'combo'; idx = f.atkHitResult === 'hit' ? 3 : 0; }
-      else if (f.atkKind === 'sweep') { sheet = 'special'; idx = 3; }
-      else if (f.atkKind === 'air') { sheet = 'move'; idx = 3; }
-      else if (f.atkKind === 'special' || f.atkKind === 'ultra') {
-        const charging = f.atkKind === 'special' && f.stateTimer < (f.atkActiveStart || 0.18);
-        sheet = 'special';
-        idx = charging ? 0 : 1;
-      }
-    } else if (f.state === 'launch') {
-      sheet = 'special';
-      idx = 2;
     } else if (f.state === 'dash') {
-      sheet = 'move';
-      idx = 0;
+      sheet = 'move'; idx = Math.floor(tNow * 18) % 2;
+    } else if (f.y > 12 || f.state === 'jump') {
+      sheet = 'move'; idx = 2;
     } else if (f.state === 'walk') {
-      // Defensive walk-back uses guard sprite instead of forward-leaning sprint!
-      if (f.walkingBack) return null;
-      sheet = 'move';
-      idx = Math.floor(performance.now() * 0.011) % 2;
-    } else if (f.y > 16 || f.state === 'jump') {
-      sheet = 'move';
-      idx = 2;
+      const step = Math.floor(Math.abs(f.walkDist || 0) / 42) % 4;
+      sheet = 'walk';
+      idx = f.walkingBack ? ((3 - step + 4) % 4) : step;
+    } else {
+      sheet = 'stance'; idx = Math.floor(tNow * 3.4) % 2;
     }
-    if (!sheet) return null;
+
     const url = `assets/brawl_sheets/${fid}_${sheet}.webp?v=${SHEET_VER}`;
     const im = loadImg(url);
     if (!readyImg(im)) return null;
-    // Compensate width-constrained wide weapon poses (e.g. Joan's horizontal lance) so body stays 1:1 scale!
-    let scaleBoost = 1.0;
-    if (fid === 'joan') {
-      if (sheet === 'combo' && idx === 1) scaleBoost = 1.32;
-      else if (sheet === 'combo' && idx === 0) scaleBoost = 1.12;
-      else if (sheet === 'special' && idx === 0) scaleBoost = 1.14;
-      else if (sheet === 'special' && idx === 1) scaleBoost = 1.34;
-      else if (sheet === 'special' && idx === 3) scaleBoost = 1.24;
-    }
-    return { url, idx, frames: 4, scaleBoost, isAerial: (sheet === 'move' && idx >= 2) || (sheet === 'special' && idx === 2) };
+    const fSc = SHEET_FRAME_SCALES[fid] && SHEET_FRAME_SCALES[fid][sheet];
+    const scaleBoost = fSc ? (fSc[idx] || 1.0) : 1.0;
+    const isAerial = (sheet === 'move' && idx >= 2) || (sheet === 'special' && idx === 2);
+    return { url, idx, frames: 4, scaleBoost, isAerial, sheet };
   }
 
   function render() {
@@ -3701,10 +4052,10 @@ QF.Brawl = (() => {
     }
     ctx.restore();
 
-    // Super Saiyan / Awakened 8-Frame Looping Ki Aura flames behind fighter!
+    // Subtle looping Ki Aura flames behind fighter so sprites stay razor sharp!
     if ((f.overdriveHits > 0 || f.awakenTimer > 0 || f.bossPhase2 || (f.state === 'atk' && f.atkKind === 'special' && f.stateTimer < f.atkActiveStart)) && QF.AnimeVFX && QF.AnimeVFX.isReady('ki_aura')) {
       const auraCol = f.overdriveHits > 0 ? '#fde047' : f.color;
-      QF.AnimeVFX.drawAura(ctx, fx, fy + 10 * unitScale, baseH * 1.18, baseH * 1.38, auraCol, tNow, 0.88);
+      QF.AnimeVFX.drawAura(ctx, fx, fy + 10 * unitScale, baseH * 1.12, baseH * 1.28, auraCol, tNow, 0.36);
     }
 
     // Helper to draw either a 4-frame HD sheet slice or single 8-pose sprite
@@ -3718,19 +4069,21 @@ QF.Brawl = (() => {
       }
     };
 
-    // Afterimage trails
+    // Crisp subtle afterimage trails (exact scale & ground baseline match!)
     for (const gh of f.afterimages) {
       const gSpec = gh.spec || null;
       const gim = gSpec ? loadImg(gSpec.url) : getSpriteForFighter(f, gh.pose);
       if (!readyImg(gim)) continue;
-      const a = (1 - gh.life / gh.max) * 0.42;
-      const ratio = gSpec ? 1.0 : (gim.naturalWidth / gim.naturalHeight);
-      const dw = baseH * ratio;
+      const a = (1 - gh.life / gh.max) * 0.24;
+      const gDrawH = gSpec ? baseH * 1.18 * (gh.scaleBoost || gSpec.scaleBoost || 1.0) : baseH;
+      const gRatio = gSpec ? 1.0 : (gim.naturalWidth / gim.naturalHeight);
+      const dw = gDrawH * gRatio;
+      const gFootOff = (gSpec && !gSpec.isAerial) ? (gDrawH * SHEET_PAD_B_RATIO) : 0;
       ctx.save();
-      ctx.translate(toScreenX(gh.x), toScreenY(gh.y));
+      ctx.translate(toScreenX(gh.x), toScreenY(gh.y) + gFootOff);
       ctx.scale(gh.facing * gh.scaleX, gh.scaleY);
       ctx.globalAlpha = a;
-      drawUnitImg(gim, gSpec, dw, baseH);
+      drawUnitImg(gim, gSpec, dw, gDrawH);
       ctx.restore();
     }
 
@@ -3761,56 +4114,38 @@ QF.Brawl = (() => {
     const ratio = spec ? 1.0 : (im.naturalWidth / im.naturalHeight);
     const dw = drawH * ratio;
     const isBackWalk = f.state === 'walk' && f.walkingBack;
-    // Synced kinetic stride bounce even on 20F HD sheets so running glides smoothly with weight!
-    const hdStrideBob = (f.y <= 2 && spec && f.state === 'walk')
-      ? -Math.abs(Math.sin(f.walkPhase || f.bobPhase)) * 7.5 * unitScale
-      : 0;
+    // Pixel-locked foot baseline offset for unified HD sheets (GROUND_Y = 508 / 512)
+    const footOffY = (spec && !spec.isAerial) ? (drawH * SHEET_PAD_B_RATIO) : 0;
     const bob = (f.y <= 2 && !spec)
       ? (isBackWalk ? -Math.abs(Math.sin(f.bobPhase * 0.95)) * 4.5 : Math.sin(f.bobPhase) * (f.state === 'walk' ? 6.5 : 2.5)) * unitScale
-      : hdStrideBob;
+      : 0;
     const strideLean = (!spec && f.state === 'walk')
       ? (isBackWalk ? -f.facing * 0.055 : f.facing * (0.09 + Math.sin(f.bobPhase) * 0.04))
-      : (spec && f.state === 'walk' ? f.facing * 0.045 : 0);
+      : 0;
 
-    // 3-Phase ArcSys Attack Choreography (Startup Coil-Back -> Active Snap-Lunge -> Recovery Settle)!
-    let atkOffX = 0, atkSx = 1, atkSy = 1, atkRot = 0;
+    // Crisp Street Fighter foot-planted micro-step (NO rubbery squash/stretch or rotation!)
+    let atkOffX = 0;
     if (f.state === 'atk' && f.atkKind !== 'drive_impact' && f.atkKind !== 'ultra') {
-      const a0 = Math.max(0.04, f.atkActiveStart || 0.07);
-      const a1 = Math.max(a0 + 0.04, f.atkActiveEnd || 0.16);
-      const dur = Math.max(a1 + 0.06, f.atkDuration || 0.30);
-      if (f.stateTimer < a0) {
-        const t = f.stateTimer / a0;
-        atkOffX = -f.facing * 14 * t * unitScale;
-        atkSx = 1 - 0.10 * t;
-        atkSy = 1 + 0.08 * t;
-        atkRot = -f.facing * 0.08 * t;
-      } else if (f.stateTimer <= a1) {
-        const isBig = f.atkKind === 'heavy' || f.atkKind === 'light3' || f.atkKind === 'special';
-        atkOffX = f.facing * (isBig ? 28 : 20) * unitScale;
-        atkSx = isBig ? 1.18 : 1.12;
-        atkSy = isBig ? 0.90 : 0.94;
-        atkRot = f.facing * (isBig ? 0.07 : 0.04);
-      } else {
-        const recPct = clamp(1 - (f.stateTimer - a1) / Math.max(0.05, dur - a1), 0, 1);
-        atkOffX = f.facing * 18 * recPct * unitScale;
-        atkSx = 1 + 0.06 * recPct;
-        atkSy = 1 - 0.04 * recPct;
-        atkRot = f.facing * 0.04 * recPct;
+      const a0 = f.atkActiveStart || 0.06;
+      const a1 = f.atkActiveEnd || 0.16;
+      if (f.stateTimer >= a0 && f.stateTimer <= a1) {
+        const isBig = f.atkKind === 'heavy' || f.atkKind === 'light3' || f.atkKind === 'special' || f.atkKind === 'overhead';
+        atkOffX = f.facing * (isBig ? 9 : 5) * unitScale;
       }
     }
 
-    // Violent victim vibration during hitstop freeze frames!
+    // Sharp victim vibration during hitstop freeze frames!
     const freezeVibe = (state.hitStop > 0 && state.hitStopTarget === f.side)
-      ? Math.sin(performance.now() * 0.58) * 10 * unitScale
+      ? Math.sin(performance.now() * 0.58) * 7 * unitScale
       : 0;
-    const vibeX = (f.hitFlash > 0 ? (Math.random() - 0.5) * 9 : 0) + freezeVibe;
+    const vibeX = (f.hitFlash > 0 ? (Math.random() - 0.5) * 6 : 0) + freezeVibe;
 
     ctx.save();
-    ctx.translate(fx + vibeX + atkOffX, fy + bob);
+    ctx.translate(fx + vibeX + atkOffX, fy + bob + footOffY);
     const bossFlip = f.isBoss ? (pose === 'attack' ? (f.bossDef.attackFlip || 1) : (f.bossDef.idleFlip || 1)) : 1;
     const faceSign = f.facing * bossFlip;
-    ctx.scale(faceSign * f.scaleX * atkSx, f.scaleY * atkSy);
-    ctx.rotate(f.rot + strideLean + atkRot);
+    ctx.scale(faceSign * f.scaleX, f.scaleY);
+    ctx.rotate(f.rot + strideLean);
     if (f.state === 'ko') ctx.rotate(-0.95);
     drawUnitImg(im, spec, dw, drawH);
 
@@ -3847,8 +4182,7 @@ QF.Brawl = (() => {
       });
     }
 
-    // Dizzy / Stagger indicator
-    // Dizzy / Stagger / SF6 Crimson Drive Impact Telegraph / Punishable Recovery cues
+    // SF6 Crimson Drive Impact Telegraph (only telegraph ring shown — keeps normals clean!)
     if (f.state === 'atk' && f.atkKind === 'drive_impact' && f.stateTimer < f.atkActiveStart) {
       const pct = clamp(f.stateTimer / Math.max(0.05, f.atkActiveStart), 0, 1);
       ctx.save();
@@ -3863,26 +4197,7 @@ QF.Brawl = (() => {
       ctx.fillStyle = '#fef08a';
       ctx.font = `900 ${Math.round(13 * unitScale)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText('🛡 COUNTER-PARRY!', fx, fy - baseH - 18);
-      ctx.restore();
-    } else if (f.state === 'atk' && f.stateTimer < f.atkActiveStart && (f.atkKind === 'heavy' || f.atkKind === 'special')) {
-      const pct = clamp(f.stateTimer / Math.max(0.05, f.atkActiveStart), 0, 1);
-      ctx.save();
-      ctx.strokeStyle = f.atkKind === 'heavy' ? '#fb923c' : '#c084fc';
-      ctx.globalAlpha = 0.72 * (1 - pct * 0.4);
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(fx + f.facing * 18 * unitScale, fy - baseH * 0.56, (28 + (1 - pct) * 34) * unitScale, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    } else if (f.state === 'atk' && f.stateTimer > f.atkActiveEnd && (f.atkKind === 'heavy' || f.atkKind === 'sweep' || f.atkKind === 'special' || f.atkKind === 'throw' || f.atkKind === 'light3')) {
-      ctx.save();
-      ctx.globalAlpha = 0.28 + Math.sin(tNow * 32) * 0.14;
-      ctx.strokeStyle = '#fb923c';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.ellipse(fx, fy - 4, 62 * unitScale, 15 * unitScale, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.fillText('COUNTER-PARRY!', fx, fy - baseH - 18);
       ctx.restore();
     }
 
@@ -3928,9 +4243,37 @@ QF.Brawl = (() => {
     });
   }
 
+  function syncComboGuideDom() {
+    const card = document.getElementById('brawlComboGuide');
+    const toggle = document.getElementById('brawlComboToggle');
+    if (!state || !card) return;
+    const open = Boolean(state.comboGuideOpen);
+    card.classList.toggle('collapsed', !open);
+    card.classList.toggle('in-dojo', state.mode === 'dojo');
+    if (toggle) toggle.textContent = open ? 'HIDE' : 'COMBOS';
+    if (!open) return;
+    const p0 = state.fighters[0];
+    const r = COMBO_ROUTES[p0.activeRouteIdx % COMBO_ROUTES.length] || COMBO_ROUTES[0];
+    const prog = getRouteProgress(p0.comboChain, r);
+    const done = p0.comboMasterFlash > 0 && p0.lastRouteCompleted === r.name;
+    card.classList.toggle('done', done);
+    const nameEl = document.getElementById('bcgName');
+    if (nameEl) nameEl.textContent = `${p0.activeRouteIdx + 1}/${COMBO_ROUTES.length} ${r.name}`;
+    const stepsEl = document.getElementById('bcgSteps');
+    if (stepsEl) {
+      const keys = state.mode === 'local2p' ? r.keys2p : r.keys1p;
+      stepsEl.innerHTML = r.labels.map((lbl, idx) => {
+        const cls = done || idx < prog ? 'bcg-step hit' : (idx === prog ? 'bcg-step next' : 'bcg-step');
+        return `<span class="${cls}"><kbd>${escapeHtml(keys[idx])}</kbd><small>${escapeHtml(lbl)}</small></span>`;
+      }).join('<i class="bcg-arr">›</i>');
+    }
+    const rewardEl = document.getElementById('bcgReward');
+    if (rewardEl) rewardEl.textContent = done ? `COMPLETE! +${r.bonusEx}% EX` : `REWARD: +${r.bonusEx}% EX • +${r.bonusDmg} DMG`;
+  }
+
   function syncHudDom(forceGrammar) {
     if (!state) return;
-    if (forceGrammar) syncGrammarDom();
+    if (forceGrammar) { syncGrammarDom(); syncComboGuideDom(); }
     const p0 = state.fighters[0];
     const p1 = state.fighters[1];
 
@@ -4049,6 +4392,12 @@ QF.Brawl = (() => {
     BOSS_SPECS,
     HD_ACTION_FIGHTERS,
     ATTACK_DEFS,
+    COMBO_ROUTES,
+    SHEET_FRAME_SCALES,
+    getDirectionalIntent,
+    tryJump,
+    cycleComboRoute,
+    toggleComboGuide,
     startAttack,
     startThrow,
     startVanish,
