@@ -175,8 +175,49 @@ QF.Brawl = (() => {
   let controlsBound = false;
   let keyHeld = {};
   let touchInput = { left: false, right: false, block: false, jump: false, stickX: 0 };
+  const padInput = [
+    { left: false, right: false, block: false },
+    { left: false, right: false, block: false }
+  ];
+  const activeHoldPointers = new Map();
   let activeStickPointer = null;
   let stickOrigin = { x: 0, y: 0 };
+
+  function isTwoPlayerMode(m) {
+    const md = m != null ? m : (state && state.mode);
+    return md === 'local2p' || md === 'smartboard2p' || md === 'tvpad2p';
+  }
+
+  function clearAllPadInputs() {
+    padInput[0].left = padInput[0].right = padInput[0].block = false;
+    padInput[1].left = padInput[1].right = padInput[1].block = false;
+    activeHoldPointers.forEach(entry => {
+      if (entry && entry.el) entry.el.classList.remove('pressed');
+    });
+    activeHoldPointers.clear();
+  }
+
+  function recomputePadHolds() {
+    padInput[0].left = padInput[0].right = padInput[0].block = false;
+    padInput[1].left = padInput[1].right = padInput[1].block = false;
+    activeHoldPointers.forEach(entry => {
+      if (entry && padInput[entry.side] && entry.key in padInput[entry.side]) {
+        padInput[entry.side][entry.key] = true;
+      }
+    });
+  }
+
+  function tryDoubleTapDash(f, dir) {
+    if (!f) return;
+    const now = performance.now();
+    if (f.lastTapDir === dir && (now - f.lastTapAt) < 260) {
+      f.lastTapDir = 0;
+      startDash(f, dir);
+    } else {
+      f.lastTapDir = dir;
+      f.lastTapAt = now;
+    }
+  }
 
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function rand(lo, hi) { return lo + Math.random() * (hi - lo); }
@@ -537,7 +578,7 @@ QF.Brawl = (() => {
       throwCount: 0,
       techCount: 0,
       comboMasterCount: 0,
-      comboGuideOpen: !(mode === 'local2p' || (window.innerWidth <= 560 && window.innerHeight > window.innerWidth)),
+      comboGuideOpen: !(isTwoPlayerMode(mode) || (window.innerWidth <= 560 && window.innerHeight > window.innerWidth)),
       grammarCorrect: 0,
       grammarTotal: 0,
       roundGrammarCorrect: 0,
@@ -554,17 +595,27 @@ QF.Brawl = (() => {
       koBanner: null,
       rewardSent: false,
       winnerSide: -1,
-      lastTickSec: 0
+      lastTickSec: 0,
+      tvP2Ai: Boolean(opts.tvP2Ai),
+      tvLastSyncAt: 0,
+      tvCode: opts.tvCode || ''
     };
 
     keyHeld = {};
     touchInput = { left: false, right: false, block: false, jump: false, stickX: 0 };
+    clearAllPadInputs();
     state.curPrompt = buildBrawlPrompt();
 
     hideAllOverlays();
     if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('brawl');
     const brawlSec = document.getElementById('brawl');
-    if (brawlSec) brawlSec.classList.toggle('mode-2p', mode === 'local2p');
+    if (brawlSec) {
+      brawlSec.classList.toggle('mode-2p', mode === 'local2p');
+      brawlSec.classList.toggle('mode-board2p', mode === 'smartboard2p');
+      brawlSec.classList.toggle('mode-tvpad', mode === 'tvpad2p');
+    }
+    const tvBadge = document.getElementById('tvPadCodeBadge');
+    if (tvBadge) tvBadge.style.display = mode === 'tvpad2p' ? '' : 'none';
     const kh = document.getElementById('brawlKeyHint');
     if (kh) {
       kh.classList.toggle('is-2p', mode === 'local2p');
@@ -591,23 +642,136 @@ QF.Brawl = (() => {
       isBoss ? bossDef.color : '#fde047',
       1.35
     );
+    if (mode === 'tvpad2p' && opts.openPairOverlay) {
+      state.phase = 'intro';
+      state.phaseTimer = 9999; // Hold until TV host clicks START TV FIGHT!
+      document.getElementById('brawlTvPairOv')?.classList.add('show');
+    }
     bindControls();
     syncHudDom(true);
-    if (QF.Audio && QF.Audio.announce) {
+    if (QF.Audio && QF.Audio.announce && !opts.openPairOverlay) {
       QF.Audio.announce(isBoss ? `${bossDef.name}! Fight!` : `Round one! Fight!`);
     }
   }
 
+  function startTvFight(p2HasPhone) {
+    if (!state || state.mode !== 'tvpad2p') return;
+    state.tvP2Ai = !p2HasPhone;
+    document.getElementById('brawlTvPairOv')?.classList.remove('show');
+    state.phase = 'intro';
+    state.phaseTimer = 1.25;
+    showAnnouncer('ROUND 1', p2HasPhone ? 'PHONE VS PHONE!' : 'PHONE VS AI RIVAL!', '#fde047', 1.25);
+    if (QF.Audio && QF.Audio.announce) QF.Audio.announce('Round one! Fight!');
+    pushTvStateToPads(true);
+  }
+
+  function setTvP2Connected(hasPhone) {
+    if (!state || state.mode !== 'tvpad2p') return;
+    state.tvP2Ai = !hasPhone;
+  }
+
+  function setTvFighter(side, fighterId) {
+    if (!state || state.mode !== 'tvpad2p') return;
+    const s = side === 1 ? 1 : 0;
+    if (!HD_ACTION_FIGHTERS.has(fighterId)) return;
+    const fDef = findFighter(fighterId);
+    if (!fDef) return;
+    const oldX = state.fighters[s].x;
+    state.fighters[s] = makeFighterObj(s, fDef, oldX, { startEx: 35 });
+    if (s === 0 && QF.Stage3D && QF.Stage3D.setWorld) QF.Stage3D.setWorld(fighterId);
+    syncHudDom(true);
+    pushTvStateToPads(true);
+  }
+
+  function applyRemotePadInput(msg) {
+    if (!state || state.mode !== 'tvpad2p' || !msg) return;
+    const side = msg.side === 1 ? 1 : 0;
+    const f = state.fighters[side];
+    if (!f) return;
+    if (msg.kind === 'fighter' && msg.fid) {
+      setTvFighter(side, msg.fid);
+      return;
+    }
+    if (msg.kind === 'release_all') {
+      padInput[side].left = padInput[side].right = padInput[side].block = false;
+      return;
+    }
+    if (msg.kind === 'hold' && (msg.act === 'left' || msg.act === 'right' || msg.act === 'block')) {
+      padInput[side][msg.act] = Boolean(msg.on);
+      if (msg.on && state.phase === 'fight') {
+        if (msg.act === 'block') f.parryWindow = 0.18;
+        else if (msg.act === 'left') tryDoubleTapDash(f, -1);
+        else if (msg.act === 'right') tryDoubleTapDash(f, 1);
+      }
+      return;
+    }
+    if (msg.kind === 'quiz' && msg.idx >= 0) {
+      if (state.phase === 'clash_prompt') triggerClashAnswer(msg.idx, side);
+      else if (state.phase === 'ultra_prompt' && state.ultraState && state.ultraState.side === side) triggerUltraAnswer(msg.idx);
+      else if (state.phase === 'burst_prompt' && state.burstState && state.burstState.side === side) triggerBurstAnswer(msg.idx);
+      else if (state.phase === 'fight') triggerGrammarAnswer(side, msg.idx);
+      pushTvStateToPads(true);
+      return;
+    }
+    if (msg.kind === 'rematch' && state.phase === 'match_end') {
+      retry();
+      return;
+    }
+    if (msg.kind === 'tap' && state.phase === 'fight') {
+      if (msg.act === 'jump') tryJump(f);
+      else if (msg.act === 'dash') startDash(f, padInput[side].left ? -1 : padInput[side].right ? 1 : f.facing);
+      else if (msg.act === 'power') triggerSmartPower(side);
+      else if (msg.act === 'light' || msg.act === 'heavy' || msg.act === 'special') startAttack(f, msg.act);
+    }
+  }
+
+  function pushTvStateToPads(force = false) {
+    if (!state || state.mode !== 'tvpad2p' || !QF.Net || !QF.Net.sendPadTvState) return;
+    const now = performance.now();
+    if (!force && (now - (state.tvLastSyncAt || 0)) < 180) return;
+    state.tvLastSyncAt = now;
+    const p0 = state.fighters[0], p1 = state.fighters[1];
+    let qte = null;
+    if (state.phase === 'clash_prompt' && state.clashState) {
+      qte = { kind: 'CLASH', side: -1, prompt: state.clashState.prompt.prompt, choices: state.clashState.prompt.choices };
+    } else if (state.phase === 'ultra_prompt' && state.ultraState) {
+      qte = { kind: 'ULTRA', side: state.ultraState.side, prompt: state.ultraState.prompt.prompt, choices: state.ultraState.prompt.choices };
+    } else if (state.phase === 'burst_prompt' && state.burstState) {
+      qte = { kind: 'BURST', side: state.burstState.side, prompt: state.burstState.prompt.prompt, choices: state.burstState.prompt.choices };
+    }
+    QF.Net.sendPadTvState({
+      phase: state.phase,
+      hp: [Math.round((p0.hp / p0.maxHp) * 100), Math.round((p1.hp / p1.maxHp) * 100)],
+      ex: [Math.round(p0.ex), Math.round(p1.ex)],
+      names: [p0.name, p1.name],
+      fighters: [p0.fighter.id, p1.fighter.id],
+      canPower: [
+        p0.ex >= 100 || (!p0.burstUsed && (p0.hitsTakenCombo >= 4 || p0.hp <= p0.maxHp * 0.35)),
+        p1.ex >= 100 || (!p1.burstUsed && (p1.hitsTakenCombo >= 4 || p1.hp <= p1.maxHp * 0.35))
+      ],
+      prompt: state.curPrompt ? { prompt: state.curPrompt.prompt, choices: state.curPrompt.choices } : null,
+      qte,
+      winnerSide: state.winnerSide
+    });
+  }
+
   function stop() {
+    if (state && state.mode === 'tvpad2p' && QF.Net && QF.Net.closePadSession) {
+      QF.Net.closePadSession();
+    }
     state = null;
     keyHeld = {};
     touchInput = { left: false, right: false, block: false, jump: false, stickX: 0 };
+    clearAllPadInputs();
     if (QF.AnimeVFX) QF.AnimeVFX.clear();
+    const tvBadge = document.getElementById('tvPadCodeBadge');
+    if (tvBadge) tvBadge.style.display = 'none';
+    document.getElementById('brawlTvPairOv')?.classList.remove('show');
     hideAllOverlays();
   }
 
   function hideAllOverlays() {
-    ['brawlUltraOv', 'brawlPerkOv', 'brawlPauseOv', 'brawlResultOv', 'brawlRuleToast'].forEach(id => {
+    ['brawlUltraOv', 'brawlPerkOv', 'brawlPauseOv', 'brawlResultOv', 'brawlRuleToast', 'brawlTvPairOv'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.remove('show');
     });
@@ -1144,8 +1308,8 @@ QF.Brawl = (() => {
     state.clashState = {
       reason,
       prompt: promptObj,
-      timeLeft: state.mode === 'local2p' ? 4.2 : 3.2,
-      maxTime: state.mode === 'local2p' ? 4.2 : 3.2,
+      timeLeft: isTwoPlayerMode() ? 4.2 : 3.2,
+      maxTime: isTwoPlayerMode() ? 4.2 : 3.2,
       elapsed: 0,
       lock: [0, 0]
     };
@@ -1157,12 +1321,13 @@ QF.Brawl = (() => {
   function triggerClashAnswer(choiceIdx, answerSide = 0) {
     if (!state || state.phase !== 'clash_prompt' || !state.clashState) return;
     const cs = state.clashState;
-    const side = (state.mode === 'local2p' && answerSide === 1) ? 1 : 0;
+    const is2p = isTwoPlayerMode();
+    const side = (is2p && answerSide === 1) ? 1 : 0;
     if (choiceIdx >= 0 && cs.lock && cs.lock[side] > 0) return;
 
     const isCorrect = Number(choiceIdx) === cs.prompt.answer;
     // In 2P head-to-head Clash race, a wrong answer locks that player briefly so rival can steal!
-    if (state.mode === 'local2p' && choiceIdx >= 0 && !isCorrect) {
+    if (is2p && choiceIdx >= 0 && !isCorrect) {
       cs.lock[side] = 0.65;
       const opp = state.fighters[1 - side];
       const self = state.fighters[side];
@@ -1181,7 +1346,7 @@ QF.Brawl = (() => {
 
     const winner = isCorrect ? state.fighters[side] : state.fighters[1];
     const loser = isCorrect ? state.fighters[1 - side] : state.fighters[0];
-    if (side === 0 || state.mode !== 'local2p') recordGrammarStat(isCorrect, cs.prompt, choiceIdx);
+    if (side === 0 || !is2p) recordGrammarStat(isCorrect, cs.prompt, choiceIdx);
     state.clashState = null;
     state.phase = 'fight';
     state.timeScale = 1;
@@ -1204,7 +1369,7 @@ QF.Brawl = (() => {
       state.impactX = midX;
       state.impactY = 105;
       spawnExplosionVfx(loser.x, loser.y + 100, 340, true);
-      showAnnouncer(state.mode === 'local2p' ? `⚡ P${winner.side + 1} WINS CLASH!` : '⚡ CLASH WON!', '30 DMG • +35% EX • +2 DRIVE!', '#fde047', 1.3);
+      showAnnouncer(isTwoPlayerMode() ? `⚡ P${winner.side + 1} WINS CLASH!` : '⚡ CLASH WON!', '30 DMG • +35% EX • +2 DRIVE!', '#fde047', 1.3);
       if (winner.side === 0) { addStyle(55); state.totalScore += 360; }
       applyHit(winner, loser, 30, { kind: 'clash', unblockable: true, launch: 620, push: 860, armorDmg: 55, label: '⚡ CLASH BREAK!' });
     } else {
@@ -1238,7 +1403,7 @@ QF.Brawl = (() => {
     if (!state || state.paused || state.phase !== 'fight') return;
     const f = state.fighters[side];
     if (f.ex < 100 || f.state === 'ko' || f.state === 'hitstun' || f.state === 'launch') return;
-    if (side === 1 && state.mode !== 'local2p') return;
+    if (side === 1 && !isTwoPlayerMode()) return;
     f.ex = 0;
     f.state = 'ultra';
     f.stateTimer = 0.25;
@@ -1292,15 +1457,22 @@ QF.Brawl = (() => {
     const skinUrl = (!fighter.isBoss && QF.Characters && QF.Characters.getSpriteUrl)
       ? QF.Characters.getSpriteUrl(fighter.fighter.id, (isUltra || isClash) ? 'super' : 'guard', true, fighter.skinId)
       : '';
-    const is2p = state.mode === 'local2p';
+    const is2p = isTwoPlayerMode();
+    const isBoard2p = state.mode === 'smartboard2p';
     const isP2Owned = is2p && fighter.side === 1 && !isClash;
     const tagText = isClash
-      ? (is2p ? `⚡ 2P CLASH RACE! — P1 (1/2/3) vs P2 (8/9/0)!` : `⚡ DRAGON BALL CLASH! — POWER STRUGGLE!`)
+      ? (isBoard2p ? `⚡ 2P CLASH RACE! — SLAP YOUR SIDE!` : (is2p ? `⚡ 2P CLASH RACE! — P1 (1/2/3) vs P2 (8/9/0)!` : `⚡ DRAGON BALL CLASH! — POWER STRUGGLE!`))
       : (isUltra ? `🔥 ${escapeHtml(fighter.name)} — DRIVE ULTRA ART!` : `💥 GRAMMAR BURST — ESCAPE COMBO!`);
     const subText = isClash
       ? (is2p ? 'First correct answer blasts your rival across the stage (30 DMG)!' : `Nail the grammar fix in 3.2s to BLAST your rival (30 DMG • +35% EX • +2 Drive)!`)
       : (isUltra ? 'Answer under 1.8s for ★★★ PERFECT ULTRA (2.2× DMG)!' : 'Nail the fix to blast opponent back & heal +15% HP!');
     const kLbl = idx => (isClash && is2p) ? `${idx + 1}/${idx === 2 ? 0 : idx + 8}` : (isP2Owned ? String(idx === 2 ? 0 : idx + 8) : String(idx + 1));
+    const choicesHtml = (isClash && isBoard2p)
+      ? `<div class="bu-clash-split">
+          <div class="bu-col p1"><span class="bu-col-tag">🔵 P1 TAP</span>${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn p1" data-idx="${idx}" data-side="0"><span>${escapeHtml(c)}</span></button>`).join('')}</div>
+          <div class="bu-col p2"><span class="bu-col-tag">🔴 P2 TAP</span>${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn p2" data-idx="${idx}" data-side="1"><span>${escapeHtml(c)}</span></button>`).join('')}</div>
+        </div>`
+      : `<div class="bu-choices">${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn" data-idx="${idx}" data-side="${isP2Owned ? 1 : 0}"><kbd>${kLbl(idx)}</kbd><span>${escapeHtml(c)}</span></button>`).join('')}</div>`;
     ov.innerHTML = `
       <div class="bu-speedlines" aria-hidden="true"></div>
       <div class="bu-cutin">
@@ -1310,9 +1482,7 @@ QF.Brawl = (() => {
           <div class="bu-sub">${subText}</div>
           <div class="bu-timer"><i id="buTimerFill"></i></div>
           <div class="bu-prompt">${escapeHtml(promptObj.prompt)}</div>
-          <div class="bu-choices">
-            ${promptObj.choices.map((c, idx) => `<button type="button" class="bu-btn" data-idx="${idx}"><kbd>${kLbl(idx)}</kbd><span>${escapeHtml(c)}</span></button>`).join('')}
-          </div>
+          ${choicesHtml}
         </div>
       </div>
     `;
@@ -1320,8 +1490,9 @@ QF.Brawl = (() => {
       btn.addEventListener('pointerdown', ev => {
         ev.preventDefault();
         const idx = Number(btn.dataset.idx);
+        const s = Number(btn.dataset.side) || 0;
         if (kind === 'ULTRA') triggerUltraAnswer(idx);
-        else if (kind === 'CLASH') triggerClashAnswer(idx);
+        else if (kind === 'CLASH') triggerClashAnswer(idx, s);
         else triggerBurstAnswer(idx);
       });
     });
@@ -1507,6 +1678,7 @@ QF.Brawl = (() => {
   function startNextRound() {
     if (!state) return;
     hideAllOverlays();
+    clearAllPadInputs();
     state.round += 1;
     state.timer = state.mode === 'dojo' ? 999 : ROUND_SEC;
     state.projectiles = [];
@@ -1589,16 +1761,17 @@ QF.Brawl = (() => {
 
   function getDirectionalIntent(f) {
     if (!state || !f) return { fwd: false, back: false, down: false };
-    const is2p = state.mode === 'local2p';
+    const is2p = isTwoPlayerMode();
+    const pIn = padInput[f.side] || { left: false, right: false, block: false };
     const left = f.side === 0
-      ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft']))
-      : (keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
+      ? (touchInput.left || pIn.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft']))
+      : (pIn.left || keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
     const right = f.side === 0
-      ? (touchInput.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight']))
-      : (keyHeld['KeyL'] || keyHeld['ArrowRight']);
+      ? (touchInput.right || pIn.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight']))
+      : (pIn.right || keyHeld['KeyL'] || keyHeld['ArrowRight']);
     const down = f.side === 0
-      ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
-      : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
+      ? (touchInput.block || pIn.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
+      : (pIn.block || keyHeld['KeyK'] || keyHeld['ArrowDown']);
     const moveDir = (right ? 1 : 0) - (left ? 1 : 0);
     return {
       fwd: moveDir * f.facing > 0,
@@ -2802,6 +2975,59 @@ QF.Brawl = (() => {
     bindClick('brawlCmbPrev', () => cycleComboRoute(-1));
     bindClick('brawlCmbNext', () => cycleComboRoute(1));
     bindClick('brawlComboToggle', () => toggleComboGuide());
+
+    // Smartboard 2P Multi-Pointer Big-Button Arcade Pads
+    const boardPads = document.getElementById('brawlBoardPads');
+    if (boardPads) {
+      boardPads.querySelectorAll('[data-hold]').forEach(btn => {
+        const side = Number(btn.dataset.side) || 0;
+        const key = btn.dataset.hold;
+        const onDown = ev => {
+          ev.preventDefault();
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
+          activeHoldPointers.set(ev.pointerId, { side, key, el: btn });
+          btn.classList.add('pressed');
+          recomputePadHolds();
+          if (state && state.phase === 'fight' && state.fighters[side]) {
+            const f = state.fighters[side];
+            if (key === 'block') f.parryWindow = 0.18;
+            else if (key === 'left') tryDoubleTapDash(f, -1);
+            else if (key === 'right') tryDoubleTapDash(f, 1);
+          }
+        };
+        const onUp = ev => {
+          if (activeHoldPointers.has(ev.pointerId)) {
+            const entry = activeHoldPointers.get(ev.pointerId);
+            if (entry && entry.el) entry.el.classList.remove('pressed');
+            activeHoldPointers.delete(ev.pointerId);
+            recomputePadHolds();
+          } else {
+            btn.classList.remove('pressed');
+          }
+        };
+        btn.addEventListener('pointerdown', onDown);
+        btn.addEventListener('pointerup', onUp);
+        btn.addEventListener('pointercancel', onUp);
+        btn.addEventListener('lostpointercapture', onUp);
+      });
+      boardPads.querySelectorAll('[data-tap]').forEach(btn => {
+        const side = Number(btn.dataset.side) || 0;
+        const act = btn.dataset.tap;
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          btn.classList.add('pressed');
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          if (state && state.phase === 'fight' && state.fighters[side]) {
+            const f = state.fighters[side];
+            if (act === 'jump') tryJump(f);
+            else if (act === 'power') triggerSmartPower(side);
+            else if (act === 'light' || act === 'heavy' || act === 'special') startAttack(f, act);
+          }
+          setTimeout(() => btn.classList.remove('pressed'), 110);
+        });
+      });
+    }
   }
 
   function updateStick(cx, cy, knob) {
@@ -2952,7 +3178,7 @@ QF.Brawl = (() => {
     const p0 = state.fighters[0];
     const p1 = state.fighters[1];
     applyPlayerInput(p0, 0, sDt);
-    if (state.mode === 'local2p') {
+    if (isTwoPlayerMode() && !(state.mode === 'tvpad2p' && state.tvP2Ai)) {
       applyPlayerInput(p1, 1, sDt);
     } else if (p1.isBoss) {
       updateBossAi(p1, p0, sDt);
@@ -3072,10 +3298,17 @@ QF.Brawl = (() => {
       return;
     }
     if (f.state === 'hitstun' || f.state === 'launch' || f.state === 'dizzy' || f.state === 'ko' || f.state === 'atk' || f.state === 'dash') return;
-    const is2p = state.mode === 'local2p';
-    const left = side === 0 ? (touchInput.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) : (keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
-    const right = side === 0 ? (touchInput.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) : (keyHeld['KeyL'] || keyHeld['ArrowRight']);
-    const blk = side === 0 ? (touchInput.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown'])) : (keyHeld['KeyK'] || keyHeld['ArrowDown']);
+    const is2p = isTwoPlayerMode();
+    const pIn = padInput[side] || { left: false, right: false, block: false };
+    const left = side === 0
+      ? (touchInput.left || pIn.left || keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft']))
+      : (pIn.left || keyHeld['KeyJ'] || keyHeld['ArrowLeft']);
+    const right = side === 0
+      ? (touchInput.right || pIn.right || keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight']))
+      : (pIn.right || keyHeld['KeyL'] || keyHeld['ArrowRight']);
+    const blk = side === 0
+      ? (touchInput.block || pIn.block || keyHeld['KeyS'] || (!is2p && keyHeld['ArrowDown']))
+      : (pIn.block || keyHeld['KeyK'] || keyHeld['ArrowDown']);
 
     if (blk && f.y <= 2) {
       f.state = 'block';
@@ -3302,7 +3535,7 @@ QF.Brawl = (() => {
             });
           }
           // Check Grammar Rune punch (BOTH P1 & P2 in 2P mode!)
-          if (state.grammarRune && (f.side === 0 || state.mode === 'local2p')) {
+          if (state.grammarRune && (f.side === 0 || isTwoPlayerMode())) {
             const r = state.grammarRune;
             const rx = f.x + f.facing * 92;
             const ry = f.y + 92;
@@ -3352,7 +3585,7 @@ QF.Brawl = (() => {
     }
 
     // Touching Grammar Rune with dash/jump also collects it (BOTH P1 & P2 in 2P!)
-    if (state.grammarRune && (f.side === 0 || state.mode === 'local2p') && (f.state === 'dash' || f.y > 30)) {
+    if (state.grammarRune && (f.side === 0 || isTwoPlayerMode()) && (f.state === 'dash' || f.y > 30)) {
       const r = state.grammarRune;
       if (Math.hypot(f.x - r.x, (f.y + 85) - r.y) < 82) {
         state.grammarRune = null;
@@ -3623,9 +3856,9 @@ QF.Brawl = (() => {
     const canNext = state.mode === 'ladder' && won && (state.ladderStage + 1) < state.ladderTotal;
     const ov = document.getElementById('brawlResultOv');
     if (ov) {
-      if (state.mode === 'local2p') {
+      if (isTwoPlayerMode()) {
         document.getElementById('brResTitle').textContent = `🏆 PLAYER ${winSide + 1} (${state.fighters[winSide].name}) WINS!`;
-        document.getElementById('brResSub').textContent = 'Best-of-3 Keyboard Duel Complete!';
+        document.getElementById('brResSub').textContent = state.mode === 'smartboard2p' ? 'Best-of-3 Smartboard Duel Complete!' : 'Best-of-3 2-Player Duel Complete!';
       } else {
         document.getElementById('brResTitle').textContent = won
           ? (p1.isBoss ? '👑 BOSS VANQUISHED!' : '🏆 VICTORY!')
@@ -3768,7 +4001,7 @@ QF.Brawl = (() => {
 
     const isLandPhone = w > h && h <= 460;
     const isPortPhone = h > w && w <= 560;
-    const floorScreenY = isPortPhone ? h * 0.62 : (isLandPhone ? h * 0.87 : h * 0.88);
+    const floorScreenY = isPortPhone ? h * 0.62 : (state.mode === 'smartboard2p' ? h * 0.72 : (isLandPhone ? h * 0.87 : h * 0.88));
     const unitScale = clamp(Math.min(w / 1080, h / 620), 0.56, 1.18) * state.camZoom;
 
     const sx = (Math.random() - 0.5) * state.camShake * 2 + state.camKickX;
@@ -4221,12 +4454,20 @@ QF.Brawl = (() => {
     if (pEl) pEl.textContent = p.prompt;
     const row = document.getElementById('bgChoices');
     if (!row) return;
-    const is2p = state.mode === 'local2p';
+    const is2p = isTwoPlayerMode();
+    const isBoard2p = state.mode === 'smartboard2p';
     row.innerHTML = p.choices.map((c, idx) => {
       let cls = 'bg-pill';
       if (fb) {
         if (idx === fb.ans) cls += ' ok';
         else if (idx === fb.idx && !fb.ok) cls += ' bad';
+      }
+      if (isBoard2p) {
+        return `<div class="${cls} split-2p" data-bidx="${idx}">
+          <button type="button" class="bg-side-btn p1" data-side="0" data-bidx="${idx}">P1</button>
+          <span class="bg-split-txt" data-bidx="${idx}">${escapeHtml(c)}</span>
+          <button type="button" class="bg-side-btn p2" data-side="1" data-bidx="${idx}">P2</button>
+        </div>`;
       }
       if (is2p) {
         const p2k = idx === 2 ? 0 : idx + 8;
@@ -4234,13 +4475,32 @@ QF.Brawl = (() => {
       }
       return `<button type="button" class="${cls}" data-bidx="${idx}"><kbd>${idx + 1}</kbd><span>${escapeHtml(c)}</span></button>`;
     }).join('');
-    row.querySelectorAll('.bg-pill').forEach(btn => {
-      btn.addEventListener('pointerdown', ev => {
-        ev.preventDefault();
-        if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
-        triggerGrammarAnswer(0, Number(btn.dataset.bidx));
+    if (isBoard2p) {
+      row.querySelectorAll('.bg-side-btn').forEach(btn => {
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          triggerGrammarAnswer(Number(btn.dataset.side) || 0, Number(btn.dataset.bidx));
+        });
       });
-    });
+      row.querySelectorAll('.bg-split-txt').forEach(sp => {
+        sp.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          const r = sp.getBoundingClientRect();
+          const side = (ev.clientX - r.left) < r.width * 0.5 ? 0 : 1;
+          triggerGrammarAnswer(side, Number(sp.dataset.bidx));
+        });
+      });
+    } else {
+      row.querySelectorAll('.bg-pill').forEach(btn => {
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          triggerGrammarAnswer(0, Number(btn.dataset.bidx));
+        });
+      });
+    }
   }
 
   function syncComboGuideDom() {
@@ -4274,6 +4534,7 @@ QF.Brawl = (() => {
   function syncHudDom(forceGrammar) {
     if (!state) return;
     if (forceGrammar) { syncGrammarDom(); syncComboGuideDom(); }
+    if (state.mode === 'tvpad2p') pushTvStateToPads(Boolean(forceGrammar));
     const p0 = state.fighters[0];
     const p1 = state.fighters[1];
 
@@ -4348,6 +4609,10 @@ QF.Brawl = (() => {
       bBtn.classList.toggle('ready', canBurst);
       bBtn.style.display = canBurst ? '' : 'none';
     }
+    const bp0 = document.getElementById('bbpPower0');
+    if (bp0) bp0.classList.toggle('ready', p0.ex >= 100 || (!p0.burstUsed && (p0.hitsTakenCombo >= 4 || p0.hp <= p0.maxHp * 0.35)));
+    const bp1 = document.getElementById('bbpPower1');
+    if (bp1) bp1.classList.toggle('ready', p1.ex >= 100 || (!p1.burstUsed && (p1.hitsTakenCombo >= 4 || p1.hp <= p1.maxHp * 0.35)));
 
     // Urgent Grammar Counter-Parry alert when enemy charges Crimson Drive Impact!
     const gBar = document.getElementById('brawlGrammarBar');
@@ -4409,6 +4674,11 @@ QF.Brawl = (() => {
     triggerBurstAnswer,
     triggerClashAnswer,
     pickPerk,
+    startTvFight,
+    setTvP2Connected,
+    setTvFighter,
+    applyRemotePadInput,
+    pushTvStateToPads,
     setDojoDummy,
     toggleInfiniteEx,
     bindControls

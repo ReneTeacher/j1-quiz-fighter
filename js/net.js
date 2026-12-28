@@ -840,6 +840,12 @@ QF.Net = (() => {
       if (msg.t === 'relay') {
         lastRelayAt = Date.now();
         emit({ t: 'relay', from: msg.from, data: msg.data });
+        return;
+      }
+      if (msg.t === 'pad_hosted' || msg.t === 'pad_joined' || msg.t === 'pad_join_err' ||
+          msg.t === 'pad_slot_update' || msg.t === 'pad_input' || msg.t === 'pad_tv_state' ||
+          msg.t === 'pad_host_closed') {
+        emit(msg);
       }
     };
 
@@ -1091,6 +1097,50 @@ QF.Net = (() => {
     if (typeof window === 'undefined' || !window.location || !window.location.search) return '';
     const params = new URLSearchParams(window.location.search);
     return String(params.get('demo') || params.get('guest') || '').trim().slice(0, 24);
+  }
+
+  function parsePadFromQuery() {
+    if (typeof window === 'undefined' || !window.location || !window.location.search) return '';
+    const params = new URLSearchParams(window.location.search);
+    return String(params.get('pad') || '').trim().toUpperCase().slice(0, 6);
+  }
+
+  function getPadJoinUrl(code) {
+    if (typeof window === 'undefined' || !window.location || !code) return '';
+    return window.location.origin + window.location.pathname + '?pad=' + encodeURIComponent(String(code).toUpperCase());
+  }
+
+  function hostPadSession() {
+    rawSend({ t: 'pad_host_create' });
+  }
+  function closePadSession() {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'pad_host_close' }));
+  }
+  function joinPadSession(code, slot, name) {
+    rawSend({ t: 'pad_join', code: String(code || '').trim().toUpperCase(), slot: (slot === 0 || slot === 1) ? slot : -1, name: String(name || '').trim().slice(0, 16) });
+  }
+  function leavePadSession() {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'pad_leave' }));
+  }
+  function swapPadSlots() {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'pad_swap_slots' }));
+  }
+  function kickPadSlot(side) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'pad_kick_slot', side: side === 1 ? 1 : 0 }));
+  }
+  function sendPadInput(payload) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: 'pad_input', ...(payload || {}) }));
+      return true;
+    }
+    return false;
+  }
+  function sendPadTvState(data) {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: 'pad_tv_state', data: data || {} }));
+      return true;
+    }
+    return false;
   }
 
   function loginGuestDemo(nickname, code) {
@@ -1798,6 +1848,16 @@ QF.Net = (() => {
     getInviteUrl,
     parseRoomFromQuery,
     parseDemoFromQuery,
+    parsePadFromQuery,
+    getPadJoinUrl,
+    hostPadSession,
+    closePadSession,
+    joinPadSession,
+    leavePadSession,
+    swapPadSlots,
+    kickPadSlot,
+    sendPadInput,
+    sendPadTvState,
     getFriendsState: () => friendsState,
     getPlayerSearchResults: () => playerSearchResults.slice(),
     getLastOpponent: () => ({ key: lastOpponentKey, name: lastOpponentName }),

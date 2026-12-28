@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261221b">
+  <link rel="stylesheet" href="css/style.css?v=20261228c">
   <link rel="stylesheet" href="css/wildrift.css?v=20261220a">
 </head>
 <body>
@@ -417,6 +417,8 @@
             <button type="button" data-bm="ladder">🏆 ARCADE LADDER (6)</button>
             <button type="button" data-bm="boss">👹 ACTION BOSS</button>
             <button type="button" data-bm="local2p">⌨️ 2P KEYBOARD</button>
+            <button type="button" data-bm="smartboard2p">📺 2P SMARTBOARD</button>
+            <button type="button" data-bm="tvpad2p">📱 TV + PHONE PAD</button>
             <button type="button" data-bm="dojo">🥋 COMBO DOJO</button>
           </div>
         </div>
@@ -448,6 +450,7 @@
 
         <div class="brawl-lobby-foot">
           <button id="brawlChangeDeckBtn" class="btn small alt goto-decks-btn" type="button">📚 ACTIVE DECK</button>
+          <button id="brawlJoinPadBtn" class="btn small alt" type="button">📱 USE AS PHONE PAD</button>
           <button id="brawlStartBtn" class="btn big brawl-go-cta" type="button">🥊 START STREET BRAWL</button>
         </div>
       </div>
@@ -579,6 +582,86 @@
           <button id="bBtnHeavy" class="bc-act heavy" type="button">⚔️<small>HEAVY</small></button>
           <button id="bBtnSpec" class="bc-act spec" type="button">✨<small>SPECIAL</small></button>
           <button id="bBtnUltra" class="bc-act ultra" type="button">🔥<small>ULTRA</small></button>
+        </div>
+      </div>
+
+      <!-- Smartboard 2P Multi-Touch Big-Button Arcade Pads -->
+      <div id="brawlBoardPads" class="brawl-board-pads" aria-label="Smartboard 2-Player Controls">
+        <div class="bbp-wing p1">
+          <div class="bbp-head"><span class="bbp-tag p1">P1</span><small>LEFT PAD • TAP OR HOLD</small></div>
+          <div class="bbp-row move">
+            <button type="button" class="bbp-btn dir" data-side="0" data-hold="left">◀<small>BACK</small></button>
+            <button type="button" class="bbp-btn dir" data-side="0" data-hold="right">▶<small>FWD</small></button>
+            <button type="button" class="bbp-btn act-sm" data-side="0" data-tap="jump">▲<small>JUMP</small></button>
+            <button type="button" class="bbp-btn shield" data-side="0" data-hold="block">🛡<small>PARRY</small></button>
+          </div>
+          <div class="bbp-row act">
+            <button type="button" class="bbp-btn light" data-side="0" data-tap="light">👊<small>LIGHT</small></button>
+            <button type="button" class="bbp-btn heavy" data-side="0" data-tap="heavy">⚔️<small>HEAVY</small></button>
+            <button type="button" class="bbp-btn spec" data-side="0" data-tap="special">✨<small>SPECIAL</small></button>
+            <button type="button" class="bbp-btn power" id="bbpPower0" data-side="0" data-tap="power">🔥<small>POWER</small></button>
+          </div>
+        </div>
+        <div class="bbp-wing p2">
+          <div class="bbp-head"><small>RIGHT PAD • TAP OR HOLD</small><span class="bbp-tag p2">P2</span></div>
+          <div class="bbp-row move">
+            <button type="button" class="bbp-btn shield" data-side="1" data-hold="block">🛡<small>PARRY</small></button>
+            <button type="button" class="bbp-btn act-sm" data-side="1" data-tap="jump">▲<small>JUMP</small></button>
+            <button type="button" class="bbp-btn dir" data-side="1" data-hold="left">◀<small>FWD</small></button>
+            <button type="button" class="bbp-btn dir" data-side="1" data-hold="right">▶<small>BACK</small></button>
+          </div>
+          <div class="bbp-row act">
+            <button type="button" class="bbp-btn power" id="bbpPower1" data-side="1" data-tap="power">🔥<small>POWER</small></button>
+            <button type="button" class="bbp-btn spec" data-side="1" data-tap="special">✨<small>SPECIAL</small></button>
+            <button type="button" class="bbp-btn heavy" data-side="1" data-tap="heavy">⚔️<small>HEAVY</small></button>
+            <button type="button" class="bbp-btn light" data-side="1" data-tap="light">👊<small>LIGHT</small></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Persistent TV Room Code Pill (tap to reopen pairing / swap students!) -->
+      <button id="tvPadCodeBadge" class="tv-pad-badge" type="button" style="display:none">📱 TV CODE: <b id="tvPadBadgeCode">----</b> • SWAP</button>
+
+      <!-- TV Arena + Wireless Phone/iPad Pairing Overlay -->
+      <div id="brawlTvPairOv" class="brawl-overlay">
+        <div class="tv-pair-card">
+          <div class="tv-pair-head">
+            <div>
+              <b>📺 TV ARENA — WIRELESS PHONE / iPAD CONTROLLERS</b>
+              <small>Scan QR code on phones or iPads (no login needed!) — 3-second student swap!</small>
+            </div>
+            <button id="tvPairCloseBtn" class="btn small alt" type="button">✕</button>
+          </div>
+          <div class="tv-pair-grid">
+            <div class="tv-qr-box">
+              <canvas id="tvQrCanvas" width="210" height="210"></canvas>
+              <div class="tv-code-row"><span>JOIN CODE:</span><b id="tvPadCode">----</b></div>
+              <small id="tvPadUrlHint" class="tv-url-hint"></small>
+            </div>
+            <div class="tv-slots-col">
+              <div id="tvSlot0" class="tv-slot p1">
+                <div class="tv-slot-meta">
+                  <span class="tv-slot-tag p1">P1</span>
+                  <b id="tvSlotName0">Waiting for phone...</b>
+                  <small id="tvSlotFight0">BRUCE LEE</small>
+                </div>
+                <button id="tvKick0" class="btn small alt" type="button" style="display:none">FREE</button>
+              </div>
+              <div id="tvSlot1" class="tv-slot p2">
+                <div class="tv-slot-meta">
+                  <span class="tv-slot-tag p2">P2</span>
+                  <b id="tvSlotName1">Waiting (or AI Rival)</b>
+                  <small id="tvSlotFight1">ELON</small>
+                </div>
+                <button id="tvKick1" class="btn small alt" type="button" style="display:none">FREE</button>
+              </div>
+              <div class="tv-slot-actions">
+                <button id="tvSwapBtn" class="btn small alt" type="button">⇄ SWAP P1 ↔ P2</button>
+                <button id="tvStartFightBtn" class="btn big brawl-go-cta" type="button">🥊 START TV FIGHT!</button>
+              </div>
+              <small class="tv-tip">Tip: Only 1 phone connected? P2 automatically plays as AI Brawler until a 2nd phone scans!</small>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1480,6 +1563,73 @@ Player 6</textarea>
         </div>
       </div>
     </div>
+    <!-- Standalone Phone / iPad Wireless Gamepad Screen (AirConsole Mode) -->
+    <section id="brawlPadScreen" class="screen brawl-pad-screen">
+      <div id="padJoinPanel" class="pad-join-card">
+        <div class="pad-join-head">
+          <b>📱 WIRELESS FIGHTER PAD</b>
+          <small>Enter the 4-letter code shown on the classroom TV / Projector!</small>
+        </div>
+        <div class="pad-join-form">
+          <input id="padCodeInput" type="text" maxlength="6" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+          <input id="padNameInput" type="text" maxlength="16" placeholder="Nickname (optional)" autocomplete="off">
+          <div class="pad-slot-seg" id="padSlotSeg">
+            <button type="button" class="on" data-pslot="-1">AUTO</button>
+            <button type="button" data-pslot="0">🔵 P1</button>
+            <button type="button" data-pslot="1">🔴 P2</button>
+          </div>
+          <div id="padJoinErr" class="pad-join-err"></div>
+          <button id="padConnectBtn" class="btn big" type="button">🔗 CONNECT TO TV</button>
+          <button id="padJoinBackBtn" class="btn small alt" type="button">← BACK TO GAME</button>
+        </div>
+      </div>
+
+      <div id="padLivePanel" class="pad-live-panel" style="display:none">
+        <div class="pad-topbar">
+          <span id="padSideBadge" class="pad-side-badge p1">P1</span>
+          <div class="pad-bars">
+            <div class="pad-bar pad-hp"><i id="padHpFill"></i></div>
+            <div class="pad-bar pad-ex"><i id="padExFill"></i></div>
+          </div>
+          <select id="padFighterSel" class="pad-fighter-sel" aria-label="Pick Fighter"></select>
+          <span id="padCodePill" class="pad-code-pill">----</span>
+          <button id="padExitBtn" class="btn small alt" type="button">EXIT</button>
+        </div>
+
+        <div id="padGrammarBox" class="pad-grammar-box">
+          <div class="pad-g-head">
+            <span id="padGTag" class="pad-g-tag">⚡ OVERDRIVE</span>
+            <span id="padGPrompt" class="pad-g-prompt">Waiting for TV match to start...</span>
+          </div>
+          <div id="padGChoices" class="pad-g-choices"></div>
+        </div>
+
+        <div id="padControllerGrid" class="pad-controller-grid">
+          <div class="pad-wing left">
+            <div class="pad-row">
+              <button type="button" class="pad-btn act-sm" data-pact="jump">▲<small>JUMP</small></button>
+              <button type="button" class="pad-btn act-sm" data-pact="dash">⚡<small>DASH</small></button>
+              <button type="button" class="pad-btn shield" data-phold="block">🛡<small>PARRY</small></button>
+            </div>
+            <div class="pad-row dirs">
+              <button type="button" class="pad-btn dir" data-phold="left">◀<small>LEFT</small></button>
+              <button type="button" class="pad-btn dir" data-phold="right">▶<small>RIGHT</small></button>
+            </div>
+          </div>
+          <div class="pad-wing right">
+            <div class="pad-row">
+              <button type="button" class="pad-btn spec" data-pact="special">✨<small>SPECIAL</small></button>
+              <button type="button" class="pad-btn power" id="padPowerBtn" data-pact="power">🔥<small>POWER</small></button>
+            </div>
+            <div class="pad-row">
+              <button type="button" class="pad-btn light" data-pact="light">👊<small>LIGHT</small></button>
+              <button type="button" class="pad-btn heavy" data-pact="heavy">⚔️<small>HEAVY</small></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Roguelike Story Mode Expedition & Comic Dialogue Overlay -->
     <div id="storyRunModal" class="overlay">
       <div class="kb-card story-run-card">
@@ -1502,10 +1652,11 @@ Player 6</textarea>
   <script src="js/stage3d.js?v=20261220b"></script>
   <script src="js/renderer.js?v=20261220f"></script>
   <script src="js/ai.js?v=20261220b"></script>
-  <script src="js/net.js?v=20261220b"></script>
+  <script src="js/qr.js?v=20261228c"></script>
+  <script src="js/net.js?v=20261228c"></script>
   <script src="js/battle.js?v=20261220b"></script>
-  <script src="js/brawl.js?v=20261221b"></script>
-  <script src="js/ui.js?v=20261221a"></script>
+  <script src="js/brawl.js?v=20261228c"></script>
+  <script src="js/ui.js?v=20261228c"></script>
   <script src="js/main.js?v=20261220b"></script>
 </body>
 </html>

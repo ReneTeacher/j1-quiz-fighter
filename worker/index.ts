@@ -30,6 +30,9 @@ interface WsAttachment {
   roomCode: string | null;
   side: number | null;
   blitzKey: string | null;
+  padCode?: string | null;
+  padRole?: string | null;
+  padSide?: number | null;
 }
 
 interface DoClient {
@@ -49,6 +52,9 @@ interface DoClient {
   roomCode: string | null;
   side: number | null;
   blitzKey: string | null;
+  padCode?: string | null;
+  padRole?: string | null;
+  padSide?: number | null;
 }
 
 const REDIS_KEYS: Record<string, string> = {
@@ -73,6 +79,9 @@ function serializeClientAttachment(client: DoClient): WsAttachment {
     roomCode: client.roomCode || null,
     side: client.side === 0 || client.side === 1 ? client.side : null,
     blitzKey: client.blitzKey || null,
+    padCode: client.padCode || null,
+    padRole: client.padRole || null,
+    padSide: client.padSide === 0 || client.padSide === 1 ? client.padSide : null,
   };
 }
 
@@ -94,6 +103,9 @@ function makeClientFromAttachment(ws: WebSocket, att: Partial<WsAttachment> | nu
     roomCode: (att && att.roomCode) || null,
     side: att && (att.side === 0 || att.side === 1) ? att.side : null,
     blitzKey: (att && att.blitzKey) || null,
+    padCode: (att && att.padCode) || null,
+    padRole: (att && att.padRole) || null,
+    padSide: att && (att.padSide === 0 || att.padSide === 1) ? att.padSide : null,
   };
 }
 

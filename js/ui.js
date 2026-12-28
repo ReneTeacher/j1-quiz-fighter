@@ -3246,7 +3246,9 @@ QF.UI = (() => {
       if (dSeg) dSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bd === brawlCfg.diff));
 
       const isBoss = brawlCfg.mode === 'boss';
-      const is2p = brawlCfg.mode === 'local2p';
+      const isBoard2p = brawlCfg.mode === 'smartboard2p';
+      const isTvPad = brawlCfg.mode === 'tvpad2p';
+      const is2p = brawlCfg.mode === 'local2p' || isBoard2p || isTvPad;
       const isLadder = brawlCfg.mode === 'ladder';
       const hdSet = QF.Brawl && QF.Brawl.HD_ACTION_FIGHTERS;
       if (hdSet && hdSet.size) {
@@ -3256,8 +3258,20 @@ QF.UI = (() => {
       if ($('brawlDiffSection')) $('brawlDiffSection').style.display = (isBoss || is2p) ? 'none' : '';
       if ($('brawlBossSection')) $('brawlBossSection').style.display = isBoss ? '' : 'none';
       if ($('brawlOppSection')) $('brawlOppSection').style.display = (isBoss || isLadder) ? 'none' : '';
-      if ($('brawlOppLabel')) $('brawlOppLabel').textContent = is2p ? '4. PLAYER 2 FIGHTER (I/J/K/L + P/[/]/\\ • 8/9/0)' : '4. OPPONENT / RIVAL (8 AAA FIGHTERS)';
-      if ($('brawlPickLabel')) $('brawlPickLabel').textContent = is2p ? '3. PLAYER 1 FIGHTER (W/A/S/D + Z/X/C/V • 1/2/3)' : '3. CHOOSE YOUR AAA ACTION FIGHTER (8 HD FIGHTERS)';
+      if ($('brawlOppLabel')) {
+        $('brawlOppLabel').textContent = isTvPad
+          ? '4. DEFAULT P2 FIGHTER (PHONE P2 CAN CHANGE ON PAD)'
+          : (isBoard2p
+              ? '4. PLAYER 2 FIGHTER (RIGHT SMARTBOARD PAD)'
+              : (brawlCfg.mode === 'local2p' ? '4. PLAYER 2 FIGHTER (I/J/K/L + P/[/]/\\ • 8/9/0)' : '4. OPPONENT / RIVAL (8 AAA FIGHTERS)'));
+      }
+      if ($('brawlPickLabel')) {
+        $('brawlPickLabel').textContent = isTvPad
+          ? '3. DEFAULT P1 FIGHTER (PHONE P1 CAN CHANGE ON PAD)'
+          : (isBoard2p
+              ? '3. PLAYER 1 FIGHTER (LEFT SMARTBOARD PAD)'
+              : (brawlCfg.mode === 'local2p' ? '3. PLAYER 1 FIGHTER (W/A/S/D + Z/X/C/V • 1/2/3)' : '3. CHOOSE YOUR AAA ACTION FIGHTER (8 HD FIGHTERS)'));
+      }
 
       const bGrid = $('brawlBossGrid');
       if (bGrid && QF.Brawl && QF.Brawl.BOSS_SPECS) {
@@ -3327,6 +3341,8 @@ QF.UI = (() => {
           ladder: '🏆 START 6-STAGE LADDER',
           boss: `👹 FIGHT ${(QF.Brawl && QF.Brawl.BOSS_SPECS[brawlCfg.bossId] && QF.Brawl.BOSS_SPECS[brawlCfg.bossId].name) || 'BOSS'}`,
           local2p: '⌨️ START 2P VERSUS',
+          smartboard2p: '📺 START 2P SMARTBOARD',
+          tvpad2p: '📱 HOST TV + PHONE PAD',
           dojo: '🥋 ENTER COMBO DOJO'
         };
         goBtn.textContent = labels[brawlCfg.mode] || '🥊 START STREET BRAWL';
@@ -3352,16 +3368,251 @@ QF.UI = (() => {
         QF.Audio.unlock(); QF.Audio.select();
         if (!requireAccountUnlocked()) return;
         if (QF.Brawl && QF.Brawl.start) {
-          QF.Brawl.start({
-            mode: brawlCfg.mode,
-            diff: brawlCfg.diff,
-            bossId: brawlCfg.bossId,
-            p1Id: brawlCfg.p1Id,
-            p2Id: brawlCfg.p2Id
-          });
+          if (brawlCfg.mode === 'tvpad2p') {
+            QF.Brawl.start({
+              mode: 'tvpad2p',
+              diff: brawlCfg.diff,
+              p1Id: brawlCfg.p1Id,
+              p2Id: brawlCfg.p2Id,
+              openPairOverlay: true,
+              tvP2Ai: true
+            });
+            if (QF.Net && QF.Net.hostPadSession) QF.Net.hostPadSession();
+          } else {
+            QF.Brawl.start({
+              mode: brawlCfg.mode,
+              diff: brawlCfg.diff,
+              bossId: brawlCfg.bossId,
+              p1Id: brawlCfg.p1Id,
+              p2Id: brawlCfg.p2Id
+            });
+          }
         }
       });
     }
+
+    // ===== Wireless Phone/iPad Gamepad Wiring (AirConsole Mode) =====
+    let tvPadState = { code: '', slots: [{ connected: false, name: '' }, { connected: false, name: '' }] };
+    let padClient = { code: '', side: 0, slotPref: -1, holds: new Map() };
+
+    function renderTvPairUi() {
+      const code = tvPadState.code || '----';
+      if ($('tvPadCode')) $('tvPadCode').textContent = code;
+      if ($('tvPadBadgeCode')) $('tvPadBadgeCode').textContent = code;
+      const url = (code !== '----' && QF.Net && QF.Net.getPadJoinUrl) ? QF.Net.getPadJoinUrl(code) : '';
+      if ($('tvPadUrlHint')) $('tvPadUrlHint').textContent = url ? url.replace(/^https?:\/\//, '') : 'Connecting...';
+      if (url && $('tvQrCanvas') && QF.QR && QF.QR.renderToCanvas) {
+        QF.QR.renderToCanvas($('tvQrCanvas'), url, 210);
+      }
+      const st = QF.Brawl && QF.Brawl.getState ? QF.Brawl.getState() : null;
+      [0, 1].forEach(s => {
+        const slot = tvPadState.slots[s] || { connected: false, name: '' };
+        const el = $('tvSlot' + s);
+        const nm = $('tvSlotName' + s);
+        const fg = $('tvSlotFight' + s);
+        const kb = $('tvKick' + s);
+        if (el) el.classList.toggle('connected', Boolean(slot.connected));
+        if (nm) nm.textContent = slot.connected ? `✅ ${slot.name || ('PLAYER ' + (s + 1))}` : (s === 0 ? 'Waiting for phone...' : 'Waiting (or AI Rival)');
+        if (fg && st && st.fighters && st.fighters[s]) fg.textContent = st.fighters[s].name;
+        if (kb) kb.style.display = slot.connected ? '' : 'none';
+      });
+    }
+
+    function openPhonePadScreen(prefillCode) {
+      $('accountModal')?.classList.remove('show');
+      if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+      showScreen('brawlPadScreen');
+      const sel = $('padFighterSel');
+      if (sel && !sel.options.length && QF.Brawl && QF.Brawl.HD_ACTION_FIGHTERS) {
+        const hd = Array.from(QF.Brawl.HD_ACTION_FIGHTERS);
+        sel.innerHTML = hd.map(id => {
+          const f = (QF.FIGHTERS || []).find(x => x.id === id);
+          return `<option value="${id}">${escapeHtml(f ? (f.short || f.name) : id.toUpperCase())}</option>`;
+        }).join('');
+      }
+      if (prefillCode && $('padCodeInput')) $('padCodeInput').value = prefillCode;
+      if ($('padJoinErr')) $('padJoinErr').textContent = '';
+      if ($('padJoinPanel')) $('padJoinPanel').style.display = '';
+      if ($('padLivePanel')) $('padLivePanel').style.display = 'none';
+    }
+
+    function updatePhonePadHud(data) {
+      if (!data) return;
+      const side = padClient.side === 1 ? 1 : 0;
+      const hpEl = $('padHpFill');
+      const exEl = $('padExFill');
+      if (hpEl && Array.isArray(data.hp)) hpEl.style.width = `${Math.max(0, Math.min(100, data.hp[side] || 0))}%`;
+      if (exEl && Array.isArray(data.ex)) exEl.style.width = `${Math.max(0, Math.min(100, data.ex[side] || 0))}%`;
+      const fSel = $('padFighterSel');
+      if (fSel && Array.isArray(data.fighters) && data.fighters[side] && document.activeElement !== fSel && fSel.value !== data.fighters[side]) {
+        fSel.value = data.fighters[side];
+      }
+      if ($('padPowerBtn') && Array.isArray(data.canPower)) {
+        $('padPowerBtn').classList.toggle('ready', Boolean(data.canPower[side]));
+      }
+      const gBox = $('padGrammarBox');
+      const gTag = $('padGTag');
+      const gPr = $('padGPrompt');
+      const gCh = $('padGChoices');
+      if (!gBox || !gPr || !gCh) return;
+      const qte = data.qte && (data.qte.side === -1 || data.qte.side === side) ? data.qte : null;
+      gBox.classList.toggle('qte', Boolean(qte));
+      if (data.phase === 'match_end') {
+        if (gTag) gTag.textContent = data.winnerSide === side ? '🏆 YOU WIN!' : '💀 DEFEATED';
+        gPr.textContent = 'Ready for another round?';
+        gCh.innerHTML = `<button type="button" class="pad-g-btn rematch" id="padRematchBtn">↻ REMATCH</button>`;
+        if ($('padRematchBtn')) $('padRematchBtn').addEventListener('pointerdown', ev => { ev.preventDefault(); QF.Net.sendPadInput({ kind: 'rematch' }); });
+        return;
+      }
+      const activeQ = qte || data.prompt;
+      if (!activeQ) {
+        if (gTag) gTag.textContent = '⚡ OVERDRIVE';
+        gPr.textContent = 'Waiting for TV match...';
+        gCh.innerHTML = '';
+        return;
+      }
+      if (gTag) gTag.textContent = qte ? `★ ${qte.kind}!` : '⚡ OVERDRIVE';
+      gPr.textContent = activeQ.prompt || '';
+      const keyStr = (activeQ.choices || []).join('|');
+      if (gCh.dataset.keyStr !== keyStr) {
+        gCh.dataset.keyStr = keyStr;
+        gCh.innerHTML = (activeQ.choices || []).map((c, idx) => `<button type="button" class="pad-g-btn" data-pidx="${idx}">${escapeHtml(c)}</button>`).join('');
+        gCh.querySelectorAll('.pad-g-btn').forEach(btn => {
+          btn.addEventListener('pointerdown', ev => {
+            ev.preventDefault();
+            if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+            QF.Net.sendPadInput({ kind: 'quiz', idx: Number(btn.dataset.pidx) });
+          });
+        });
+      }
+    }
+
+    if ($('brawlJoinPadBtn')) onTap($('brawlJoinPadBtn'), () => openPhonePadScreen(''));
+    if ($('padJoinBackBtn')) onTap($('padJoinBackBtn'), () => {
+      if (QF.Net && QF.Net.leavePadSession) QF.Net.leavePadSession();
+      showScreen('title');
+    });
+    if ($('padSlotSeg')) {
+      $('padSlotSeg').querySelectorAll('button').forEach(b => onTap(b, () => {
+        padClient.slotPref = Number(b.dataset.pslot);
+        $('padSlotSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      }));
+    }
+    if ($('padConnectBtn')) onTap($('padConnectBtn'), () => {
+      const code = ($('padCodeInput')?.value || '').trim().toUpperCase();
+      const nick = ($('padNameInput')?.value || '').trim();
+      if (!code) { if ($('padJoinErr')) $('padJoinErr').textContent = 'Enter the 4-letter TV code first!'; return; }
+      if ($('padJoinErr')) $('padJoinErr').textContent = 'Connecting...';
+      if (QF.Net && QF.Net.joinPadSession) QF.Net.joinPadSession(code, padClient.slotPref, nick);
+    });
+    if ($('padExitBtn')) onTap($('padExitBtn'), () => {
+      padClient.holds.clear();
+      if (QF.Net && QF.Net.leavePadSession) QF.Net.leavePadSession();
+      showScreen('title');
+    });
+    if ($('padFighterSel')) $('padFighterSel').addEventListener('change', ev => {
+      if (QF.Net && QF.Net.sendPadInput) QF.Net.sendPadInput({ kind: 'fighter', fid: ev.target.value });
+    });
+
+    // Phone Pad Multi-Touch Controls
+    const padCtrl = $('padControllerGrid');
+    if (padCtrl) {
+      const recomputeLocal = key => {
+        let on = false;
+        padClient.holds.forEach(k => { if (k === key) on = true; });
+        return on;
+      };
+      padCtrl.querySelectorAll('[data-phold]').forEach(btn => {
+        const act = btn.dataset.phold;
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
+          padClient.holds.set(ev.pointerId, act);
+          btn.classList.add('pressed');
+          if (QF.Net && QF.Net.sendPadInput) QF.Net.sendPadInput({ kind: 'hold', act, on: true });
+        });
+        const release = ev => {
+          if (padClient.holds.has(ev.pointerId)) {
+            padClient.holds.delete(ev.pointerId);
+            if (!recomputeLocal(act)) {
+              btn.classList.remove('pressed');
+              if (QF.Net && QF.Net.sendPadInput) QF.Net.sendPadInput({ kind: 'hold', act, on: false });
+            }
+          } else {
+            btn.classList.remove('pressed');
+          }
+        };
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+        btn.addEventListener('lostpointercapture', release);
+      });
+      padCtrl.querySelectorAll('[data-pact]').forEach(btn => {
+        const act = btn.dataset.pact;
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          btn.classList.add('pressed');
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          if (QF.Net && QF.Net.sendPadInput) QF.Net.sendPadInput({ kind: 'tap', act });
+          setTimeout(() => btn.classList.remove('pressed'), 100);
+        });
+      });
+    }
+
+    // TV Pairing Overlay buttons
+    if ($('tvPadCodeBadge')) onTap($('tvPadCodeBadge'), () => {
+      renderTvPairUi();
+      $('brawlTvPairOv')?.classList.add('show');
+    });
+    if ($('tvPairCloseBtn')) onTap($('tvPairCloseBtn'), () => {
+      $('brawlTvPairOv')?.classList.remove('show');
+    });
+    if ($('tvSwapBtn')) onTap($('tvSwapBtn'), () => {
+      if (QF.Net && QF.Net.swapPadSlots) QF.Net.swapPadSlots();
+    });
+    if ($('tvKick0')) onTap($('tvKick0'), () => QF.Net && QF.Net.kickPadSlot && QF.Net.kickPadSlot(0));
+    if ($('tvKick1')) onTap($('tvKick1'), () => QF.Net && QF.Net.kickPadSlot && QF.Net.kickPadSlot(1));
+    if ($('tvStartFightBtn')) onTap($('tvStartFightBtn'), () => {
+      if (QF.Brawl && QF.Brawl.startTvFight) {
+        QF.Brawl.startTvFight(Boolean(tvPadState.slots[1] && tvPadState.slots[1].connected));
+      }
+    });
+
+    if (QF.Net && QF.Net.onEvent) {
+      QF.Net.onEvent(ev => {
+        if (ev.t === 'pad_hosted') {
+          tvPadState.code = ev.code || '';
+          tvPadState.slots = ev.slots || [{ connected: false, name: '' }, { connected: false, name: '' }];
+          renderTvPairUi();
+        } else if (ev.t === 'pad_slot_update') {
+          tvPadState.slots = ev.slots || tvPadState.slots;
+          renderTvPairUi();
+          if (QF.Brawl && QF.Brawl.setTvP2Connected) QF.Brawl.setTvP2Connected(Boolean(tvPadState.slots[1] && tvPadState.slots[1].connected));
+        } else if (ev.t === 'pad_input') {
+          if (QF.Brawl && QF.Brawl.applyRemotePadInput) QF.Brawl.applyRemotePadInput(ev);
+        } else if (ev.t === 'pad_joined') {
+          padClient.code = ev.code || '';
+          padClient.side = ev.side === 1 ? 1 : 0;
+          if ($('padJoinPanel')) $('padJoinPanel').style.display = 'none';
+          if ($('padLivePanel')) $('padLivePanel').style.display = 'flex';
+          const badge = $('padSideBadge');
+          if (badge) {
+            badge.textContent = padClient.side === 1 ? '🔴 P2' : '🔵 P1';
+            badge.className = 'pad-side-badge ' + (padClient.side === 1 ? 'p2' : 'p1');
+          }
+          if ($('padCodePill')) $('padCodePill').textContent = padClient.code;
+        } else if (ev.t === 'pad_join_err') {
+          if ($('padJoinErr')) $('padJoinErr').textContent = ev.message || 'Could not join TV.';
+        } else if (ev.t === 'pad_tv_state') {
+          updatePhonePadHud(ev.data);
+        } else if (ev.t === 'pad_host_closed') {
+          padClient.holds.clear();
+          if ($('padLivePanel')) $('padLivePanel').style.display = 'none';
+          if ($('padJoinPanel')) $('padJoinPanel').style.display = '';
+          if ($('padJoinErr')) $('padJoinErr').textContent = ev.message || 'Disconnected from TV.';
+        }
+      });
+    }
+    window.__qfOpenPhonePad = openPhonePadScreen;
 
     // Teacher Smartboard & Keyboard Mode Controls
     const launchSmartboard = isBoss => {
@@ -8637,6 +8888,7 @@ QF.UI = (() => {
       initArenaObserver();
       const queryRoom = QF.Net && QF.Net.parseRoomFromQuery ? QF.Net.parseRoomFromQuery() : '';
       const queryDemo = QF.Net && QF.Net.parseDemoFromQuery ? QF.Net.parseDemoFromQuery() : '';
+      const queryPad = QF.Net && QF.Net.parsePadFromQuery ? QF.Net.parsePadFromQuery() : '';
       if (queryRoom) {
         QF.STATE.settings.playMode = 'online';
       } else if (window.innerWidth <= 820 && QF.STATE.settings.playMode === '2p') {
@@ -8645,6 +8897,14 @@ QF.UI = (() => {
       syncViewportMode();
       syncClassroomControls();
       showScreen('title');
+      if (queryPad) {
+        if (QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable()) QF.Net.connect();
+        if (window.__qfOpenPhonePad) window.__qfOpenPhonePad(queryPad);
+        setTimeout(() => {
+          if (QF.Net && QF.Net.joinPadSession) QF.Net.joinPadSession(queryPad, -1, '');
+        }, 450);
+        return;
+      }
       if (QF.Net && QF.Net.requestLeaderboard) {
         renderClassWarStrip(QF.Net.requestLeaderboard());
       }

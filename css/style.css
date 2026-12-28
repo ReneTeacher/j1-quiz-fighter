@@ -6644,3 +6644,413 @@ body.in-brawl .wr-lobby {
 .bp-mv-grid b {
   color: #7dd3fc;
 }
+
+/* ===== Smartboard 2P Multi-Touch Big-Button Arcade Pads ===== */
+#brawl.mode-board2p .brawl-controls { display: none !important; }
+.brawl-board-pads {
+  display: none;
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 26;
+  pointer-events: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+#brawl.mode-board2p .brawl-board-pads { display: flex; }
+.bbp-wing {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  background: rgba(8, 14, 28, 0.78);
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  max-width: 47vw;
+}
+.bbp-wing.p2 {
+  border-color: rgba(244, 63, 94, 0.62);
+}
+.bbp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #cbd5e1;
+}
+.bbp-tag {
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 10px;
+  font-weight: 900;
+}
+.bbp-tag.p1 { background: rgba(14, 165, 233, 0.28); color: #7dd3fc; border: 1px solid #38bdf8; }
+.bbp-tag.p2 { background: rgba(244, 63, 94, 0.28); color: #fda4af; border: 1px solid #fb7185; }
+.bbp-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(66px, 84px));
+  gap: 7px;
+}
+.bbp-btn {
+  height: 58px;
+  border-radius: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(30, 41, 59, 0.88);
+  color: #f8fafc;
+  font-size: 20px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  gap: 2px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: transform 0.06s ease, filter 0.06s ease;
+}
+.bbp-btn small { font-size: 8px; letter-spacing: 0.45px; font-weight: 900; opacity: 0.92; }
+.bbp-btn.dir { background: linear-gradient(180deg, rgba(30, 58, 138, 0.92), rgba(15, 23, 42, 0.94)); border-color: rgba(96, 165, 250, 0.72); }
+.bbp-wing.p2 .bbp-btn.dir { background: linear-gradient(180deg, rgba(136, 19, 55, 0.90), rgba(15, 23, 42, 0.94)); border-color: rgba(251, 113, 133, 0.72); }
+.bbp-btn.act-sm { background: linear-gradient(180deg, rgba(14, 116, 144, 0.92), rgba(15, 23, 42, 0.94)); border-color: rgba(34, 211, 238, 0.75); }
+.bbp-btn.shield { background: linear-gradient(180deg, rgba(3, 105, 161, 0.92), rgba(15, 23, 42, 0.95)); border-color: #38bdf8; }
+.bbp-btn.light { background: linear-gradient(180deg, #0284c7, #0c4a6e); border-color: #7dd3fc; }
+.bbp-btn.heavy { background: linear-gradient(180deg, #ea580c, #7c2d12); border-color: #fdba74; }
+.bbp-btn.spec { background: linear-gradient(180deg, #7c3aed, #3b0764); border-color: #d8b4fe; }
+.bbp-btn.power { background: linear-gradient(180deg, #334155, #0f172a); border-color: rgba(250, 204, 21, 0.45); opacity: 0.85; }
+.bbp-btn.power.ready {
+  background: linear-gradient(180deg, #f59e0b, #dc2626);
+  border-color: #fef08a;
+  opacity: 1;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.72);
+}
+.bbp-btn.pressed { transform: scale(0.92); filter: brightness(1.32); }
+
+/* Split P1 / P2 giant tap grammar choices on Smartboard */
+.bg-pill.split-2p {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.bg-side-btn {
+  border: 0;
+  padding: 7px 10px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #fff;
+  touch-action: none;
+  cursor: pointer;
+}
+.bg-side-btn.p1 { background: rgba(14, 165, 233, 0.45); border-right: 1px solid rgba(56, 189, 248, 0.55); }
+.bg-side-btn.p2 { background: rgba(244, 63, 94, 0.45); border-left: 1px solid rgba(251, 113, 133, 0.55); }
+.bg-split-txt {
+  flex: 1;
+  padding: 7px 9px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bu-clash-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 6px;
+}
+.bu-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+}
+.bu-col.p1 { border: 1.5px solid rgba(56, 189, 248, 0.65); }
+.bu-col.p2 { border: 1.5px solid rgba(244, 63, 94, 0.65); }
+.bu-col-tag { font-size: 11px; font-weight: 900; letter-spacing: 0.6px; }
+.bu-btn.p1 { border-color: rgba(56, 189, 248, 0.65); }
+.bu-btn.p2 { border-color: rgba(244, 63, 94, 0.65); }
+
+@media (min-width: 1500px) {
+  .bbp-row { grid-template-columns: repeat(4, 102px); gap: 10px; }
+  .bbp-btn { height: 74px; font-size: 26px; border-radius: 16px; }
+  .bbp-btn small { font-size: 10px; }
+}
+
+/* ===== Option 1: TV Arena Broadcast + Wireless Phone/iPad Gamepad ===== */
+#brawl.mode-tvpad .brawl-controls,
+#brawl.mode-tvpad .brawl-board-pads { display: none !important; }
+.tv-pad-badge {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 26;
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1.5px solid rgba(56, 189, 248, 0.72);
+  background: rgba(8, 14, 28, 0.88);
+  color: #e0f2fe;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+.tv-pad-badge b { color: #fde047; font-size: 14px; letter-spacing: 1.5px; }
+
+.tv-pair-card {
+  width: min(780px, 94vw);
+  background: linear-gradient(160deg, rgba(15, 23, 42, 0.97), rgba(6, 10, 22, 0.98));
+  border: 2px solid #38bdf8;
+  border-radius: 20px;
+  padding: 18px 20px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(56, 189, 248, 0.25);
+  color: #f8fafc;
+}
+.tv-pair-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.tv-pair-head b { display: block; font-size: 17px; color: #fde047; letter-spacing: 0.5px; }
+.tv-pair-head small { display: block; font-size: 12px; color: #94a3b8; margin-top: 2px; }
+.tv-pair-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+.tv-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f172a;
+}
+#tvQrCanvas { display: block; border-radius: 6px; }
+.tv-code-row { display: flex; align-items: baseline; gap: 6px; font-weight: 900; font-size: 12px; }
+.tv-code-row b { font-size: 26px; letter-spacing: 3px; color: #0284c7; }
+.tv-url-hint { font-size: 9px; color: #475569; word-break: break-all; text-align: center; }
+.tv-slots-col { display: flex; flex-direction: column; gap: 10px; }
+.tv-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 2px solid rgba(148, 163, 184, 0.3);
+}
+.tv-slot.p1.connected { border-color: #38bdf8; background: rgba(14, 165, 233, 0.16); }
+.tv-slot.p2.connected { border-color: #fb7185; background: rgba(244, 63, 94, 0.16); }
+.tv-slot-meta { display: flex; flex-direction: column; gap: 2px; }
+.tv-slot-tag { font-size: 10px; font-weight: 900; letter-spacing: 0.6px; }
+.tv-slot-tag.p1 { color: #7dd3fc; }
+.tv-slot-tag.p2 { color: #fda4af; }
+.tv-slot-meta b { font-size: 15px; }
+.tv-slot-meta small { font-size: 11px; color: #fde047; font-weight: 800; }
+.tv-slot-actions { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
+.tv-slot-actions .brawl-go-cta { flex: 1; }
+.tv-tip { font-size: 11px; color: #94a3b8; }
+
+/* Standalone Phone/iPad Wireless Gamepad Screen */
+.brawl-pad-screen {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, #0f172a, #020617 72%);
+  color: #f8fafc;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow: hidden;
+  z-index: 60;
+}
+.brawl-pad-screen.active { display: flex; align-items: center; justify-content: center; }
+.pad-join-card {
+  width: min(400px, 94vw);
+  padding: 20px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 2px solid #38bdf8;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+.pad-join-head b { display: block; font-size: 20px; color: #fde047; }
+.pad-join-head small { display: block; font-size: 12px; color: #94a3b8; margin-top: 4px; }
+.pad-join-form { display: flex; flex-direction: column; gap: 10px; }
+.pad-join-form input {
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.5);
+  background: #020617;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 900;
+  text-align: center;
+  letter-spacing: 2px;
+}
+.pad-slot-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pad-slot-seg button {
+  padding: 9px 6px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(148, 163, 184, 0.4);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  font-weight: 900;
+  font-size: 12px;
+  cursor: pointer;
+}
+.pad-slot-seg button.on { border-color: #fde047; background: rgba(250, 204, 21, 0.22); color: #fef08a; }
+.pad-join-err { min-height: 16px; font-size: 12px; font-weight: 800; color: #fda4af; }
+
+.pad-live-panel {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pad-topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pad-side-badge {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.pad-side-badge.p1 { background: rgba(14, 165, 233, 0.28); color: #7dd3fc; border: 1.5px solid #38bdf8; }
+.pad-side-badge.p2 { background: rgba(244, 63, 94, 0.28); color: #fda4af; border: 1.5px solid #fb7185; }
+.pad-bars { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 70px; }
+.pad-bar { height: 9px; border-radius: 99px; background: rgba(30, 41, 59, 0.9); overflow: hidden; }
+.pad-bar i { display: block; height: 100%; width: 100%; transition: width 0.1s linear; }
+.pad-bar.pad-hp { height: 10px; border: 1px solid rgba(74, 222, 128, 0.35); }
+.pad-bar.pad-hp i { background: linear-gradient(90deg, #22c55e, #facc15); }
+.pad-bar.pad-ex { height: 8px; border: 1px solid rgba(56, 189, 248, 0.35); }
+.pad-bar.pad-ex i { background: linear-gradient(90deg, #38bdf8, #a855f7); width: 0%; }
+.pad-fighter-sel {
+  padding: 5px 6px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #fde047;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  font-size: 11px;
+  font-weight: 800;
+  max-width: 112px;
+}
+.pad-code-pill { font-size: 11px; font-weight: 900; color: #38bdf8; letter-spacing: 1px; }
+
+.pad-grammar-box {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(56, 189, 248, 0.48);
+}
+.pad-grammar-box.qte {
+  border-color: #fde047;
+  background: rgba(113, 63, 18, 0.55);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+}
+.pad-g-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.pad-g-tag {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.24);
+  color: #fde047;
+  font-size: 9.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.pad-g-prompt { font-size: 12px; font-weight: 800; color: #f8fafc; line-height: 1.2; }
+.pad-g-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pad-g-btn {
+  padding: 9px 6px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(148, 163, 184, 0.48);
+  background: rgba(30, 41, 59, 0.92);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 800;
+  touch-action: none;
+  cursor: pointer;
+}
+.pad-g-btn.rematch { grid-column: 1 / -1; background: linear-gradient(90deg, #f59e0b, #ef4444); border-color: #fef08a; font-size: 14px; }
+
+.pad-controller-grid {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 140px;
+}
+.pad-wing { display: flex; flex-direction: column; gap: 9px; }
+.pad-row { display: flex; gap: 8px; justify-content: center; }
+.pad-btn {
+  min-width: 72px;
+  height: 66px;
+  border-radius: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(30, 41, 59, 0.92);
+  color: #f8fafc;
+  font-size: 22px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.pad-btn small { font-size: 8.5px; font-weight: 900; letter-spacing: 0.4px; }
+.pad-btn.dir { min-width: 82px; height: 74px; background: linear-gradient(180deg, rgba(30, 58, 138, 0.95), rgba(15, 23, 42, 0.96)); border-color: #60a5fa; }
+.pad-btn.act-sm { min-width: 66px; height: 56px; font-size: 18px; }
+.pad-btn.shield { min-width: 66px; height: 56px; font-size: 18px; border-color: #38bdf8; }
+.pad-btn.light { min-width: 80px; height: 74px; background: linear-gradient(180deg, #0284c7, #0c4a6e); border-color: #7dd3fc; }
+.pad-btn.heavy { min-width: 80px; height: 74px; background: linear-gradient(180deg, #ea580c, #7c2d12); border-color: #fdba74; }
+.pad-btn.spec { min-width: 80px; height: 62px; background: linear-gradient(180deg, #7c3aed, #3b0764); border-color: #d8b4fe; }
+.pad-btn.power { min-width: 80px; height: 62px; border-color: rgba(250, 204, 21, 0.5); opacity: 0.85; }
+.pad-btn.power.ready { background: linear-gradient(180deg, #f59e0b, #dc2626); border-color: #fef08a; opacity: 1; box-shadow: 0 0 18px rgba(250, 204, 21, 0.72); }
+.pad-btn.pressed { transform: scale(0.92); filter: brightness(1.3); }
+
+@media (max-width: 640px) {
+  .tv-pair-grid { grid-template-columns: 1fr; }
+  .pad-g-choices { grid-template-columns: 1fr; }
+  .pad-btn { min-width: 58px; height: 56px; font-size: 18px; }
+  .pad-btn.dir, .pad-btn.light, .pad-btn.heavy { min-width: 66px; height: 64px; }
+}
