@@ -9,6 +9,46 @@ QF.Brawl = (() => {
   const BASE_MAX_HP = 200;
   const BOSS_MAX_HP = 340;
   const ROUND_SEC = 99;
+  const MAX_GRAMMAR_AMMO = 6;
+
+  function getMoveAmmoCost(kind) {
+    if (kind === 'light' || kind === 'light1' || kind === 'light2' || kind === 'light3' || kind === 'air') return 1;
+    if (kind === 'heavy' || kind === 'overhead' || kind === 'sweep' || kind === 'throw' ||
+        kind === 'special' || kind === 'shoryuken' || kind === 'tatsu' || kind === 'drive_impact') return 2;
+    return 0;
+  }
+
+  function isHumanFighter(f) {
+    return Boolean(state && f && (f.side === 0 || (isTwoPlayerMode() && !(state.mode === 'tvpad2p' && state.tvP2Ai))));
+  }
+
+  function triggerAmmoEmptyFeedback(f, cost) {
+    if (!state || !f) return;
+    const now = performance.now();
+    if (now - (f.lastEmptyWarnAt || 0) < 650) return;
+    f.lastEmptyWarnAt = now;
+    const msg = (cost > 1 && (f.grammarAmmo || 0) === 1)
+      ? 'NEED 2⚡ • USE LIGHT OR ANSWER!'
+      : '🔒 ANSWER GRAMMAR TO ATTACK!';
+    spawnPopup(f.x, f.y + 215, msg, '#fde047', 1.0);
+    if (QF.Audio && QF.Audio.blip) QF.Audio.blip();
+    const gBar = document.getElementById('brawlGrammarBar');
+    if (gBar) {
+      gBar.classList.remove('need-answer');
+      void gBar.offsetWidth;
+      gBar.classList.add('need-answer');
+      clearTimeout(gBar._needT);
+      gBar._needT = setTimeout(() => gBar.classList.remove('need-answer'), 450);
+    }
+    const qRow = document.getElementById(`bbpQuiz${f.side}`);
+    if (qRow) {
+      qRow.classList.remove('shake');
+      void qRow.offsetWidth;
+      qRow.classList.add('shake');
+      clearTimeout(qRow._shkT);
+      qRow._shkT = setTimeout(() => qRow.classList.remove('shake'), 400);
+    }
+  }
 
   const STYLE_TIERS = [
     { rank: 'D',   min: 0,   label: 'DULL',        color: '#94a3b8' },
@@ -385,6 +425,11 @@ QF.Brawl = (() => {
       inBurnout: false,
       recentMoves: [],
       grammarStreak: 0,
+      grammarAmmo: opts.grammarLock ? 0 : MAX_GRAMMAR_AMMO,
+      grammarLockout: 0,
+      wrongChoiceIdx: -1,
+      lastAtkAmmoCost: 0,
+      lastEmptyWarnAt: 0,
       diArmorHits: 0,
       walkingBack: false,
       armor: isBoss ? bossDef.maxArmor : 0,
@@ -448,6 +493,7 @@ QF.Brawl = (() => {
       aiPhase: 'footsie',
       aiPhaseTimer: 0.4,
       aiGrammarTimer: rand(6, 10),
+      aiAmmoTimer: 4.2,
       bossAttackTick: 2.2,
       bossPhase2: false,
       // Perks
@@ -504,8 +550,11 @@ QF.Brawl = (() => {
     const worldId = isBoss ? bossDef.worldId : p1Def.id;
     if (QF.Stage3D && QF.Stage3D.setWorld) QF.Stage3D.setWorld(worldId);
 
-    const p0 = makeFighterObj(0, p1Def, 460, { startEx: mode === 'dojo' ? 100 : 35 });
-    const p1 = makeFighterObj(1, oppDef, 1060, { isBoss, bossDef, startEx: 15 });
+    const grammarLock = mode === 'dojo'
+      ? false
+      : (typeof opts.grammarLock === 'boolean' ? opts.grammarLock : (mode === 'smartboard2p' || mode === 'tvpad2p'));
+    const p0 = makeFighterObj(0, p1Def, 460, { startEx: mode === 'dojo' ? 100 : 35, grammarLock });
+    const p1 = makeFighterObj(1, oppDef, 1060, { isBoss, bossDef, startEx: 15, grammarLock });
     if (opts.carryPerks) {
       opts.carryPerks.forEach(pk => p0.perks.add(pk));
     }
@@ -598,7 +647,8 @@ QF.Brawl = (() => {
       lastTickSec: 0,
       tvP2Ai: Boolean(opts.tvP2Ai),
       tvLastSyncAt: 0,
-      tvCode: opts.tvCode || ''
+      tvCode: opts.tvCode || '',
+      grammarLock
     };
 
     keyHeld = {};
@@ -613,6 +663,7 @@ QF.Brawl = (() => {
       brawlSec.classList.toggle('mode-2p', mode === 'local2p');
       brawlSec.classList.toggle('mode-board2p', mode === 'smartboard2p');
       brawlSec.classList.toggle('mode-tvpad', mode === 'tvpad2p');
+      brawlSec.classList.toggle('grammar-locked', Boolean(state.grammarLock));
     }
     const tvBadge = document.getElementById('tvPadCodeBadge');
     if (tvBadge) tvBadge.style.display = mode === 'tvpad2p' ? '' : 'none';
@@ -638,7 +689,7 @@ QF.Brawl = (() => {
 
     showAnnouncer(
       isBoss ? `ACTION BOSS: ${bossDef.name}` : (mode === 'ladder' ? `STAGE ${ladderStage + 1}/${state.ladderTotal}` : `ROUND 1`),
-      isBoss ? bossDef.gimmick : 'FIGHT!',
+      isBoss ? bossDef.gimmick : (state.grammarLock ? 'ANSWER A / B / C TO LOAD ⚡ STRIKES!' : 'FIGHT!'),
       isBoss ? bossDef.color : '#fde047',
       1.35
     );
@@ -749,6 +800,11 @@ QF.Brawl = (() => {
         p0.ex >= 100 || (!p0.burstUsed && (p0.hitsTakenCombo >= 4 || p0.hp <= p0.maxHp * 0.35)),
         p1.ex >= 100 || (!p1.burstUsed && (p1.hitsTakenCombo >= 4 || p1.hp <= p1.maxHp * 0.35))
       ],
+      grammarLock: Boolean(state.grammarLock),
+      ammo: [p0.grammarAmmo || 0, p1.grammarAmmo || 0],
+      maxAmmo: MAX_GRAMMAR_AMMO,
+      wrongLock: [Math.ceil((p0.grammarLockout || 0) * 10) / 10, Math.ceil((p1.grammarLockout || 0) * 10) / 10],
+      wrongIdx: [typeof p0.wrongChoiceIdx === 'number' ? p0.wrongChoiceIdx : -1, typeof p1.wrongChoiceIdx === 'number' ? p1.wrongChoiceIdx : -1],
       prompt: state.curPrompt ? { prompt: state.curPrompt.prompt, choices: state.curPrompt.choices } : null,
       qte,
       winnerSide: state.winnerSide
@@ -1054,6 +1110,10 @@ QF.Brawl = (() => {
     const f = state.fighters[side];
     f.grammarStreak = (f.grammarStreak || 0) + 1;
     const tier = f.grammarStreak >= 5 ? 'ultra' : (f.grammarStreak >= 3 ? 'blue' : 'gold');
+    const ammoGain = state.grammarLock ? (f.grammarStreak >= 3 ? 4 : 3) : 0;
+    if (state.grammarLock) {
+      f.grammarAmmo = Math.min(MAX_GRAMMAR_AMMO, (f.grammarAmmo || 0) + ammoGain);
+    }
     const extraEx = fromRune ? 55 : 40;
     f.ex = clamp(f.ex + extraEx, 0, 100);
     f.overdriveHits = f.perks.has('long_od') ? 6 : 4;
@@ -1101,11 +1161,15 @@ QF.Brawl = (() => {
     state.camHitZoom = Math.max(state.camHitZoom, tier === 'ultra' ? 0.14 : 0.08);
     spawnRing(f.x, f.y + 95, state.flashColor, tier === 'ultra' ? 230 : 185);
     spawnBurst(f.x, f.y + 95, state.flashColor, '#10b981', 24, 580, 'spark');
-    const popTitle = tier === 'ultra'
-      ? `★ ULTRA INSTINCT ×${f.grammarStreak}! (2.3× DMG)`
-      : (tier === 'blue'
-          ? `💎 BLUE OVERDRIVE ×${f.grammarStreak}! (2.05× DMG)`
-          : (fromRune ? '⚡ RUNE DRIVE RUSH! +2 DRIVE' : '⚡ DRIVE RUSH! +2 DRIVE • 1.85×'));
+    const popTitle = state.grammarLock && !fromRune
+      ? (tier === 'ultra'
+          ? `★ ULTRA INSTINCT! +${ammoGain}⚡ (2.3×)`
+          : (tier === 'blue' ? `💎 +${ammoGain}⚡ STRIKES! (2.05×)` : `⚡ +${ammoGain} STRIKES LOADED!`))
+      : (tier === 'ultra'
+          ? `★ ULTRA INSTINCT ×${f.grammarStreak}! (2.3× DMG)`
+          : (tier === 'blue'
+              ? `💎 BLUE OVERDRIVE ×${f.grammarStreak}! (2.05× DMG)`
+              : (fromRune ? '⚡ RUNE DRIVE RUSH! +2 DRIVE' : '⚡ DRIVE RUSH! +2 DRIVE • 1.85×')));
     spawnPopup(f.x, f.y + 225, popTitle, state.flashColor, tier === 'ultra' ? 1.24 : 1.12);
     if (tier === 'ultra') {
       showAnnouncer('ULTRA INSTINCT!', `${f.grammarStreak}× GRAMMAR STREAK • 2.3× DMG!`, '#f8fafc', 1.15);
@@ -1187,11 +1251,15 @@ QF.Brawl = (() => {
   function triggerGrammarAnswer(side, choiceIdx) {
     if (!state || state.paused || state.phase !== 'fight' || state.promptLock > 0 || !state.curPrompt) return;
     const p = state.curPrompt;
-    const isCorrect = Number(choiceIdx) === p.answer;
-    if (side === 0) recordGrammarStat(isCorrect, p, choiceIdx);
     const f = state.fighters[side];
     const opp = state.fighters[1 - side];
+    if (!f || f.grammarLockout > 0 || f.wrongChoiceIdx === Number(choiceIdx)) return;
+    const isCorrect = Number(choiceIdx) === p.answer;
+    if (side === 0) recordGrammarStat(isCorrect, p, choiceIdx);
     if (isCorrect) {
+      f.wrongChoiceIdx = -1;
+      f.grammarLockout = 0;
+      if (opp) { opp.wrongChoiceIdx = -1; opp.grammarLockout = 0; }
       // SPECIAL PRIORITY: Instant SF6 Counter-Parry if opponent is charging Crimson Drive Impact!
       if (opp && opp.state === 'atk' && opp.atkKind === 'drive_impact' && opp.stateTimer < opp.atkActiveStart) {
         opp.state = 'dizzy';
@@ -1204,6 +1272,9 @@ QF.Brawl = (() => {
         f.burnoutTimer = 0;
         f.ex = clamp(f.ex + 35, 0, 100);
         f.grammarStreak = (f.grammarStreak || 0) + 1;
+        if (state.grammarLock) {
+          f.grammarAmmo = Math.min(MAX_GRAMMAR_AMMO, (f.grammarAmmo || 0) + (f.grammarStreak >= 3 ? 4 : 3));
+        }
         state.hitStop = 0.14;
         state.camHitZoom = 0.16;
         state.camShake = Math.max(state.camShake, 16);
@@ -1223,6 +1294,8 @@ QF.Brawl = (() => {
       } else {
         igniteOverdrive(side, false);
       }
+      state.promptFeedback = { idx: choiceIdx, ok: true, ans: p.answer, side, timer: 0.55 };
+      state.promptLock = 0.58;
     } else {
       f.grammarStreak = 0;
       f.ex = Math.max(0, f.ex - 15);
@@ -1234,12 +1307,36 @@ QF.Brawl = (() => {
       }
       f.hitFlash = 0.16;
       f.hitFlashColor = '#ef4444';
-      spawnPopup(f.x, f.y + 215, 'KI BACKFIRE! -1.5 DRIVE', '#f87171', 1.0);
       if (QF.Audio && QF.Audio.wrong) QF.Audio.wrong();
-      showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
+      if (state.grammarLock) {
+        f.grammarAmmo = Math.max(0, (f.grammarAmmo || 0) - 1);
+        f.hp = Math.max(1, f.hp - 8);
+        f.wrongChoiceIdx = Number(choiceIdx);
+        const human2p = isTwoPlayerMode() && !(state.mode === 'tvpad2p' && state.tvP2Ai);
+        if (human2p) {
+          f.grammarLockout = 2.2;
+          if (opp && opp.wrongChoiceIdx >= 0) {
+            state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.85 };
+            state.promptLock = 0.88;
+            showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
+          } else {
+            spawnPopup(f.x, f.y + 215, '❌ WRONG! -8 HP • 2.2s LOCK', '#f87171', 1.0);
+            showRuleToast(`P${side + 1} MISSED! P${2 - side} STEAL CHANCE!`, 'bad');
+          }
+        } else {
+          f.grammarLockout = 1.5;
+          spawnPopup(f.x, f.y + 215, '❌ WRONG! -8 HP • 1.5s LOCK', '#f87171', 1.0);
+          state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.65 };
+          state.promptLock = 0.68;
+          showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
+        }
+      } else {
+        spawnPopup(f.x, f.y + 215, 'KI BACKFIRE! -1.5 DRIVE', '#f87171', 1.0);
+        showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
+        state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.52 };
+        state.promptLock = 0.55;
+      }
     }
-    state.promptFeedback = { idx: choiceIdx, ok: isCorrect, ans: p.answer, timer: 0.52 };
-    state.promptLock = 0.55;
     syncGrammarDom();
     syncHudDom(false);
   }
@@ -1357,6 +1454,9 @@ QF.Brawl = (() => {
     if (isCorrect) {
       if (winner.side === 0) state.clashWins += 1;
       winner.grammarStreak = (winner.grammarStreak || 0) + 1;
+      if (state.grammarLock) {
+        winner.grammarAmmo = Math.min(MAX_GRAMMAR_AMMO, (winner.grammarAmmo || 0) + 3);
+      }
       winner.ex = clamp(winner.ex + 35, 0, 100);
       winner.guard = clamp(winner.guard + 200, 0, winner.maxGuard);
       winner.inBurnout = false;
@@ -1703,6 +1803,12 @@ QF.Brawl = (() => {
       f.inBurnout = false;
       f.recentMoves = [];
       f.grammarStreak = 0;
+      f.grammarAmmo = state.grammarLock ? 0 : MAX_GRAMMAR_AMMO;
+      f.grammarLockout = 0;
+      f.wrongChoiceIdx = -1;
+      f.lastAtkAmmoCost = 0;
+      f.lastEmptyWarnAt = 0;
+      f.aiAmmoTimer = 4.2;
       f.diArmorHits = 0;
       f.walkingBack = false;
       if (f.isBoss) f.armor = f.maxArmor;
@@ -1738,7 +1844,7 @@ QF.Brawl = (() => {
     state.phase = 'intro';
     state.phaseTimer = 1.25;
     const label = state.round === state.roundMax ? 'FINAL ROUND' : `ROUND ${state.round}`;
-    showAnnouncer(label, 'FIGHT!', '#fde047', 1.25);
+    showAnnouncer(label, state.grammarLock ? 'ANSWER A / B / C TO LOAD ⚡ STRIKES!' : 'FIGHT!', '#fde047', 1.25);
     if (QF.Audio && QF.Audio.announce) QF.Audio.announce(`${label}! Fight!`);
     syncHudDom(true);
   }
@@ -1983,6 +2089,17 @@ QF.Brawl = (() => {
     if (f.state === 'atk' && !canChordOverride) return false;
     if (!canChordOverride && f.atkGapCd > 0) return false;
 
+    if (state.grammarLock) {
+      const extraCost = canChordOverride ? Math.max(0, 2 - (f.lastAtkAmmoCost || 0)) : 2;
+      if ((f.grammarAmmo || 0) < extraCost) {
+        if (isHumanFighter(f)) triggerAmmoEmptyFeedback(f, 2);
+        return false;
+      }
+      f.grammarAmmo = Math.max(0, (f.grammarAmmo || 0) - extraCost);
+      f.lastAtkAmmoCost = 2;
+      syncAmmoDom();
+    }
+
     const d = ATTACK_DEFS.throw;
     f.state = 'atk';
     f.atkKind = 'throw';
@@ -2060,10 +2177,24 @@ QF.Brawl = (() => {
       else if (f.y <= 14 && dir.back) kind = 'tatsu';
     }
 
+    if (state.grammarLock) {
+      const cost = getMoveAmmoCost(kind);
+      if ((f.grammarAmmo || 0) < cost) {
+        if (isHumanFighter(f)) triggerAmmoEmptyFeedback(f, cost);
+        return;
+      }
+    }
+
     if (kind === 'special' || kind === 'shoryuken' || kind === 'tatsu') {
       // Canceling from a landed combo hit makes command specials crisp & free of cooldown penalty!
       if (!isComboCancel && f.specialCd > 0 && f.ex < 20) return;
       if (!isComboCancel && f.specialCd > 0) f.ex = Math.max(0, f.ex - 20);
+      if (state.grammarLock) {
+        const cost = getMoveAmmoCost(kind);
+        f.grammarAmmo = Math.max(0, (f.grammarAmmo || 0) - cost);
+        f.lastAtkAmmoCost = cost;
+        syncAmmoDom();
+      }
       f.specialCd = (kind === 'special') ? 2.4 : 1.5;
       if (kind === 'special') { executeSpecial(f); return; }
       const d = ATTACK_DEFS[kind];
@@ -2097,6 +2228,13 @@ QF.Brawl = (() => {
       }
       if (QF.Audio && QF.Audio.superMove) QF.Audio.superMove();
       return;
+    }
+
+    if (state.grammarLock) {
+      const cost = getMoveAmmoCost(kind);
+      f.grammarAmmo = Math.max(0, (f.grammarAmmo || 0) - cost);
+      f.lastAtkAmmoCost = cost;
+      syncAmmoDom();
     }
 
     const d = ATTACK_DEFS[kind] || ATTACK_DEFS.light1;
@@ -2197,6 +2335,9 @@ QF.Brawl = (() => {
     if (isParry) {
       def.ex = clamp(def.ex + (def.perks.has('parry_heal') ? 35 : 25), 0, 100);
       def.guard = def.maxGuard;
+      if (state.grammarLock) {
+        def.grammarAmmo = Math.min(MAX_GRAMMAR_AMMO, (def.grammarAmmo || 0) + 1);
+      }
       if (def.perks.has('parry_heal')) def.hp = Math.min(def.maxHp, def.hp + Math.round(def.maxHp * 0.12));
       atk.state = 'hitstun';
       atk.stateTimer = 0.56;
@@ -2214,7 +2355,7 @@ QF.Brawl = (() => {
       spawnRing(def.x + def.facing * 32, def.y + 95, '#fde047', 195);
       spawnImpactStar(def.x + def.facing * 32, def.y + 95, '#fde047', 96);
       spawnBurst(def.x + def.facing * 32, def.y + 95, '#fde047', '#ffffff', 28, 620, 'spark');
-      spawnPopup(def.x, def.y + 230, '★ PERFECT PARRY! +25% EX', '#fde047', 1.2);
+      spawnPopup(def.x, def.y + 230, state.grammarLock ? '★ PERFECT PARRY! +1⚡ +25% EX' : '★ PERFECT PARRY! +25% EX', '#fde047', 1.2);
       showAnnouncer('PERFECT PARRY!', 'COUNTER OPENING!', '#fde047', 0.85);
       if (def.isBoss) def.armor = Math.max(0, def.armor - 40);
       if (atk.isBoss) {
@@ -2419,7 +2560,7 @@ QF.Brawl = (() => {
     }
 
     // Mid-Round DBZ Dramatic Clash trigger when rival hits <= 50% HP!
-    if (state.mode !== 'dojo' && state.phase === 'fight' && !state.clashUsedThisRound && def.side === 1 && def.hp > 0 && def.hp <= def.maxHp * 0.5 && atk.hp > 0) {
+    if (state.mode !== 'dojo' && state.phase === 'fight' && !state.clashUsedThisRound && (def.side === 1 || isTwoPlayerMode()) && def.hp > 0 && def.hp <= def.maxHp * 0.5 && atk.hp > 0) {
       startClash('HALF_HP');
     }
 
@@ -2590,6 +2731,15 @@ QF.Brawl = (() => {
     ai.facing = dx >= 0 ? 1 : -1;
     ai.aiTimer -= dt;
     ai.aiGrammarTimer -= dt;
+
+    if (state.grammarLock) {
+      ai.aiAmmoTimer = (ai.aiAmmoTimer || 4.2) - dt;
+      if (ai.aiAmmoTimer <= 0) {
+        ai.aiAmmoTimer = rand(3.8, 5.6);
+        ai.grammarAmmo = Math.min(MAX_GRAMMAR_AMMO, (ai.grammarAmmo || 0) + 3);
+        spawnPopup(ai.x, ai.y + 210, 'AI +3⚡', '#fda4af', 0.85);
+      }
+    }
 
     if (ai.aiGrammarTimer <= 0) {
       ai.aiGrammarTimer = rand(8, 13);
@@ -3027,6 +3177,15 @@ QF.Brawl = (() => {
           setTimeout(() => btn.classList.remove('pressed'), 110);
         });
       });
+      boardPads.querySelectorAll('[data-qidx]').forEach(btn => {
+        const side = Number(btn.dataset.side) || 0;
+        const qidx = Number(btn.dataset.qidx);
+        btn.addEventListener('pointerdown', ev => {
+          ev.preventDefault();
+          if (QF.Audio && QF.Audio.unlock) QF.Audio.unlock();
+          triggerGrammarAnswer(side, qidx);
+        });
+      });
     }
   }
 
@@ -3156,22 +3315,27 @@ QF.Brawl = (() => {
       state.promptLock -= dt;
       if (state.promptLock <= 0) {
         state.promptFeedback = null;
+        state.fighters.forEach(ff => { ff.wrongChoiceIdx = -1; });
         state.curPrompt = buildBrawlPrompt();
         syncGrammarDom();
       }
     }
 
-    // Floating Grammar Rune spawn
-    if (!state.grammarRune) {
-      state.runeCooldown -= sDt;
-      if (state.runeCooldown <= 0) {
-        spawnGrammarRune();
-        state.runeCooldown = 8.5;
+    // Floating Grammar Rune spawn (disabled during Mandatory Grammar Lock so players must answer!)
+    if (!state.grammarLock) {
+      if (!state.grammarRune) {
+        state.runeCooldown -= sDt;
+        if (state.runeCooldown <= 0) {
+          spawnGrammarRune();
+          state.runeCooldown = 8.5;
+        }
+      } else {
+        state.grammarRune.life += sDt;
+        state.grammarRune.bob += sDt * 3.8;
+        if (state.grammarRune.life >= state.grammarRune.maxLife) state.grammarRune = null;
       }
     } else {
-      state.grammarRune.life += sDt;
-      state.grammarRune.bob += sDt * 3.8;
-      if (state.grammarRune.life >= state.grammarRune.maxLife) state.grammarRune = null;
+      state.grammarRune = null;
     }
 
     // Player inputs
@@ -3366,6 +3530,7 @@ QF.Brawl = (() => {
     f.atkGapCd = Math.max(0, f.atkGapCd - dt);
     f.blockstunTimer = Math.max(0, f.blockstunTimer - dt);
     f.awakenTimer = Math.max(0, f.awakenTimer - dt);
+    f.grammarLockout = Math.max(0, (f.grammarLockout || 0) - dt);
     if (f.overdriveTimer > 0) {
       f.overdriveTimer -= dt;
       if (f.overdriveTimer <= 0) f.overdriveHits = 0;
@@ -4001,7 +4166,7 @@ QF.Brawl = (() => {
 
     const isLandPhone = w > h && h <= 460;
     const isPortPhone = h > w && w <= 560;
-    const floorScreenY = isPortPhone ? h * 0.62 : (state.mode === 'smartboard2p' ? h * 0.72 : (isLandPhone ? h * 0.87 : h * 0.88));
+    const floorScreenY = isPortPhone ? h * 0.62 : (state.mode === 'smartboard2p' ? h * 0.68 : (isLandPhone ? h * 0.87 : h * 0.88));
     const unitScale = clamp(Math.min(w / 1080, h / 620), 0.56, 1.18) * state.camZoom;
 
     const sx = (Math.random() - 0.5) * state.camShake * 2 + state.camKickX;
@@ -4456,6 +4621,7 @@ QF.Brawl = (() => {
     if (!row) return;
     const is2p = isTwoPlayerMode();
     const isBoard2p = state.mode === 'smartboard2p';
+    const abc = ['A', 'B', 'C'];
     row.innerHTML = p.choices.map((c, idx) => {
       let cls = 'bg-pill';
       if (fb) {
@@ -4463,10 +4629,12 @@ QF.Brawl = (() => {
         else if (idx === fb.idx && !fb.ok) cls += ' bad';
       }
       if (isBoard2p) {
+        const p0Bad = state.fighters[0] && (state.fighters[0].wrongChoiceIdx === idx || state.fighters[0].grammarLockout > 0);
+        const p1Bad = state.fighters[1] && (state.fighters[1].wrongChoiceIdx === idx || state.fighters[1].grammarLockout > 0);
         return `<div class="${cls} split-2p" data-bidx="${idx}">
-          <button type="button" class="bg-side-btn p1" data-side="0" data-bidx="${idx}">P1</button>
-          <span class="bg-split-txt" data-bidx="${idx}">${escapeHtml(c)}</span>
-          <button type="button" class="bg-side-btn p2" data-side="1" data-bidx="${idx}">P2</button>
+          <button type="button" class="bg-side-btn p1${p0Bad ? ' locked-wrong' : ''}" data-side="0" data-bidx="${idx}">P1</button>
+          <span class="bg-split-txt" data-bidx="${idx}"><kbd class="bg-abc">${abc[idx] || idx + 1}</kbd>${escapeHtml(c)}</span>
+          <button type="button" class="bg-side-btn p2${p1Bad ? ' locked-wrong' : ''}" data-side="1" data-bidx="${idx}">P2</button>
         </div>`;
       }
       if (is2p) {
@@ -4475,6 +4643,27 @@ QF.Brawl = (() => {
       }
       return `<button type="button" class="${cls}" data-bidx="${idx}"><kbd>${idx + 1}</kbd><span>${escapeHtml(c)}</span></button>`;
     }).join('');
+    if (isBoard2p) {
+      [0, 1].forEach(s => {
+        const qRow = document.getElementById(`bbpQuiz${s}`);
+        const f = state.fighters[s];
+        if (!qRow) return;
+        qRow.querySelectorAll('.bbp-qbtn').forEach((btn, idx) => {
+          const has = idx < p.choices.length;
+          btn.style.display = has ? '' : 'none';
+          const sp = btn.querySelector('span');
+          const choice = p.choices[idx] || '';
+          if (sp) sp.textContent = choice.length > 18 ? choice.slice(0, 16) + '…' : choice;
+          btn.classList.remove('ok', 'bad');
+          if (fb) {
+            if (idx === fb.ans) btn.classList.add('ok');
+            else if (idx === fb.idx && !fb.ok && (!fb.side && fb.side !== 0 ? true : fb.side === s)) btn.classList.add('bad');
+          } else if (f && f.wrongChoiceIdx === idx) {
+            btn.classList.add('bad');
+          }
+        });
+      });
+    }
     if (isBoard2p) {
       row.querySelectorAll('.bg-side-btn').forEach(btn => {
         btn.addEventListener('pointerdown', ev => {
@@ -4531,9 +4720,67 @@ QF.Brawl = (() => {
     if (rewardEl) rewardEl.textContent = done ? `COMPLETE! +${r.bonusEx}% EX` : `REWARD: +${r.bonusEx}% EX • +${r.bonusDmg} DMG`;
   }
 
+  function syncAmmoDom() {
+    if (!state) return;
+    const locked = Boolean(state.grammarLock);
+    const boardPads = document.getElementById('brawlBoardPads');
+    [0, 1].forEach(idx => {
+      const f = state.fighters[idx];
+      if (!f) return;
+      const ammo = f.grammarAmmo || 0;
+      const lockSec = f.grammarLockout || 0;
+      const wrap = document.getElementById(`bhAmmoWrap${idx}`);
+      const lbl = document.getElementById(`bhAmmoLbl${idx}`);
+      const pips = document.getElementById(`bhAmmoPips${idx}`);
+      if (wrap) {
+        wrap.style.display = locked ? '' : 'none';
+        wrap.classList.toggle('empty', locked && ammo <= 0);
+      }
+      if (lbl) lbl.textContent = lockSec > 0 ? `❌ ${lockSec.toFixed(1)}s` : (ammo <= 0 ? `🔒 0/${MAX_GRAMMAR_AMMO}` : `⚡ ${ammo}/${MAX_GRAMMAR_AMMO}`);
+      if (pips) {
+        Array.from(pips.children).forEach((el, k) => el.classList.toggle('on', k < ammo));
+      }
+      const bbpAmmo = document.getElementById(`bbpAmmo${idx}`);
+      if (bbpAmmo) {
+        if (!locked) {
+          bbpAmmo.textContent = idx === 0 ? 'LEFT PAD • TAP OR HOLD' : 'RIGHT PAD • TAP OR HOLD';
+          bbpAmmo.className = 'bbp-ammo';
+        } else if (lockSec > 0) {
+          bbpAmmo.textContent = `❌ LOCKED ${lockSec.toFixed(1)}s`;
+          bbpAmmo.className = 'bbp-ammo lockout';
+        } else if (ammo <= 0) {
+          bbpAmmo.textContent = `🔒 0/${MAX_GRAMMAR_AMMO} • ANSWER A/B/C!`;
+          bbpAmmo.className = 'bbp-ammo empty';
+        } else {
+          bbpAmmo.textContent = `⚡ ${ammo}/${MAX_GRAMMAR_AMMO} STRIKES`;
+          bbpAmmo.className = 'bbp-ammo charged';
+        }
+      }
+      const qRow = document.getElementById(`bbpQuiz${idx}`);
+      if (qRow) {
+        qRow.classList.toggle('urgent', locked && ammo <= 0 && lockSec <= 0);
+        qRow.classList.toggle('locked-wrong', lockSec > 0);
+      }
+      if (boardPads) {
+        ['light', 'heavy', 'special'].forEach(act => {
+          const btn = boardPads.querySelector(`[data-side="${idx}"][data-tap="${act}"]`);
+          if (btn) btn.classList.toggle('ammo-locked', locked && ammo < getMoveAmmoCost(act));
+        });
+      }
+    });
+    const p0Ammo = state.fighters[0] ? (state.fighters[0].grammarAmmo || 0) : 0;
+    const soloLight = document.getElementById('bBtnLight');
+    const soloHeavy = document.getElementById('bBtnHeavy');
+    const soloSpec = document.getElementById('bBtnSpec');
+    if (soloLight) soloLight.classList.toggle('ammo-locked', locked && p0Ammo < 1);
+    if (soloHeavy) soloHeavy.classList.toggle('ammo-locked', locked && p0Ammo < 2);
+    if (soloSpec) soloSpec.classList.toggle('ammo-locked', locked && p0Ammo < 2);
+  }
+
   function syncHudDom(forceGrammar) {
     if (!state) return;
     if (forceGrammar) { syncGrammarDom(); syncComboGuideDom(); }
+    syncAmmoDom();
     if (state.mode === 'tvpad2p') pushTvStateToPads(Boolean(forceGrammar));
     const p0 = state.fighters[0];
     const p1 = state.fighters[1];
@@ -4620,7 +4867,7 @@ QF.Brawl = (() => {
       const diAlert = p1.state === 'atk' && p1.atkKind === 'drive_impact' && p1.stateTimer < p1.atkActiveStart;
       gBar.classList.toggle('counter-alert', diAlert);
       const badge = gBar.querySelector('.bg-badge');
-      if (badge) badge.textContent = diAlert ? '🛡 PARRY NOW!' : '⚡ OVERDRIVE';
+      if (badge) badge.textContent = diAlert ? '🛡 PARRY NOW!' : (state.grammarLock ? '🔒 ANSWER TO STRIKE (+3⚡)' : '⚡ OVERDRIVE');
     }
 
     // Dojo toolbar

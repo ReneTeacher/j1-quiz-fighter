@@ -423,6 +423,14 @@
           </div>
         </div>
 
+        <div class="sub-section" id="brawlQuizRuleSection">
+          <label class="sub-lbl">GRAMMAR COMBAT RULE</label>
+          <div class="brawl-mode-pills compact" id="brawlQuizRuleSeg">
+            <button type="button" data-bql="mandatory">🔒 MUST ANSWER TO ATTACK (CLASSROOM)</button>
+            <button type="button" class="on" data-bql="bonus">⚡ BONUS OVERDRIVE (FREE FIGHT)</button>
+          </div>
+        </div>
+
         <div class="sub-section" id="brawlDiffSection">
           <label class="sub-lbl">2. AI DIFFICULTY</label>
           <div class="brawl-mode-pills compact" id="brawlDiffSeg">
@@ -478,6 +486,10 @@
               <div class="bh-ex-track" title="EX Super Gauge (100% = ULTRA ART)"><i id="bhEx0" class="bh-ex-fill"></i></div>
               <div class="bh-gd-track" title="6-Segment Drive Gauge (Empty = BURNOUT!)"><i id="bhGuard0" class="bh-gd-fill"></i></div>
             </div>
+            <div id="bhAmmoWrap0" class="bh-ammo-wrap" style="display:none">
+              <span class="bh-ammo-lbl" id="bhAmmoLbl0">🔒 0/6</span>
+              <div class="bh-ammo-pips" id="bhAmmoPips0"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
           </div>
         </div>
 
@@ -501,6 +513,10 @@
             <div class="bh-sub-bars">
               <div class="bh-ex-track"><i id="bhEx1" class="bh-ex-fill"></i></div>
               <div class="bh-gd-track"><i id="bhGuard1" class="bh-gd-fill"></i></div>
+            </div>
+            <div id="bhAmmoWrap1" class="bh-ammo-wrap" style="display:none">
+              <span class="bh-ammo-lbl" id="bhAmmoLbl1">🔒 0/6</span>
+              <div class="bh-ammo-pips" id="bhAmmoPips1"><i></i><i></i><i></i><i></i><i></i><i></i></div>
             </div>
             <div id="bhBossArmorWrap" class="bh-armor-wrap" style="display:none">
               <small>🛡 ARMOR</small>
@@ -588,7 +604,12 @@
       <!-- Smartboard 2P Multi-Touch Big-Button Arcade Pads -->
       <div id="brawlBoardPads" class="brawl-board-pads" aria-label="Smartboard 2-Player Controls">
         <div class="bbp-wing p1">
-          <div class="bbp-head"><span class="bbp-tag p1">P1</span><small>LEFT PAD • TAP OR HOLD</small></div>
+          <div class="bbp-head"><span class="bbp-tag p1">P1</span><span id="bbpAmmo0" class="bbp-ammo">🔒 0/6 ⚡ ANSWER!</span></div>
+          <div class="bbp-quiz-row" id="bbpQuiz0">
+            <button type="button" class="bbp-qbtn" data-side="0" data-qidx="0"><b>A</b><span></span></button>
+            <button type="button" class="bbp-qbtn" data-side="0" data-qidx="1"><b>B</b><span></span></button>
+            <button type="button" class="bbp-qbtn" data-side="0" data-qidx="2"><b>C</b><span></span></button>
+          </div>
           <div class="bbp-row move">
             <button type="button" class="bbp-btn dir" data-side="0" data-hold="left">◀<small>BACK</small></button>
             <button type="button" class="bbp-btn dir" data-side="0" data-hold="right">▶<small>FWD</small></button>
@@ -596,14 +617,19 @@
             <button type="button" class="bbp-btn shield" data-side="0" data-hold="block">🛡<small>PARRY</small></button>
           </div>
           <div class="bbp-row act">
-            <button type="button" class="bbp-btn light" data-side="0" data-tap="light">👊<small>LIGHT</small></button>
-            <button type="button" class="bbp-btn heavy" data-side="0" data-tap="heavy">⚔️<small>HEAVY</small></button>
-            <button type="button" class="bbp-btn spec" data-side="0" data-tap="special">✨<small>SPECIAL</small></button>
+            <button type="button" class="bbp-btn light" data-side="0" data-tap="light"><em class="bbp-cost">1⚡</em>👊<small>LIGHT</small></button>
+            <button type="button" class="bbp-btn heavy" data-side="0" data-tap="heavy"><em class="bbp-cost">2⚡</em>⚔️<small>HEAVY</small></button>
+            <button type="button" class="bbp-btn spec" data-side="0" data-tap="special"><em class="bbp-cost">2⚡</em>✨<small>SPECIAL</small></button>
             <button type="button" class="bbp-btn power" id="bbpPower0" data-side="0" data-tap="power">🔥<small>POWER</small></button>
           </div>
         </div>
         <div class="bbp-wing p2">
-          <div class="bbp-head"><small>RIGHT PAD • TAP OR HOLD</small><span class="bbp-tag p2">P2</span></div>
+          <div class="bbp-head"><span id="bbpAmmo1" class="bbp-ammo">🔒 0/6 ⚡ ANSWER!</span><span class="bbp-tag p2">P2</span></div>
+          <div class="bbp-quiz-row" id="bbpQuiz1">
+            <button type="button" class="bbp-qbtn" data-side="1" data-qidx="0"><b>A</b><span></span></button>
+            <button type="button" class="bbp-qbtn" data-side="1" data-qidx="1"><b>B</b><span></span></button>
+            <button type="button" class="bbp-qbtn" data-side="1" data-qidx="2"><b>C</b><span></span></button>
+          </div>
           <div class="bbp-row move">
             <button type="button" class="bbp-btn shield" data-side="1" data-hold="block">🛡<small>PARRY</small></button>
             <button type="button" class="bbp-btn act-sm" data-side="1" data-tap="jump">▲<small>JUMP</small></button>
@@ -612,9 +638,9 @@
           </div>
           <div class="bbp-row act">
             <button type="button" class="bbp-btn power" id="bbpPower1" data-side="1" data-tap="power">🔥<small>POWER</small></button>
-            <button type="button" class="bbp-btn spec" data-side="1" data-tap="special">✨<small>SPECIAL</small></button>
-            <button type="button" class="bbp-btn heavy" data-side="1" data-tap="heavy">⚔️<small>HEAVY</small></button>
-            <button type="button" class="bbp-btn light" data-side="1" data-tap="light">👊<small>LIGHT</small></button>
+            <button type="button" class="bbp-btn spec" data-side="1" data-tap="special"><em class="bbp-cost">2⚡</em>✨<small>SPECIAL</small></button>
+            <button type="button" class="bbp-btn heavy" data-side="1" data-tap="heavy"><em class="bbp-cost">2⚡</em>⚔️<small>HEAVY</small></button>
+            <button type="button" class="bbp-btn light" data-side="1" data-tap="light"><em class="bbp-cost">1⚡</em>👊<small>LIGHT</small></button>
           </div>
         </div>
       </div>
@@ -1591,6 +1617,7 @@ Player 6</textarea>
             <div class="pad-bar pad-hp"><i id="padHpFill"></i></div>
             <div class="pad-bar pad-ex"><i id="padExFill"></i></div>
           </div>
+          <span id="padAmmoPill" class="pad-ammo-pill" style="display:none">🔒 0/6</span>
           <select id="padFighterSel" class="pad-fighter-sel" aria-label="Pick Fighter"></select>
           <span id="padCodePill" class="pad-code-pill">----</span>
           <button id="padExitBtn" class="btn small alt" type="button">EXIT</button>
@@ -1618,12 +1645,12 @@ Player 6</textarea>
           </div>
           <div class="pad-wing right">
             <div class="pad-row">
-              <button type="button" class="pad-btn spec" data-pact="special">✨<small>SPECIAL</small></button>
+              <button type="button" class="pad-btn spec" data-pact="special"><em class="pad-cost">2⚡</em>✨<small>SPECIAL</small></button>
               <button type="button" class="pad-btn power" id="padPowerBtn" data-pact="power">🔥<small>POWER</small></button>
             </div>
             <div class="pad-row">
-              <button type="button" class="pad-btn light" data-pact="light">👊<small>LIGHT</small></button>
-              <button type="button" class="pad-btn heavy" data-pact="heavy">⚔️<small>HEAVY</small></button>
+              <button type="button" class="pad-btn light" data-pact="light"><em class="pad-cost">1⚡</em>👊<small>LIGHT</small></button>
+              <button type="button" class="pad-btn heavy" data-pact="heavy"><em class="pad-cost">2⚡</em>⚔️<small>HEAVY</small></button>
             </div>
           </div>
         </div>
@@ -1652,11 +1679,11 @@ Player 6</textarea>
   <script src="js/stage3d.js?v=20261220b"></script>
   <script src="js/renderer.js?v=20261220f"></script>
   <script src="js/ai.js?v=20261220b"></script>
-  <script src="js/qr.js?v=20261228c"></script>
-  <script src="js/net.js?v=20261228c"></script>
+  <script src="js/qr.js?v=20261228d"></script>
+  <script src="js/net.js?v=20261228d"></script>
   <script src="js/battle.js?v=20261220b"></script>
-  <script src="js/brawl.js?v=20261228c"></script>
-  <script src="js/ui.js?v=20261228c"></script>
+  <script src="js/brawl.js?v=20261228d"></script>
+  <script src="js/ui.js?v=20261228d"></script>
   <script src="js/main.js?v=20261220b"></script>
 </body>
 </html>

@@ -3235,6 +3235,7 @@ QF.UI = (() => {
       mode: 'duel',
       diff: 'brawler',
       bossId: 'tense_rex',
+      grammarLock: false,
       p1Id: (QF.STATE.players[0] && QF.STATE.players[0].fighterId) || 'brucelee',
       p2Id: 'elon'
     };
@@ -3242,6 +3243,10 @@ QF.UI = (() => {
     function renderBrawlLobby() {
       const mSeg = $('brawlModeSeg');
       if (mSeg) mSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bm === brawlCfg.mode));
+      const qrSec = $('brawlQuizRuleSection');
+      if (qrSec) qrSec.style.display = brawlCfg.mode === 'dojo' ? 'none' : '';
+      const qrSeg = $('brawlQuizRuleSeg');
+      if (qrSeg) qrSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.bql === 'mandatory') === Boolean(brawlCfg.grammarLock)));
       const dSeg = $('brawlDiffSeg');
       if (dSeg) dSeg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.bd === brawlCfg.diff));
 
@@ -3353,6 +3358,14 @@ QF.UI = (() => {
       $('brawlModeSeg').querySelectorAll('button').forEach(b => onTap(b, () => {
         QF.Audio.unlock(); QF.Audio.blip();
         brawlCfg.mode = b.dataset.bm || 'duel';
+        brawlCfg.grammarLock = (brawlCfg.mode === 'smartboard2p' || brawlCfg.mode === 'tvpad2p' || brawlCfg.mode === 'local2p');
+        renderBrawlLobby();
+      }));
+    }
+    if ($('brawlQuizRuleSeg')) {
+      $('brawlQuizRuleSeg').querySelectorAll('button').forEach(b => onTap(b, () => {
+        QF.Audio.unlock(); QF.Audio.blip();
+        brawlCfg.grammarLock = b.dataset.bql === 'mandatory';
         renderBrawlLobby();
       }));
     }
@@ -3374,6 +3387,7 @@ QF.UI = (() => {
               diff: brawlCfg.diff,
               p1Id: brawlCfg.p1Id,
               p2Id: brawlCfg.p2Id,
+              grammarLock: Boolean(brawlCfg.grammarLock),
               openPairOverlay: true,
               tvP2Ai: true
             });
@@ -3383,6 +3397,7 @@ QF.UI = (() => {
               mode: brawlCfg.mode,
               diff: brawlCfg.diff,
               bossId: brawlCfg.bossId,
+              grammarLock: Boolean(brawlCfg.grammarLock),
               p1Id: brawlCfg.p1Id,
               p2Id: brawlCfg.p2Id
             });
@@ -3450,6 +3465,35 @@ QF.UI = (() => {
       if ($('padPowerBtn') && Array.isArray(data.canPower)) {
         $('padPowerBtn').classList.toggle('ready', Boolean(data.canPower[side]));
       }
+      const gLocked = Boolean(data.grammarLock);
+      const myAmmo = Array.isArray(data.ammo) ? (Number(data.ammo[side]) || 0) : 6;
+      const maxAmmo = Number(data.maxAmmo) || 6;
+      const myWrongLock = Array.isArray(data.wrongLock) ? (Number(data.wrongLock[side]) || 0) : 0;
+      const padScreen = $('brawlPadScreen');
+      if (padScreen) padScreen.classList.toggle('grammar-locked', gLocked);
+      const ammoPill = $('padAmmoPill');
+      if (ammoPill) {
+        ammoPill.style.display = gLocked ? '' : 'none';
+        if (myWrongLock > 0) {
+          ammoPill.textContent = `❌ ${myWrongLock.toFixed(1)}s`;
+          ammoPill.className = 'pad-ammo-pill lockout';
+        } else if (myAmmo <= 0) {
+          ammoPill.textContent = `🔒 0/${maxAmmo} ANSWER!`;
+          ammoPill.className = 'pad-ammo-pill empty';
+        } else {
+          ammoPill.textContent = `⚡ ${myAmmo}/${maxAmmo}`;
+          ammoPill.className = 'pad-ammo-pill';
+        }
+      }
+      const padCtrl = $('padControllerGrid');
+      if (padCtrl) {
+        const lightBtn = padCtrl.querySelector('[data-pact="light"]');
+        const heavyBtn = padCtrl.querySelector('[data-pact="heavy"]');
+        const specBtn = padCtrl.querySelector('[data-pact="special"]');
+        if (lightBtn) lightBtn.classList.toggle('ammo-locked', gLocked && myAmmo < 1);
+        if (heavyBtn) heavyBtn.classList.toggle('ammo-locked', gLocked && myAmmo < 2);
+        if (specBtn) specBtn.classList.toggle('ammo-locked', gLocked && myAmmo < 2);
+      }
       const gBox = $('padGrammarBox');
       const gTag = $('padGTag');
       const gPr = $('padGPrompt');
@@ -3457,6 +3501,8 @@ QF.UI = (() => {
       if (!gBox || !gPr || !gCh) return;
       const qte = data.qte && (data.qte.side === -1 || data.qte.side === side) ? data.qte : null;
       gBox.classList.toggle('qte', Boolean(qte));
+      gBox.classList.toggle('urgent', gLocked && myAmmo <= 0 && myWrongLock <= 0);
+      gBox.classList.toggle('lockout', myWrongLock > 0);
       if (data.phase === 'match_end') {
         if (gTag) gTag.textContent = data.winnerSide === side ? '🏆 YOU WIN!' : '💀 DEFEATED';
         gPr.textContent = 'Ready for another round?';
@@ -3471,7 +3517,7 @@ QF.UI = (() => {
         gCh.innerHTML = '';
         return;
       }
-      if (gTag) gTag.textContent = qte ? `★ ${qte.kind}!` : '⚡ OVERDRIVE';
+      if (gTag) gTag.textContent = qte ? `★ ${qte.kind}!` : (gLocked ? '🔒 ANSWER (+3⚡)' : '⚡ OVERDRIVE');
       gPr.textContent = activeQ.prompt || '';
       const keyStr = (activeQ.choices || []).join('|');
       if (gCh.dataset.keyStr !== keyStr) {
