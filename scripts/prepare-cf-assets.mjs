@@ -7,7 +7,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT_DIR, 'dist-cf');
-const PUBLIC_FILES = ['index.html', 'manifest.json'];
+const PUBLIC_FILES = ['index.html', 'studio.html', 'manifest.json'];
 const PUBLIC_DIRS = ['css', 'js', 'assets', 'topics'];
 const MAX_CF_FILE_BYTES = 25 * 1024 * 1024;
 

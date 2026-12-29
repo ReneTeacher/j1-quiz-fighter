@@ -576,7 +576,7 @@ function attachWebSocket(req, socket, head) {
 }
 
 // Only the game client is public. Server code, package files, git metadata and data/ (accounts) are never served.
-const STATIC_ALLOW_RE = /^\/(?:index\.html|manifest\.json|(?:assets|js|css|topics)\/.+)$/;
+const STATIC_ALLOW_RE = /^\/(?:index\.html|studio\.html|manifest\.json|(?:assets|js|css|topics)\/.+)$/;
 const GZIP_EXTS = new Set(['.html', '.js', '.css', '.json', '.svg']);
 const gzipCache = new Map();
 
@@ -590,7 +590,13 @@ function serveStatic(req, res) {
     res.end('Bad request');
     return;
   }
+  if (relPath === '/studio/') {
+    res.writeHead(302, { Location: '/studio' });
+    res.end();
+    return;
+  }
   if (relPath === '/' || relPath === '') relPath = '/index.html';
+  else if (relPath === '/studio') relPath = '/studio.html';
   if (!STATIC_ALLOW_RE.test(relPath) || relPath.includes('\0') || relPath.split('/').some(seg => seg.startsWith('.'))) {
     res.writeHead(404);
     res.end('Not found');

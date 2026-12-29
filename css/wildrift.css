@@ -5609,105 +5609,40 @@ body.phone-landscape.single-view .story-battle-cutin .sbc-portrait img { max-hei
 body.phone-landscape.single-view .story-battle-cutin .sbc-line { font-size: 10px !important; }
 body.phone-landscape.single-view .story-battle-cutin .sbc-ally { font-size: 9.5px !important; }
 
-/* =====================================================
-   AESTHETIC LOBBY THEMES (Sakura Pastel / Starlight Idol / Cozy Cream)
-   ===================================================== */
-body[data-theme="sakura"] {
-  --wr-obsidian: #240c1f;
-  --wr-navy: #3a1530;
-  --wr-glass: rgba(52, 18, 43, 0.86);
-  --wr-gold: #f472b6;
-  --wr-gold-hi: #fce7f3;
-  --wr-gold-lo: #be185d;
-  --wr-cyan: #f9a8d4;
-  --wr-cyan-hi: #fff1f2;
-  background: radial-gradient(circle at 22% 18%, #6b2152 0%, #3b1331 52%, #1d0919 100%);
+/* Standalone Starlight Boutique world switch pill in top header */
+.hdr-tools .world-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 11px;
+  height: 32px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: #5c1f40;
+  background: linear-gradient(135deg, #ffd6e8 0%, #f1dcff 55%, #fff0f6 100%);
+  border: 1.5px solid rgba(255, 198, 224, 0.92);
+  box-shadow: 0 3px 12px rgba(244, 114, 182, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
-body[data-theme="sakura"] .btn {
-  background: linear-gradient(160deg, #f9a8d4 0%, #ec4899 56%, #be185d 100%);
-  border-color: #fff1f2;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(80, 7, 36, 0.6);
-  filter: drop-shadow(0 3px 0 #831843);
+.hdr-tools .world-switch-pill:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: 0 5px 16px rgba(244, 114, 182, 0.5), inset 0 1px 0 #fff;
 }
-body[data-theme="sakura"] .btn.alt {
-  background: linear-gradient(165deg, rgba(76, 29, 64, 0.92), rgba(42, 14, 35, 0.94));
-  border-color: rgba(249, 168, 212, 0.68);
-  color: #fce7f3;
+.hdr-tools .world-switch-pill:active {
+  transform: translateY(0) scale(0.97);
 }
-body[data-theme="sakura"] .app-header,
-body[data-theme="sakura"] .bottom-nav,
-body[data-theme="sakura"] .class-war-strip {
-  border-color: rgba(249, 168, 212, 0.45);
-  background: rgba(46, 15, 38, 0.84);
-}
-body[data-theme="sakura"] .wr-pedestal-ring {
-  border-color: rgba(249, 168, 212, 0.65);
-  box-shadow: 0 0 36px rgba(244, 114, 182, 0.48), inset 0 0 28px rgba(251, 207, 232, 0.25);
-}
-
-body[data-theme="starlight"] {
-  --wr-obsidian: #110826;
-  --wr-navy: #221048;
-  --wr-glass: rgba(28, 14, 58, 0.88);
-  --wr-gold: #c084fc;
-  --wr-gold-hi: #f3e8ff;
-  --wr-gold-lo: #6d28d9;
-  --wr-cyan: #67e8f9;
-  --wr-cyan-hi: #ecfeff;
-  background: radial-gradient(circle at 75% 20%, #4c1d95 0%, #1e1145 50%, #0d061f 100%);
-}
-body[data-theme="starlight"] .btn {
-  background: linear-gradient(155deg, #e879f9 0%, #a855f7 52%, #4f46e5 100%);
-  border-color: #f3e8ff;
-  color: #ffffff;
-  filter: drop-shadow(0 3px 0 #3b0764);
-}
-body[data-theme="starlight"] .btn.alt {
-  background: linear-gradient(165deg, rgba(46, 16, 101, 0.92), rgba(20, 9, 46, 0.95));
-  border-color: rgba(192, 132, 252, 0.65);
-  color: #f3e8ff;
-}
-body[data-theme="starlight"] .app-header,
-body[data-theme="starlight"] .bottom-nav,
-body[data-theme="starlight"] .class-war-strip {
-  border-color: rgba(165, 180, 252, 0.45);
-  background: rgba(26, 12, 54, 0.86);
+@media (max-width: 720px) {
+  .hdr-tools .world-switch-pill {
+    padding: 0 8px;
+    height: 28px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
 }
 
-body[data-theme="cream"] {
-  --wr-obsidian: #24160f;
-  --wr-navy: #3a2318;
-  --wr-glass: rgba(54, 34, 24, 0.88);
-  --wr-gold: #fbbf24;
-  --wr-gold-hi: #fef3c7;
-  --wr-gold-lo: #b45309;
-  --wr-cyan: #fda4af;
-  --wr-cyan-hi: #fff1f2;
-  background: radial-gradient(circle at 30% 20%, #7c4a2d 0%, #3d2418 52%, #1d100a 100%);
-}
-body[data-theme="cream"] .btn {
-  background: linear-gradient(160deg, #fde68a 0%, #fb923c 55%, #ea580c 100%);
-  border-color: #fffbeb;
-  color: #3b1904;
-  filter: drop-shadow(0 3px 0 #7c2d12);
-}
-body[data-theme="cream"] .btn.alt {
-  background: linear-gradient(165deg, rgba(78, 49, 34, 0.92), rgba(45, 27, 19, 0.94));
-  border-color: rgba(253, 186, 116, 0.58);
-  color: #fef3c7;
-}
 
-/* Iridescent Pastel Starlight Studio Launch Card */
-.mode-card.mc-studio {
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.34), rgba(168, 85, 247, 0.30) 58%, rgba(56, 189, 248, 0.22));
-  border-color: rgba(249, 168, 212, 0.82);
-  box-shadow: 0 8px 24px rgba(236, 72, 153, 0.28), inset 0 1px 0 rgba(255, 241, 242, 0.35);
-}
-.mode-card.mc-studio .mc-tag {
-  color: #fbcfe8;
-}
-.mode-card.mc-studio .mc-go {
-  background: linear-gradient(90deg, #f472b6, #c084fc);
-  color: #fff;
-}

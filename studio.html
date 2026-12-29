@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Starlight Boutique — Pet &amp; Runway Paradise</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#fce7f3">
+  <link rel="stylesheet" href="css/studio-world.css?v=20261229f">
+</head>
+<body data-sb-theme="sakura">
+  <div id="sbShell" class="sb-shell">
+    <header class="sb-header">
+      <div class="sb-brand">
+        <div class="sb-brand-icon">🎀</div>
+        <div class="sb-brand-txt">
+          <b>Starlight Boutique</b>
+          <small>Pet Nursery, Dress-Up &amp; Runway • J1 English</small>
+        </div>
+      </div>
+
+      <div class="sb-currencies">
+        <span class="sb-pill treats" title="Pet Treats (from quizzes)">🧋 <b id="sbTreatsNum">4</b></span>
+        <span class="sb-pill ribbons" title="Wish Ribbons (3 = 1 Capsule!)">🎀 <b id="sbRibbonsNum">3</b></span>
+        <span class="sb-pill coins" title="Shared Storm Coins">🪙 <b id="sbCoinsNum">0</b></span>
+      </div>
+
+      <div class="sb-tools">
+        <button id="sbProfileBtn" class="sb-chip-btn" type="button">👤 <span id="sbProfileTxt">Sign In</span></button>
+        <div id="sbSwatches" class="sb-swatches" aria-label="Palette">
+          <button type="button" class="on" data-sbt="sakura" title="Sakura Cream">🌸</button>
+          <button type="button" data-sbt="lavender" title="Dreamy Lavender">☁️</button>
+          <button type="button" data-sbt="milktea" title="Milk Tea Cafe">🍓</button>
+        </div>
+        <button id="sbBgmBtn" class="sb-chip-btn icon" type="button" title="Toggle Music">🎵</button>
+        <button id="sbSfxBtn" class="sb-chip-btn icon" type="button" title="Toggle SFX">🔊</button>
+        <a href="index.html" class="sb-chip-btn arena" title="Switch to Quiz Fighter Arena">⚔️ Arena ↗</a>
+      </div>
+    </header>
+
+    <main class="sb-grid">
+      <!-- Bright Pastel Interactive Boutique Stage -->
+      <section id="sbStageCard" class="sb-stage-card">
+        <img id="sbBgImg" class="sb-bg-img" src="assets/boutique/bg_sakura_boutique.webp" alt="Boutique Stage">
+        <div class="sb-spotlight"></div>
+        <canvas id="sbFxCanvas" class="sb-fx-canvas"></canvas>
+        <div id="sbStageBadge" class="sb-stage-badge">🌸 Sakura Glass Boutique</div>
+        <div id="sbMusePill" class="sb-muse-pill">Hana • Casual</div>
+
+        <div class="sb-actors">
+          <div class="sb-muse-wrap">
+            <div id="sbHeadSvg" class="sb-head-svg"></div>
+            <img id="sbMuseImg" class="sb-muse-img" src="assets/boutique/muse_hana_casual.webp" alt="Boutique Muse">
+            <div id="sbPropSvg" class="sb-prop-svg"></div>
+          </div>
+          <button id="sbPetWrap" class="sb-pet-wrap" type="button" title="Tap to pet &amp; cheer!">
+            <span id="sbPetBubble" class="sb-pet-bubble"></span>
+            <div id="sbPetCrown" class="sb-pet-crown"></div>
+            <img id="sbPetImg" class="sb-pet-img" src="assets/boutique/bp_capybara_idle.webp" alt="Boutique Pet">
+            <span id="sbPetLv" class="sb-pet-lv">Lv.1 Baby</span>
+          </button>
+        </div>
+
+        <div id="sbRunwayBanner" class="sb-runway-banner" style="display:none"></div>
+      </section>
+
+      <!-- Cozy 4-Tab Boutique Control Deck -->
+      <aside class="sb-deck">
+        <nav id="sbTabs" class="sb-tabs">
+          <button type="button" class="on" data-tab="nursery">🐾 PETS</button>
+          <button type="button" data-tab="wardrobe">👗 WARDROBE</button>
+          <button type="button" data-tab="runway">✨ RUNWAY</button>
+          <button type="button" data-tab="lookbook">💖 LOOKBOOK</button>
+        </nav>
+
+        <!-- Tab 1: Pet Nursery -->
+        <div id="sbPaneNursery" class="sb-pane active">
+          <div class="sb-box">
+            <div class="sb-row-between">
+              <b id="sbPetName" style="font-size:16px">Yuzu Capybara</b>
+              <span id="sbPetStage" class="sb-stage-pill">🌱 Baby Sprout</span>
+            </div>
+            <small id="sbPetDesc" style="font-size:11.5px;color:var(--sb-ink-soft)">Loves warm sakura baths &amp; sweet orange yuzu!</small>
+            <div class="sb-bond-row">
+              <span id="sbBondLv">Lv.1</span>
+              <div class="sb-bond-bar"><i id="sbBondFill" style="width:8%"></i></div>
+              <span id="sbBondXp">0/40 XP</span>
+            </div>
+            <div class="sb-btn-pair">
+              <button id="sbFeedBtn" class="sb-btn sm" type="button">🧋 Feed Treat (+25)</button>
+              <button id="sbCheerBtn" class="sb-btn soft sm" type="button">🤗 Pet &amp; Cheer</button>
+            </div>
+          </div>
+          <button id="sbQuizBtn" class="sb-btn gold lg" type="button">✨ Grammar Treats Quiz (5 Qs → Treats, 🎀 &amp; 🪙)</button>
+          <div class="sb-lbl">CHOOSE YOUR PET FRIEND</div>
+          <div id="sbPetGrid" class="sb-pet-grid"></div>
+        </div>
+
+        <!-- Tab 2: Wardrobe & Wish Gacha -->
+        <div id="sbPaneWardrobe" class="sb-pane">
+          <div class="sb-gacha-bar">
+            <div>
+              <b>🎁 Starlight Wish Gacha</b>
+              <small id="sbGachaProg">0 / 20 Boutique Treasures</small>
+            </div>
+            <div style="display:flex;gap:6px">
+              <button id="sbGachaRibbonBtn" class="sb-btn sm" type="button">Wish (3 🎀)</button>
+              <button id="sbGachaCoinBtn" class="sb-btn soft sm" type="button">Wish (80 🪙)</button>
+            </div>
+          </div>
+          <div id="sbDressCats" class="sb-sub-tabs">
+            <button type="button" class="on" data-cat="muse">Muses</button>
+            <button type="button" data-cat="outfit">Gowns</button>
+            <button type="button" data-cat="bg">Backdrops</button>
+            <button type="button" data-cat="head">Headwear</button>
+            <button type="button" data-cat="fx">Sparkles</button>
+            <button type="button" data-cat="prop">Props</button>
+          </div>
+          <div id="sbDressGrid" class="sb-dress-grid"></div>
+        </div>
+
+        <!-- Tab 3: Runway Showdown -->
+        <div id="sbPaneRunway" class="sb-pane">
+          <div class="sb-box">
+            <div class="sb-row-between">
+              <span class="sb-lbl">BOUTIQUE RUNWAY CHALLENGE</span>
+              <button id="sbRwRollBtn" class="sb-btn soft sm" type="button">↻ New Theme</button>
+            </div>
+            <h3 id="sbRwTitle" class="sb-rw-title">🌸 Sakura Garden Stroll</h3>
+            <p id="sbRwHint" class="sb-rw-hint">Pair Hana, Sakura Boutique, Pink Bow &amp; petals!</p>
+            <div class="sb-rw-stats">
+              <span>Theme: <b id="sbRwMatch">0/3</b></span>
+              <span>Grammar: <b id="sbRwStars">0/5 ⭐</b></span>
+              <span>Pet Bond: <b id="sbRwBond">Lv.1</b></span>
+            </div>
+            <button id="sbRwQuizBtn" class="sb-btn gold lg" type="button">1. ✨ Cozy Style Quiz (5 Qs → 0–5 ⭐)</button>
+            <button id="sbRwWalkBtn" class="sb-btn lg" type="button">2. 📸 Walk the Runway!</button>
+            <input id="sbCaptionInput" class="sb-input" type="text" maxlength="40" placeholder="Cute caption (e.g. Sakura tea date!)" autocomplete="off">
+            <button id="sbPublishBtn" class="sb-btn soft lg" type="button">💖 Publish to Class Lookbook</button>
+            <div id="sbRwNote" class="sb-note"></div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Classmate Lookbook -->
+        <div id="sbPaneLookbook" class="sb-pane">
+          <div class="sb-row-between">
+            <div id="sbLbFilter" class="sb-sub-tabs">
+              <button type="button" class="on" data-f="all">All J1</button>
+              <button type="button" data-f="mine">My Class</button>
+            </div>
+            <div style="display:flex;gap:5px">
+              <button id="sbLbBoardBtn" class="sb-btn soft sm" type="button">📺 Showcase</button>
+              <button id="sbLbRefreshBtn" class="sb-btn soft sm" type="button">↻</button>
+            </div>
+          </div>
+          <div id="sbLookbookGrid" class="sb-lb-grid"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Bright Pastel Auth Modal (Shares Exact Cloudflare Student Accounts!) -->
+  <div id="sbAuthModal" class="sb-modal-bg">
+    <div class="sb-modal">
+      <div class="sb-auth-hero">
+        <img src="assets/boutique/muse_hana_casual.webp" alt="Hana">
+        <img src="assets/boutique/bp_capybara_idle.webp" alt="Yuzu Capybara" style="height:76px">
+      </div>
+      <div class="sb-auth-title">
+        <b>Welcome to Starlight Boutique!</b>
+        <small>Uses your same J1 account, Coins &amp; Class rankings 🌸</small>
+      </div>
+      <div id="sbAuthTabs" class="sb-seg">
+        <button type="button" class="on" data-m="register">✨ Sign Up</button>
+        <button type="button" data-m="login">🔐 Log In</button>
+        <button type="button" data-m="guest">🎭 Visitor</button>
+      </div>
+      <div id="sbRegBox" style="display:flex;flex-direction:column;gap:8px">
+        <div class="sb-field"><label>Username</label><input id="sbRegName" class="sb-input" type="text" maxlength="20" placeholder="Your cute nickname..."></div>
+        <div class="sb-field-row">
+          <div class="sb-field"><label>Class</label>
+            <select id="sbRegClass" class="sb-select">
+              <option>Junior 1A</option><option>Junior 1B</option><option>Junior 1C</option><option>Junior 1D</option>
+            </select>
+          </div>
+          <div class="sb-field"><label>Class No.</label><input id="sbRegNo" class="sb-input" type="number" min="1" max="38" placeholder="12"></div>
+        </div>
+        <div class="sb-field"><label>Secret PIN (4+ chars)</label><input id="sbRegPin" class="sb-input" type="password" maxlength="16" placeholder="e.g. 1234"></div>
+        <button id="sbRegBtn" class="sb-btn lg" type="button">🎀 Create Account &amp; Enter!</button>
+      </div>
+      <div id="sbLoginBox" style="display:none;flex-direction:column;gap:8px">
+        <div class="sb-field"><label>Username</label><input id="sbLogName" class="sb-input" type="text" maxlength="20" placeholder="Your J1 username..."></div>
+        <div class="sb-field"><label>Secret PIN</label><input id="sbLogPin" class="sb-input" type="password" maxlength="16" placeholder="Your secret PIN..."></div>
+        <button id="sbLogBtn" class="sb-btn lg" type="button">💖 Log In &amp; Sync!</button>
+      </div>
+      <div id="sbGuestBox" style="display:none;flex-direction:column;gap:8px">
+        <div class="sb-field"><label>Nickname (optional)</label><input id="sbGuestName" class="sb-input" type="text" maxlength="20" placeholder="Guest"></div>
+        <div class="sb-field"><label>Visitor Code</label><input id="sbGuestCode" class="sb-input" type="password" maxlength="24" placeholder="Ask your teacher..."></div>
+        <button id="sbGuestBtn" class="sb-btn lg" type="button">🎭 Enter Demo Sandbox</button>
+      </div>
+      <div id="sbAuthErr" class="sb-note err" style="text-align:center"></div>
+      <div id="sbLogoutRow" style="display:none;gap:8px">
+        <button id="sbLogoutBtn" class="sb-btn soft lg" type="button">🚪 Log Out</button>
+        <button id="sbAuthCloseBtn" class="sb-btn lg" type="button">Back to Boutique</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cozy English Style Quiz Modal -->
+  <div id="sbQuizModal" class="sb-modal-bg">
+    <div class="sb-modal">
+      <div class="sb-row-between">
+        <span id="sbQBadge" class="sb-stage-pill">🧋 Grammar Treats</span>
+        <b id="sbQProg" style="color:var(--sb-accent)">1 / 5</b>
+        <button id="sbQCloseBtn" class="sb-btn soft sm" type="button">✕</button>
+      </div>
+      <div id="sbQStars" style="text-align:center;font-size:20px;letter-spacing:4px"></div>
+      <div id="sbQPrompt" style="font-size:16px;font-weight:800;line-height:1.35"></div>
+      <div id="sbQChoices" style="display:flex;flex-direction:column;gap:8px"></div>
+      <div id="sbQFb" class="sb-note"></div>
+    </div>
+  </div>
+
+  <!-- Starlight Wish Gacha Reveal Modal -->
+  <div id="sbGachaModal" class="sb-modal-bg">
+    <div class="sb-modal" style="text-align:center;max-width:360px">
+      <span id="sbGRarity" class="sb-stage-pill" style="align-self:center;background:#fef3c7;border-color:#f59e0b;color:#92400e">MYTHIC</span>
+      <div id="sbGVisual" class="sb-gacha-prev"></div>
+      <b id="sbGName" style="font-size:20px;color:var(--sb-accent)">Sakura Princess Gown</b>
+      <small id="sbGSub" style="color:var(--sb-ink-soft);font-weight:700">New Boutique Treasure Unlocked!</small>
+      <div class="sb-btn-pair">
+        <button id="sbGEquipBtn" class="sb-btn" type="button">✨ Wear Now</button>
+        <button id="sbGCloseBtn" class="sb-btn soft" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/state.js?v=20261229b"></script>
+  <script src="js/questions.js?v=20261220b"></script>
+  <script src="js/net.js?v=20261229b"></script>
+  <script src="js/studio-audio.js?v=20261229b"></script>
+  <script src="js/studio-world.js?v=20261229d"></script>
+</body>
+</html>

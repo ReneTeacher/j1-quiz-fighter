@@ -468,6 +468,22 @@ export default {
       return stub.fetch(request);
     }
 
+    if (url.pathname === "/studio/") {
+      return Response.redirect(new URL("/studio", request.url).toString(), 302);
+    }
+
+    if (url.pathname === "/studio") {
+      const studioUrl = new URL("/studio.html", request.url);
+      const assetRes = await env.ASSETS.fetch(new Request(studioUrl.toString(), request));
+      const headers = new Headers(assetRes.headers);
+      headers.set("Cache-Control", "no-cache");
+      return new Response(assetRes.body, {
+        status: assetRes.status,
+        statusText: assetRes.statusText,
+        headers,
+      });
+    }
+
     if (url.pathname.startsWith("/assets/") && /\.(png|jpe?g)$/i.test(url.pathname)) {
       const webpUrl = new URL(request.url);
       webpUrl.pathname = url.pathname.replace(/\.(png|jpe?g)$/i, ".webp");
