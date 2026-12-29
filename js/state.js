@@ -3327,3 +3327,58 @@ QF.STATE = {
   ],
   match: null
 };
+
+// ===== Starlight Studio — Runway, Pet Nursery & Aesthetic Themes =====
+QF.STUDIO_CATALOG = {
+  THEMES: [
+    { id: 'storm',     icon: '⚔️', name: 'Storm Dark',     desc: 'Classic Hextech Gold & Sapphire' },
+    { id: 'sakura',    icon: '🌸', name: 'Sakura Pastel',  desc: 'Cherry blossom pink & rose-gold' },
+    { id: 'starlight', icon: '✨', name: 'Starlight Idol', desc: 'Iridescent lavender & cyan glow' },
+    { id: 'cream',     icon: '🧋', name: 'Cozy Cream',     desc: 'Warm milk-tea & strawberry cream' }
+  ],
+  BACKDROPS: [
+    { id: 'bg_sanctuary', starter: true, rarity: 'COMMON', name: 'Dreamy Sanctuary',       img: 'assets/worlds/world_mrbryan.webp', tag: 'royal' },
+    { id: 'bg_runway',    starter: true, rarity: 'COMMON', name: 'K-Pop Concert Runway',   img: 'assets/worlds/world_lisa.webp',    tag: 'idol' },
+    { id: 'bg_aurora',                   rarity: 'MYTHIC', name: 'Aurora Prism Stage',     img: 'assets/worlds/world_taylor.webp',  tag: 'star' },
+    { id: 'bg_blossom',                  rarity: 'EPIC',   name: 'Sakura Blossom Terrace', img: 'assets/worlds/world_mulan.webp',   tag: 'sakura' },
+    { id: 'bg_cathedral',                rarity: 'RARE',   name: 'Royal Rose Courtyard',   img: 'assets/worlds/world_joan.webp',    tag: 'royal' },
+    { id: 'bg_atelier',                  rarity: 'RARE',   name: 'Parisian Star Atelier',  img: 'assets/worlds/world_curie.webp',   tag: 'magic' }
+  ],
+  HEADWEAR: [
+    { id: 'acc_none',       starter: true, rarity: 'COMMON', name: 'Natural Look',            tag: 'none' },
+    { id: 'acc_ribbon',     starter: true, rarity: 'COMMON', name: 'Rose Satin Bow',          tag: 'sakura' },
+    { id: 'acc_tiara',                     rarity: 'MYTHIC', name: 'Pearl Star Tiara',        tag: 'royal' },
+    { id: 'acc_catears',                   rarity: 'EPIC',   name: 'Velvet Neko Ears',        tag: 'cozy' },
+    { id: 'acc_halo',                      rarity: 'MYTHIC', name: 'Angel Starlight Halo',    tag: 'star' },
+    { id: 'acc_beret',                     rarity: 'RARE',   name: 'Parisian Pink Beret',     tag: 'magic' },
+    { id: 'acc_butterfly',                 rarity: 'EPIC',   name: 'Crystal Butterfly Clips', tag: 'sakura' },
+    { id: 'acc_headphones',                rarity: 'RARE',   name: 'Prism Idol Headphones',   tag: 'idol' }
+  ],
+  EFFECTS: [
+    { id: 'fx_none',        starter: true, rarity: 'COMMON', name: 'Clear Stage',             tag: 'none' },
+    { id: 'fx_sparkles',    starter: true, rarity: 'COMMON', name: 'Golden Twinkles',         tag: 'star' },
+    { id: 'fx_sakura',                     rarity: 'EPIC',   name: 'Sakura Petal Breeze',     tag: 'sakura' },
+    { id: 'fx_hearts',                     rarity: 'RARE',   name: 'Floating Pastel Hearts',  tag: 'cozy' },
+    { id: 'fx_prism',                      rarity: 'MYTHIC', name: 'Starlight Prism Beams',   tag: 'idol' },
+    { id: 'fx_boba',                       rarity: 'RARE',   name: 'Pearl Boba Bubbles',      tag: 'cozy' },
+    { id: 'fx_butterflies',                rarity: 'EPIC',   name: 'Golden Butterflies',      tag: 'magic' }
+  ],
+  PROPS: [
+    { id: 'prop_none',      starter: true, rarity: 'COMMON', name: 'No Prop',                 tag: 'none' },
+    { id: 'prop_boba',      starter: true, rarity: 'COMMON', name: 'Berry Boba Tea',          tag: 'cozy' },
+    { id: 'prop_wand',                     rarity: 'MYTHIC', name: 'Starlight Dream Wand',    tag: 'magic' },
+    { id: 'prop_plushie',                  rarity: 'RARE',   name: 'Cozy Teddy Plushie',      tag: 'cozy' },
+    { id: 'prop_polaroid',                 rarity: 'RARE',   name: 'Kawaii Polaroid Frame',   tag: 'idol' },
+    { id: 'prop_macaron',                  rarity: 'EPIC',   name: 'Pastel Macaron Stand',    tag: 'sakura' },
+    { id: 'prop_neonheart',                rarity: 'EPIC',   name: 'Neon Heart Sign',         tag: 'star' }
+  ],
+  RUNWAY_THEMES: [
+    { id: 'rw_sakura',  icon: '🌸', title: 'Sakura Cafe Date',        hint: 'Match pink bows, blossoms, boba or macarons!',     matchIds: ['bg_blossom', 'acc_ribbon', 'acc_butterfly', 'fx_sakura', 'prop_boba', 'prop_macaron'] },
+    { id: 'rw_idol',    icon: '🎤', title: 'K-Pop World Tour',        hint: 'Match concert lights, headphones, prism or Lisa!', matchIds: ['bg_runway', 'bg_aurora', 'acc_headphones', 'fx_prism', 'prop_neonheart', 'prop_polaroid', 'lisa', 'taylor'] },
+    { id: 'rw_royal',   icon: '👑', title: 'Starlight Royal Gala',    hint: 'Match tiara, halo, courtyard & golden sparkles!',  matchIds: ['bg_cathedral', 'bg_sanctuary', 'acc_tiara', 'acc_halo', 'fx_sparkles', 'prop_wand', 'joan'] },
+    { id: 'rw_cozy',    icon: '🧸', title: 'Cozy Cloud Hangout',      hint: 'Match neko ears, plushie, boba bubbles & hearts!', matchIds: ['acc_catears', 'prop_plushie', 'prop_boba', 'fx_hearts', 'fx_boba', 'bg_sanctuary'] },
+    { id: 'rw_spring',  icon: '🦋', title: 'Spring Blossom Picnic',   hint: 'Match butterflies, sakura petals & macarons!',     matchIds: ['bg_blossom', 'acc_butterfly', 'fx_butterflies', 'fx_sakura', 'prop_macaron', 'mulan'] },
+    { id: 'rw_academy', icon: '🔮', title: 'Parisian Magic Academy',  hint: 'Match beret, star atelier, wand & butterflies!',   matchIds: ['bg_atelier', 'acc_beret', 'prop_wand', 'fx_butterflies', 'fx_sparkles', 'curie'] }
+  ],
+  STARTER_PETS: ['pet_cat', 'pet_note', 'pet_fox', 'pet_owl', 'pet_dragon', 'pet_drone']
+};

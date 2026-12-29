@@ -314,11 +314,16 @@ QF.UI = (() => {
     document.querySelectorAll('.screen').forEach(el => {
       el.classList.toggle('active', el.id === name);
     });
-    const hubScreens = new Set(['title', 'modeVersus', 'modeBoss', 'modeDecks', 'modeBrawl']);
+    const hubScreens = new Set(['title', 'modeVersus', 'modeBoss', 'modeDecks', 'modeBrawl', 'studio']);
     const isHub = hubScreens.has(name);
     document.body.classList.toggle('hub-active', isHub);
     document.body.classList.toggle('in-battle', name === 'battle');
     document.body.classList.toggle('in-brawl', name === 'brawl');
+    if (name === 'studio' && QF.Studio && QF.Studio.open) {
+      QF.Studio.open();
+    } else if (name !== 'studio' && QF.Studio && QF.Studio.close) {
+      QF.Studio.close();
+    }
     if (name !== 'brawl' && QF.Brawl && QF.Brawl.getState && QF.Brawl.getState()) {
       QF.Brawl.stop();
     }
@@ -912,7 +917,11 @@ QF.UI = (() => {
         petFloat.style.display = 'flex';
         petFloat.style.setProperty('--pet-col', petDef.color || '#38bdf8');
         if ($('hubPetImg')) $('hubPetImg').src = QF.Characters.getPetSpriteUrl(eqPetId, 'idle');
-        if ($('hubPetTag')) $('hubPetTag').textContent = `${petDef.gimmickIcon || '🐾'} ${petDef.gimmickName || petDef.name.toUpperCase()}`;
+        if ($('hubPetTag')) {
+          const bond = acc && acc.studio && acc.studio.petBonds && acc.studio.petBonds[eqPetId];
+          const lvTag = bond && Number(bond.lv) >= 2 ? ` • Lv.${bond.lv}` : '';
+          $('hubPetTag').textContent = `${petDef.gimmickIcon || '🐾'} ${petDef.gimmickName || petDef.name.toUpperCase()}${lvTag}`;
+        }
         petFloat.title = `${petDef.name}: ${petDef.gimmickShort || ''} (Tap to interact!)`;
       } else {
         petFloat.style.display = 'none';
@@ -3192,6 +3201,10 @@ QF.UI = (() => {
     if ($('blitzCloseBtn')) onTap($('blitzCloseBtn'), () => {
       QF.Audio.blip();
       $('blitzModal')?.classList.remove('show');
+    });
+    if ($('goStudioBtn')) onTap($('goStudioBtn'), () => navigateTo('studio'));
+    if ($('themeToggleBtn')) onTap($('themeToggleBtn'), () => {
+      if (QF.Studio && QF.Studio.cycleTheme) QF.Studio.cycleTheme();
     });
     if ($('goBrawlBtn')) onTap($('goBrawlBtn'), () => navigateTo('modeBrawl'));
     if ($('goVersusBtn')) onTap($('goVersusBtn'), () => navigateTo('modeVersus'));
@@ -8942,7 +8955,18 @@ QF.UI = (() => {
       }
       syncViewportMode();
       syncClassroomControls();
-      showScreen('title');
+      if (QF.Studio && QF.Studio.init) QF.Studio.init();
+      const queryWorld = (typeof window !== 'undefined' && window.location && window.location.search)
+        ? String(new URLSearchParams(window.location.search).get('world') || '').toLowerCase()
+        : '';
+      if (queryWorld === 'studio' && QF.Studio && QF.Studio.applyTheme) {
+        try {
+          if (!window.localStorage || !window.localStorage.getItem('qf_ui_theme_v1')) {
+            QF.Studio.applyTheme('sakura', false);
+          }
+        } catch (_) {}
+      }
+      showScreen(queryWorld === 'studio' && !queryPad ? 'studio' : 'title');
       if (queryPad) {
         if (QF.Net && QF.Net.isServerAvailable && QF.Net.isServerAvailable()) QF.Net.connect();
         if (window.__qfOpenPhonePad) window.__qfOpenPhonePad(queryPad);

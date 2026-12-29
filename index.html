@@ -10,8 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=20261228c">
-  <link rel="stylesheet" href="css/wildrift.css?v=20261220a">
+  <link rel="stylesheet" href="css/style.css?v=20261229b">
+  <link rel="stylesheet" href="css/wildrift.css?v=20261229b">
 </head>
 <body>
   <div id="bootSplash" class="boot-splash" aria-hidden="true">
@@ -50,6 +50,7 @@
         <button id="guideBtn" class="btn small alt icon-only" type="button" title="How to Play Guide">❓</button>
         <button id="titleBgmBtn" class="btn small alt icon-only" type="button" title="Toggle BGM">🎵</button>
         <button id="titleMuteBtn" class="btn small alt icon-only" type="button" title="Mute All Audio">🔊</button>
+        <button id="themeToggleBtn" class="btn small alt icon-only" type="button" title="Switch Theme (Storm / Sakura / Starlight / Cream)">🌸</button>
         <button id="fullscreenBtn" class="btn small alt icon-only" type="button" title="Toggle Fullscreen">⛶</button>
         <button id="settingsBtn" class="btn small alt" type="button">⚙</button>
       </div>
@@ -218,6 +219,16 @@
 
         <!-- Bottom-Right Wild Rift Play Launch Cluster -->
         <div class="hub-modes-col wr-play-cluster">
+          <button id="goStudioBtn" class="mode-card mc-studio wr-play-secondary" type="button">
+            <span class="mc-icon">🎀</span>
+            <span class="mc-body">
+              <span class="mc-tag">NEW • PETS &amp; DRESS-UP</span>
+              <b>STARLIGHT STUDIO</b>
+              <small>Raise Pets, Gacha, Runway &amp; Lookbook</small>
+            </span>
+            <span class="mc-go">STUDIO →</span>
+          </button>
+
           <button id="goBrawlBtn" class="mode-card mc-brawl wr-play-featured" type="button">
             <span class="mc-icon">🥊</span>
             <span class="mc-body">
@@ -735,9 +746,183 @@
       </div>
     </section>
 
+    <!-- =====================================================
+         STARLIGHT STUDIO (PET NURSERY, DRESS-UP, RUNWAY & LOOKBOOK)
+         ===================================================== -->
+    <section id="studio" class="screen studio-screen">
+      <div class="studio-shell">
+        <div class="studio-topbar">
+          <button id="studioBackBtn" class="btn small alt hub-back-btn" data-nav="title" type="button">← HOME</button>
+          <div class="studio-title">
+            <b>🎀 STARLIGHT STUDIO</b>
+            <small>Pet Nursery, Dress-Up &amp; Runway — Same Coins &amp; Class Points!</small>
+          </div>
+          <div class="studio-currencies">
+            <span class="st-pill treats" title="Pet Treats (earn from Studio Grammar Quizzes)">🧋 <b id="stTreatsNum">4</b></span>
+            <span class="st-pill ribbons" title="Wish Ribbons (3 Ribbons = 1 Starlight Gacha!)">🎀 <b id="stRibbonsNum">3</b></span>
+            <span class="st-pill coins" title="Shared Storm Coins">🪙 <b id="stCoinsNum">0</b></span>
+          </div>
+          <div id="studioThemeSwatches" class="studio-theme-swatches" aria-label="Theme Switcher">
+            <button type="button" data-theme-id="storm" title="Storm Dark">⚔️</button>
+            <button type="button" data-theme-id="sakura" title="Sakura Pastel">🌸</button>
+            <button type="button" data-theme-id="starlight" title="Starlight Idol">✨</button>
+            <button type="button" data-theme-id="cream" title="Cozy Cream">🧋</button>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Left / Top Live Interactive Stage -->
+          <div id="studioStageCard" class="studio-stage-card">
+            <img id="studioBgImg" class="studio-bg-img" src="assets/worlds/world_mrbryan.webp" alt="Studio Backdrop">
+            <div class="studio-bg-tint"></div>
+            <canvas id="studioFxCanvas" class="studio-fx-canvas"></canvas>
+            <div id="studioSpotlight" class="studio-spotlight"></div>
+            <div class="studio-stage-badge" id="studioStageBadge">🌸 Dreamy Sanctuary</div>
+
+            <div class="studio-actors">
+              <div id="studioMuseWrap" class="studio-muse-wrap">
+                <div id="studioHeadSvg" class="studio-head-svg"></div>
+                <img id="studioMuseImg" class="studio-muse-img" src="assets/characters/lisa_idle.webp" alt="Studio Muse">
+                <div id="studioPropSvg" class="studio-prop-svg"></div>
+              </div>
+              <button id="studioPetWrap" class="studio-pet-wrap" type="button" title="Tap to pet &amp; cheer!">
+                <span id="studioPetBubble" class="studio-pet-bubble"></span>
+                <div id="studioPetCrown" class="studio-pet-crown"></div>
+                <img id="studioPetImg" class="studio-pet-img" src="assets/pets/pet_cat_idle.webp" alt="Studio Pet">
+                <span id="studioPetLvBadge" class="studio-pet-lv">Lv.1 Baby</span>
+              </button>
+            </div>
+
+            <div id="studioRunwayResult" class="studio-runway-result" style="display:none"></div>
+          </div>
+
+          <!-- Right / Bottom Interactive 4-Tab Control Deck -->
+          <div class="studio-deck">
+            <div id="studioTabs" class="studio-tabs">
+              <button type="button" class="on" data-sttab="nursery">🐾 PET NURSERY</button>
+              <button type="button" data-sttab="dressup">👗 DRESS-UP</button>
+              <button type="button" data-sttab="runway">✨ RUNWAY</button>
+              <button type="button" data-sttab="lookbook">💖 LOOKBOOK</button>
+            </div>
+
+            <div id="stPaneNursery" class="studio-pane active">
+              <div class="st-pet-hero-card">
+                <div class="st-ph-top">
+                  <b id="stPetName">Lucky Maneki Cat</b>
+                  <span id="stPetStageBadge" class="st-stage-pill">🌱 Baby Sprout</span>
+                </div>
+                <small id="stPetGimmick">Waves a gold Koban for random jackpots &amp; coins</small>
+                <div class="st-bond-row">
+                  <span id="stBondLvTxt">Lv.1</span>
+                  <div class="st-bond-bar"><i id="stBondFill"></i></div>
+                  <span id="stBondXpTxt">0/40 XP</span>
+                </div>
+                <div class="st-nursery-actions">
+                  <button id="stFeedBtn" class="btn small st-btn-pink" type="button">🧋 FEED TREAT (+25)</button>
+                  <button id="stCheerBtn" class="btn small alt" type="button">🤗 PET &amp; CHEER</button>
+                </div>
+              </div>
+              <button id="stQuizBtn" class="btn big st-btn-quiz" type="button">✨ GRAMMAR TREATS QUIZ (5 Qs → +Treats, 🎀 &amp; 🪙)</button>
+              <div class="st-sub-lbl">CHOOSE YOUR COMPANION PET</div>
+              <div id="stPetGrid" class="st-pet-grid"></div>
+            </div>
+
+            <div id="stPaneDressup" class="studio-pane">
+              <div class="st-gacha-banner">
+                <div>
+                  <b>🎁 STARLIGHT WISH GACHA</b>
+                  <small id="stGachaProg">0 / 20 Rare Items Unlocked</small>
+                </div>
+                <div class="st-gacha-btns">
+                  <button id="stGachaRibbonBtn" class="btn small st-btn-pink" type="button">WISH (3 🎀)</button>
+                  <button id="stGachaCoinBtn" class="btn small alt" type="button">WISH (80 🪙)</button>
+                </div>
+              </div>
+              <div id="stDressCats" class="st-sub-tabs">
+                <button type="button" class="on" data-dcat="hero">Muse</button>
+                <button type="button" data-dcat="bg">Backdrop</button>
+                <button type="button" data-dcat="head">Headwear</button>
+                <button type="button" data-dcat="fx">Stage FX</button>
+                <button type="button" data-dcat="prop">Props</button>
+                <button type="button" data-dcat="pose">Pose</button>
+              </div>
+              <div id="stDressGrid" class="st-dress-grid"></div>
+            </div>
+
+            <div id="stPaneRunway" class="studio-pane">
+              <div class="st-rw-card">
+                <div class="st-rw-top">
+                  <span class="st-rw-tag">DRESS TO IMPRESS CHALLENGE</span>
+                  <button id="stRwRollBtn" class="btn small alt" type="button">↻ NEW THEME</button>
+                </div>
+                <h3 id="stRwTitle">🌸 Sakura Cafe Date</h3>
+                <p id="stRwHint">Match pink bows, blossoms, boba or macarons!</p>
+                <div class="st-rw-meters">
+                  <span>Style Match: <b id="stRwMatchNum">0/3</b></span>
+                  <span>Grammar Stars: <b id="stRwStarsNum">0/5 ⭐</b></span>
+                  <span>Pet Bond: <b id="stRwBondNum">Lv.1</b></span>
+                </div>
+                <div class="st-rw-actions">
+                  <button id="stRwQuizBtn" class="btn big st-btn-quiz" type="button">1. ✨ GRAMMAR STYLE QUIZ (5 Qs)</button>
+                  <button id="stRwWalkBtn" class="btn big st-btn-pink" type="button">2. 📸 WALK THE RUNWAY!</button>
+                </div>
+                <div class="st-rw-pub">
+                  <input id="stLookCaption" type="text" maxlength="40" placeholder="Cute caption (e.g. Ready for prom!)" autocomplete="off">
+                  <button id="stPublishBtn" class="btn small" type="button">💖 PUBLISH TO LOOKBOOK</button>
+                </div>
+                <div id="stRwNote" class="st-rw-note"></div>
+              </div>
+            </div>
+
+            <div id="stPaneLookbook" class="studio-pane">
+              <div class="st-lb-toolbar">
+                <div class="seg compact" id="stLbFilterSeg">
+                  <button type="button" class="on" data-lbf="all">ALL J1</button>
+                  <button type="button" data-lbf="mine">MY CLASS</button>
+                </div>
+                <button id="stLbBoardBtn" class="btn small alt" type="button">📺 SHOWCASE</button>
+                <button id="stLbRefreshBtn" class="btn small alt" type="button">↻</button>
+              </div>
+              <div id="stLookbookGrid" class="st-lookbook-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cozy Zero-Stress Studio Grammar Quiz Overlay -->
+      <div id="studioQuizOv" class="studio-overlay">
+        <div class="st-quiz-card">
+          <div class="st-quiz-head">
+            <span id="stQBadge" class="st-q-badge">✨ GRAMMAR TREATS</span>
+            <span id="stQProg" class="st-q-prog">1 / 5</span>
+            <button id="stQCloseBtn" class="btn small alt" type="button">✕</button>
+          </div>
+          <div class="st-q-stars" id="stQStars"></div>
+          <div id="stQPrompt" class="st-q-prompt">Loading question...</div>
+          <div id="stQChoices" class="st-q-choices"></div>
+          <div id="stQFeedback" class="st-q-fb"></div>
+        </div>
+      </div>
+
+      <!-- Starlight Wish Gacha Reveal Overlay -->
+      <div id="studioGachaOv" class="studio-overlay">
+        <div class="st-gacha-modal">
+          <div id="stGachaRarity" class="st-g-rarity">MYTHIC</div>
+          <div id="stGachaVisual" class="st-g-visual"></div>
+          <b id="stGachaName" class="st-g-name">Pearl Star Tiara</b>
+          <small id="stGachaSub" class="st-g-sub">New Starlight Accessory Unlocked!</small>
+          <div class="st-g-actions">
+            <button id="stGachaEquipBtn" class="btn big st-btn-pink" type="button">✨ EQUIP NOW</button>
+            <button id="stGachaCloseBtn" class="btn small alt" type="button">CLOSE</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- Persistent Bottom Mobile-Game Navigation Dock -->
     <nav id="bottomNav" class="bottom-nav" aria-label="Game Modes">
       <button type="button" class="bn-btn on" data-nav="title"><span>🏠</span><small>HOME</small></button>
+      <button type="button" class="bn-btn" data-nav="studio"><span>🎀</span><small>STUDIO</small></button>
       <button type="button" class="bn-btn" data-nav="modeBrawl"><span>🥊</span><small>BRAWL</small></button>
       <button type="button" class="bn-btn" data-nav="modeVersus"><span>⚔️</span><small>VERSUS</small></button>
       <button type="button" class="bn-btn" data-nav="modeBoss"><span>👹</span><small>RAID</small></button>
@@ -1670,7 +1855,7 @@ Player 6</textarea>
     </div>
   </div>
 
-  <script src="js/state.js?v=20261220b"></script>
+  <script src="js/state.js?v=20261229a"></script>
   <script src="js/characters.js?v=20261220f"></script>
   <script src="js/questions.js?v=20261220b"></script>
   <script src="js/audio.js?v=20261220b"></script>
@@ -1679,11 +1864,12 @@ Player 6</textarea>
   <script src="js/stage3d.js?v=20261220b"></script>
   <script src="js/renderer.js?v=20261220f"></script>
   <script src="js/ai.js?v=20261220b"></script>
-  <script src="js/qr.js?v=20261228d"></script>
-  <script src="js/net.js?v=20261228d"></script>
+  <script src="js/qr.js?v=20261229a"></script>
+  <script src="js/net.js?v=20261229a"></script>
   <script src="js/battle.js?v=20261220b"></script>
-  <script src="js/brawl.js?v=20261228d"></script>
-  <script src="js/ui.js?v=20261228d"></script>
+  <script src="js/brawl.js?v=20261229a"></script>
+  <script src="js/studio.js?v=20261229a"></script>
+  <script src="js/ui.js?v=20261229a"></script>
   <script src="js/main.js?v=20261220b"></script>
 </body>
 </html>

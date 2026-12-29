@@ -844,7 +844,9 @@ QF.Net = (() => {
       }
       if (msg.t === 'pad_hosted' || msg.t === 'pad_joined' || msg.t === 'pad_join_err' ||
           msg.t === 'pad_slot_update' || msg.t === 'pad_input' || msg.t === 'pad_tv_state' ||
-          msg.t === 'pad_host_closed') {
+          msg.t === 'pad_host_closed' || msg.t === 'studio_pet_fed' ||
+          msg.t === 'studio_gacha_result' || msg.t === 'studio_quiz_reward' ||
+          msg.t === 'studio_lookbook') {
         emit(msg);
       }
     };
@@ -1142,6 +1144,27 @@ QF.Net = (() => {
     }
     return false;
   }
+
+  function studioSend(obj) {
+    if (ws && ws.readyState === 1 && authToken) {
+      ws.send(JSON.stringify({ ...obj, authToken }));
+      return true;
+    }
+    return false;
+  }
+  function studioSave(patch) { return studioSend({ t: 'studio_save', ...(patch || {}) }); }
+  function studioFeedPet(petId) { return studioSend({ t: 'studio_feed_pet', petId }); }
+  function studioGacha(useCoins) { return studioSend({ t: 'studio_gacha', useCoins: Boolean(useCoins) }); }
+  function studioQuizComplete(payload) { return studioSend({ t: 'studio_quiz_complete', ...(payload || {}) }); }
+  function studioGetLookbook() {
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ t: 'studio_get_lookbook' }));
+      return true;
+    }
+    return false;
+  }
+  function studioPublishLook(payload) { return studioSend({ t: 'studio_publish_look', ...(payload || {}) }); }
+  function studioVoteLook(lookId) { return studioSend({ t: 'studio_vote_look', lookId }); }
 
   function loginGuestDemo(nickname, code) {
     const cleanCode = String(code || '').trim();
@@ -1858,6 +1881,13 @@ QF.Net = (() => {
     kickPadSlot,
     sendPadInput,
     sendPadTvState,
+    studioSave,
+    studioFeedPet,
+    studioGacha,
+    studioQuizComplete,
+    studioGetLookbook,
+    studioPublishLook,
+    studioVoteLook,
     getFriendsState: () => friendsState,
     getPlayerSearchResults: () => playerSearchResults.slice(),
     getLastOpponent: () => ({ key: lastOpponentKey, name: lastOpponentName }),
