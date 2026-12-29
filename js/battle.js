@@ -555,6 +555,10 @@ QF.Battle = (() => {
         curseType: s.curseType,
         tagCooldown: s.tagCooldown,
         betActive: s.betActive,
+        wrongStreak: s.wrongStreak || 0,
+        betCooldown: s.betCooldown || 0,
+        betsUsedThisRound: s.betsUsedThisRound || 0,
+        awakenCountersLeft: s.awakenCountersLeft || 0,
         stance: s.stance || 'normal',
         powerCards: s.powerCards.slice(),
         counterActive: s.counterActive,
@@ -623,8 +627,8 @@ QF.Battle = (() => {
       return { text: '🍶 +12% DMG (RISK -25% ⚡)', active: s.streak >= 2 };
     }
     if (fid === 'churchill') {
-      const low = s.maxHp > 0 && s.hp / s.maxHp <= 0.45;
-      return { text: low ? '✌️ RESOLVE ACTIVE! -20% IN / +5 OUT' : '✌️ <45% HP = RESOLVE ARMOR', active: low };
+      const low = s.maxHp > 0 && s.hp / s.maxHp <= 0.35;
+      return { text: low ? '✌️ RESOLVE ACTIVE! -15% IN / +3 OUT' : '✌️ <35% HP = RESOLVE ARMOR', active: low };
     }
     if (fid === 'luther') {
       return { text: s.streak >= 2 ? '🔨 IMMUNE TO SABOTAGE!' : `🔨 PLAN IMMUNE (${s.streak}/2 STR)`, active: s.streak >= 2 };
@@ -912,6 +916,10 @@ QF.Battle = (() => {
         curseType: null,
         tagCooldown: 0,
         betActive: false,
+        wrongStreak: 0,
+        betCooldown: 0,
+        betsUsedThisRound: 0,
+        awakenCountersLeft: 0,
         stance: 'normal',
         powerCards: [],
         storyRelics: (storyRun && Array.isArray(storyRun.relics)) ? storyRun.relics.slice() : [],
@@ -1172,6 +1180,23 @@ QF.Battle = (() => {
     if (!match || match.phase !== 'fight' || match.paused) return false;
     const s = match.sides[sideIdx];
     if (!s || s.lockout > 0 || s.feedbackTimer > 0 || !s.question || s.hp <= 0) return false;
+    if (!s.betActive) {
+      if ((s.betsUsedThisRound || 0) >= 2) {
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🔥 2× BET max 2 per round!', '#f87171');
+        QF.Audio.blip();
+        return false;
+      }
+      if ((s.betCooldown || 0) > 0) {
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, `⏱️ 2× BET cooldown: ${s.betCooldown} Qs left`, '#fbbf24');
+        QF.Audio.blip();
+        return false;
+      }
+      if ((s.streak || 0) < 2) {
+        if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '🔥 Get a 2-hit streak to unlock 2× BET!', '#fbbf24');
+        QF.Audio.blip();
+        return false;
+      }
+    }
     s.betActive = !s.betActive;
     if (s.betActive) QF.Audio.select();
     else QF.Audio.blip();
@@ -1262,6 +1287,10 @@ QF.Battle = (() => {
       s.curseType = null;
       s.tagCooldown = 0;
       s.betActive = false;
+      s.wrongStreak = 0;
+      s.betCooldown = 0;
+      s.betsUsedThisRound = 0;
+      s.awakenCountersLeft = 0;
       s.stance = 'normal';
       s.counterActive = false;
       if (hasCard(s, 'aegis')) s.shield = Math.max(s.shield, 0.35);
@@ -1627,8 +1656,8 @@ QF.Battle = (() => {
         QF.Effects.spawnPopup(actor.x, m.popupY, '🍶 WINE SURGE +30% ⚡ +6 DMG!', f.glow, 0.9);
       }
     } else if (f.skillType === 'shield_counter') {
-      // Churchill: 75% Guard + Counter (+12 HP & team 40% guard & +22 DMG Boss Counter in Raid)
-      s.shield = Math.max(s.shield, 0.75);
+      // Churchill: 65% Guard + Counter (+12 HP & team 40% guard & +22 DMG Boss Counter in Raid)
+      s.shield = Math.max(s.shield, 0.65);
       s.counterActive = true;
       const cleansed = clearSabotage(s);
       if (match.isBossRaid && match.boss) {
@@ -2048,6 +2077,7 @@ QF.Battle = (() => {
     s.awakenMax = aw.duration || 14;
     s.awakenTimer = s.awakenMax;
     s.awakenFreeMissUsed = false;
+    s.awakenCountersLeft = f.id === 'churchill' ? 2 : 0;
     s.awakenActivations++;
     actor.awakened = true;
     actor.transformTimer = 0.95;
@@ -2484,6 +2514,7 @@ QF.Battle = (() => {
       recordPartAttempt(s, s.rawQuestion || s.question, true);
       s.correctCount++;
       s.streak++;
+      s.wrongStreak = 0;
       s.hitsLanded++;
       if (s.streak > s.maxCombo) s.maxCombo = s.streak;
 
@@ -2508,7 +2539,11 @@ QF.Battle = (() => {
       if (QF.Audio.correct) QF.Audio.correct(s.streak);
 
       const speedRatio = Math.max(0, Math.min(1, s.qTimer / match.qTimeMax));
-      const speedBonus = Math.round(speedRatio * 5 * (f.spdBonusMult || 1));
+      const isRushHit = !match.isDrill && elapsed < 1.2;
+      const speedBonus = isRushHit ? 0 : Math.round(speedRatio * 5 * (f.spdBonusMult || 1));
+      if (isRushHit && elapsed < 0.8 && QF.UI.showPanelToast) {
+        QF.UI.showPanelToast(sideIdx, '👀 Read carefully for Speed Bonus!', '#fde047');
+      }
       const awkGainMult = (isAwk && f.id === 'stevejobs') ? 1.25 : 1;
       let passiveChakraBonus = 0;
 
@@ -2532,6 +2567,12 @@ QF.Battle = (() => {
 
       const wasBet = Boolean(s.betActive);
       s.betActive = false;
+      if (wasBet) {
+        s.betsUsedThisRound = (s.betsUsedThisRound || 0) + 1;
+        s.betCooldown = 3;
+      } else if ((s.betCooldown || 0) > 0) {
+        s.betCooldown = Math.max(0, s.betCooldown - 1);
+      }
       const oppSideObj = match.sides[1 - sideIdx];
       const matchup = (QF.getAttributeMatchup && oppSideObj)
         ? QF.getAttributeMatchup(f.archetype, oppSideObj.fighter.archetype)
@@ -2581,7 +2622,7 @@ QF.Battle = (() => {
       const powerExtra = s.powerBuff;
       s.powerBuff = 0;
 
-      const isHeavy = !isSuper && speedRatio > 0.65;
+      const isHeavy = !isSuper && !isRushHit && speedRatio > 0.58;
       const baseRaw = isSuper ? (f.superDmg || 28) : (isHeavy ? 15 : 11);
       let totalDmg = Math.round(baseRaw * (f.atkMult || 1)) + speedBonus + powerExtra + (s.crescendoBonus || 0);
       let pierceShield = false;
@@ -2647,8 +2688,8 @@ QF.Battle = (() => {
         else if (pM < 50 && s.meter >= 50) QF.Audio.readyChime(false);
         QF.Effects.spawnPopup(actor.x, m.popupY - 24, '⚡ PINK VENOM 1.25× +16% ⚡!', '#f472b6', 0.95);
         if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ PINK VENOM TEMPO: 1.25× & +16% ⚡!', '#f472b6');
-      } else if (f.id === 'churchill' && s.hp / s.maxHp <= 0.45) {
-        totalDmg += 5;
+      } else if (f.id === 'churchill' && s.hp / s.maxHp <= 0.35) {
+        totalDmg += 3;
       } else if (f.id === 'zhugeliang' && s.correctCount % 3 === 0) {
         s.hintReady = true;
         QF.Effects.spawnPopup(actor.x, m.popupY - 24, '🪭 MASTER PLAN 50/50!', '#2dd4bf', 0.9);
@@ -2943,8 +2984,9 @@ QF.Battle = (() => {
         } else if (fid === 'luther') {
           s.shield = Math.max(s.shield, 0.40);
           totalDmg += 5;
-        } else if (fid === 'churchill' && s.hp / s.maxHp <= 0.50) {
-          totalDmg += 8;
+        } else if (fid === 'churchill' && s.hp / s.maxHp <= 0.35) {
+          // Total low-HP bonus capped at +5 (+3 passive + +2 awaken)
+          totalDmg += 2;
         } else if (fid === 'einstein') {
           if (elapsed < 5) {
             totalDmg = Math.round(totalDmg * 1.45);
@@ -3138,7 +3180,7 @@ QF.Battle = (() => {
     } else {
       recordPartAttempt(s, s.rawQuestion || s.question, false);
       recordMistake(s, choiceIdx, false);
-      handleWrongOrTimeout(sideIdx, false);
+      handleWrongOrTimeout(sideIdx, false, elapsed);
     }
 
     if (match) {
@@ -3222,7 +3264,7 @@ QF.Battle = (() => {
     if (isHostMode()) broadcastSnapshot(true);
   }
 
-  function handleWrongOrTimeout(sideIdx, isTimeout) {
+  function handleWrongOrTimeout(sideIdx, isTimeout, elapsed = 99) {
     if (!match || match.phase !== 'fight') return;
     cancelAllSkirmishes();
     const s = match.sides[sideIdx];
@@ -3264,10 +3306,21 @@ QF.Battle = (() => {
 
     const wasBet = Boolean(s.betActive);
     s.betActive = false;
+    if (wasBet) {
+      s.betsUsedThisRound = (s.betsUsedThisRound || 0) + 1;
+      s.betCooldown = 3;
+    } else if ((s.betCooldown || 0) > 0) {
+      s.betCooldown = Math.max(0, s.betCooldown - 1);
+    }
     s.wrongCount++;
+    s.wrongStreak = (s.wrongStreak || 0) + 1;
     s.streak = 0;
     s.fastStreak = 0;
-    const meterLoss = s.fighter.id === 'libai' ? 25 : 15;
+    let meterLoss = s.fighter.id === 'libai' ? 25 : 15;
+    if (!match.isDrill) {
+      if (s.wrongStreak === 2) meterLoss = Math.max(meterLoss, 20);
+      else if (s.wrongStreak >= 3) meterLoss = Math.max(meterLoss, 30);
+    }
     s.meter = Math.max(0, s.meter - meterLoss);
     match.actors[sideIdx].superReady = s.meter >= 100;
     QF.Audio.wrong();
@@ -3287,11 +3340,33 @@ QF.Battle = (() => {
       extraPenalty += 6;
     }
     if (wasBet) {
-      const betPen = hasRelic(s, 'relic_fractal_prism') ? 0 : (hasCard(s, 'high_roller') ? 5 : 10);
+      const betPen = hasRelic(s, 'relic_fractal_prism') ? 0 : (hasCard(s, 'high_roller') ? 8 : 16);
       extraPenalty += betPen;
-      extraLock += 0.45;
+      extraLock += 1.20;
       QF.Effects.spawnPopup(actor.x, m.popupY - 22, betPen > 0 ? `GAMBLE BUST -${betPen}!` : '💎 PRISM GUARD 0 DMG!', betPen > 0 ? '#f87171' : '#c084fc', 1.0);
       if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, betPen > 0 ? `💀 ALL-IN BUST! -${betPen} HP!` : '💎 FRACTAL PRISM: ZERO RECOIL!', betPen > 0 ? '#f87171' : '#c084fc');
+    }
+    if (!isTimeout && elapsed < 0.9) {
+      const rushPen = match.isDrill ? 0 : 6;
+      extraPenalty += rushPen;
+      extraLock += 1.20;
+      QF.Effects.spawnPopup(actor.x, m.popupY - 30, rushPen > 0 ? '⚡ RUSH GUESS! -6 HP' : '⚡ TOO FAST! READ FIRST', '#fb923c', 1.0);
+      if (QF.UI.showPanelToast) QF.UI.showPanelToast(sideIdx, '⚡ TOO FAST! Read the sentence — Rush Guess penalty!', '#fb923c');
+    }
+    if (!match.isDrill && s.wrongStreak === 2) {
+      extraPenalty += 6;
+      QF.Effects.spawnPopup(actor.x, m.popupY - 14, '⚠️ 2× MISS! -6 HP', '#f87171', 0.95);
+    } else if (!match.isDrill && s.wrongStreak >= 3) {
+      extraPenalty += 12;
+      QF.Effects.spawnPopup(actor.x, m.popupY - 14, '😵 MASH DIZZY! -12 HP (5s)', '#ef4444', 1.05);
+      if (!match.isBossRaid && oppSide && oppSide.hp > 0) {
+        const rHeal = Math.min(6, oppSide.maxHp - oppSide.hp);
+        if (rHeal > 0) {
+          oppSide.hp = Math.min(oppSide.maxHp, oppSide.hp + rHeal);
+          syncActiveToRoster(oppSide);
+          QF.Effects.spawnPopup(oppActor.x, m.popupY - 24, `💚 RIVAL PUNISH +${Math.round(rHeal)} HP!`, '#4ade80', 0.95);
+        }
+      }
     }
     if (hasCard(s, 'glass_blade')) {
       extraPenalty += 6;
@@ -3362,8 +3437,10 @@ QF.Battle = (() => {
       QF.UI.showPanelToast(sideIdx, `💡 ${getGrammarRuleHint(s.rawQuestion || s.question)}`, '#fbbf24');
     }
     const baseLock = match.isDrill
-      ? 1.15
-      : (s.awakenTimer > 0 && (s.fighter.id === 'taylor' || s.fighter.id === 'lisa')) ? 0.80 : 1.65 * (s.fighter.lockoutMult || 1);
+      ? (s.wrongStreak >= 2 ? 2.10 : 1.15)
+      : (s.awakenTimer > 0 && (s.fighter.id === 'taylor' || s.fighter.id === 'lisa'))
+        ? 0.80
+        : ((s.wrongStreak >= 3 ? 5.00 : (s.wrongStreak === 2 ? 3.20 : 1.80)) * (s.fighter.lockoutMult || 1));
     const lockDur = baseLock + extraLock;
     s.lockout = lockDur;
     s.feedbackTimer = lockDur;
@@ -3411,6 +3488,7 @@ QF.Battle = (() => {
     const hm = QF.Renderer.getArenaMetrics();
     const dir = attackerIdx === 0 ? 1 : -1;
 
+    const preMitDmg = rawDmg;
     let finalDmg = rawDmg;
     let shielded = false;
     let pierced = false;
@@ -3426,12 +3504,14 @@ QF.Battle = (() => {
     }
 
     let fortressGuarded = false;
-    if (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill') {
-      finalDmg = Math.max(2, Math.round(finalDmg * 0.50));
-      fortressGuarded = true;
-    } else if (defSide.fighter.id === 'churchill' && defSide.hp / defSide.maxHp <= 0.45) {
-      finalDmg = Math.max(2, Math.round(finalDmg * 0.80));
-      fortressGuarded = true;
+    if (!opts.pierceShield) {
+      if (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill') {
+        finalDmg = Math.max(2, Math.round(finalDmg * 0.60));
+        fortressGuarded = true;
+      } else if (defSide.fighter.id === 'churchill' && defSide.hp / defSide.maxHp <= 0.35) {
+        finalDmg = Math.max(2, Math.round(finalDmg * 0.85));
+        fortressGuarded = true;
+      }
     }
 
     const matchup = (!opts.isThorns && QF.getAttributeMatchup)
@@ -3449,6 +3529,11 @@ QF.Battle = (() => {
       } else if (defSide.stance === 'fury') {
         finalDmg = Math.round(finalDmg * 1.20);
       }
+    }
+
+    if (!opts.pierceShield && defSide.stance !== 'fury') {
+      const minMitigated = Math.max(2, Math.round(preMitDmg * 0.35));
+      if (finalDmg < minMitigated) finalDmg = minMitigated;
     }
 
     defSide.hp = Math.max(0, defSide.hp - finalDmg);
@@ -3539,9 +3624,15 @@ QF.Battle = (() => {
       }
     }
 
-    if ((defSide.counterActive || (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill')) && defSide.hp > 0) {
+    let counterDmg = 0;
+    if (defSide.counterActive && defSide.hp > 0) {
       defSide.counterActive = false;
-      const counterDmg = 8;
+      counterDmg = 6;
+    } else if (defSide.awakenTimer > 0 && defSide.fighter.id === 'churchill' && (defSide.awakenCountersLeft || 0) > 0 && defSide.hp > 0) {
+      defSide.awakenCountersLeft -= 1;
+      counterDmg = 5;
+    }
+    if (counterDmg > 0) {
       atkSide.hp = Math.max(0, atkSide.hp - counterDmg);
       syncActiveToRoster(atkSide);
       defSide.damageDealt += counterDmg;
@@ -3842,7 +3933,7 @@ QF.Battle = (() => {
             shielded = true;
           }
           if (ts.awakenTimer > 0 && ts.fighter.id === 'churchill') {
-            dmg = Math.max(2, Math.round(dmg * 0.50));
+            dmg = Math.max(2, Math.round(dmg * 0.60));
             shielded = true;
           }
           if (ts.stance === 'guard') {
@@ -3888,9 +3979,12 @@ QF.Battle = (() => {
             ts.damageDealt += thDmg;
             QF.Effects.spawnPopup(boss.x, hm.popupY - 20, `💥 THORNS -${thDmg}`, '#34d399', 0.85);
           }
-          if ((ts.counterActive || (ts.awakenTimer > 0 && ts.fighter.id === 'churchill')) && ts.hp > 0) {
-            ts.counterActive = false;
-            const cDmg = 22;
+          const hasBossSkillCounter = Boolean(ts.counterActive);
+          const hasBossAwkCounter = Boolean(!hasBossSkillCounter && ts.awakenTimer > 0 && ts.fighter.id === 'churchill' && (ts.awakenCountersLeft || 0) > 0);
+          if ((hasBossSkillCounter || hasBossAwkCounter) && ts.hp > 0) {
+            if (hasBossSkillCounter) ts.counterActive = false;
+            else ts.awakenCountersLeft -= 1;
+            const cDmg = hasBossSkillCounter ? 22 : 16;
             boss.hp = Math.max(1, boss.hp - cDmg);
             ts.damageDealt += cDmg;
             addBossBreak(16, ti);
@@ -4826,7 +4920,7 @@ QF.Battle = (() => {
           const defS = match.sides[defIdx];
           const defA = match.actors[defIdx];
           if (defS.hp > 0) {
-            const gDmg = (defS.awakenTimer > 0 && defS.fighter.id === 'churchill') ? Math.max(2, Math.round(ps.dmg * 0.5)) : ps.dmg;
+            const gDmg = (defS.awakenTimer > 0 && defS.fighter.id === 'churchill') ? Math.max(2, Math.round(ps.dmg * 0.60)) : ps.dmg;
             defS.hp = Math.max(0, defS.hp - gDmg);
             syncActiveToRoster(defS);
             atkS.damageDealt += gDmg;
@@ -5066,6 +5160,10 @@ QF.Battle = (() => {
       curseType: ss.curseType || null,
       tagCooldown: ss.tagCooldown || 0,
       betActive: Boolean(ss.betActive),
+      wrongStreak: ss.wrongStreak || 0,
+      betCooldown: ss.betCooldown || 0,
+      betsUsedThisRound: ss.betsUsedThisRound || 0,
+      awakenCountersLeft: ss.awakenCountersLeft || 0,
       stance: ss.stance || 'normal',
       powerCards: Array.isArray(ss.powerCards) ? ss.powerCards.slice() : [],
       counterActive: Boolean(ss.counterActive),
@@ -5281,6 +5379,10 @@ QF.Battle = (() => {
       ms.curseType = rs.curseType;
       ms.tagCooldown = rs.tagCooldown;
       ms.betActive = rs.betActive;
+      ms.wrongStreak = rs.wrongStreak || 0;
+      ms.betCooldown = rs.betCooldown || 0;
+      ms.betsUsedThisRound = rs.betsUsedThisRound || 0;
+      ms.awakenCountersLeft = rs.awakenCountersLeft || 0;
       ms.stance = rs.stance;
       ms.powerCards = rs.powerCards || [];
       ms.counterActive = rs.counterActive;

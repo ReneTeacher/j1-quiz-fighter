@@ -6310,6 +6310,97 @@ body.in-brawl .wr-lobby {
   border-color: #67e8f9;
   box-shadow: 0 0 18px rgba(34, 211, 238, 0.85);
 }
+
+/* Action Mode Direction A: Simple 4-Button Auto-Combo Pad & Bullet-Time Focus */
+.bg-focus-btn {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid #38bdf8;
+  background: rgba(14, 116, 144, 0.55);
+  color: #e0f2fe;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bg-focus-btn:hover { background: rgba(14, 165, 233, 0.72); }
+#brawl.bullet-time .brawl-grammar-bar,
+.brawl-grammar-bar.bullet-time {
+  border-color: #38bdf8;
+  background: rgba(8, 47, 73, 0.92);
+  box-shadow: 0 0 26px rgba(56, 189, 248, 0.75);
+}
+#brawl.simple-pad #bBtnDash,
+#brawl.simple-pad #bBtnGrab,
+#brawl.simple-pad #bBtnVanish,
+#brawl.simple-pad #bBtnHeavy,
+#brawl.simple-pad #bBtnBurst {
+  display: none !important;
+}
+#brawl.simple-pad .bc-right {
+  width: 176px;
+  height: 150px;
+}
+#brawl.simple-pad #bBtnLight {
+  width: 82px;
+  height: 82px;
+  right: 8px;
+  bottom: 8px;
+  font-size: 23px;
+  border: 3px solid #fef08a;
+  background: radial-gradient(circle at 35% 30%, #38bdf8, #0369a1);
+  box-shadow: 0 0 22px rgba(56, 189, 248, 0.65), 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+#brawl.simple-pad #bBtnSpec {
+  width: 66px;
+  height: 66px;
+  right: 98px;
+  bottom: 12px;
+  font-size: 20px;
+}
+#brawl.simple-pad #bBtnUltra {
+  width: 64px;
+  height: 64px;
+  right: 18px;
+  bottom: 98px;
+  font-size: 19px;
+}
+#brawl.simple-pad .bc-act small {
+  font-size: 8.5px;
+  letter-spacing: 0.5px;
+}
+@media (max-width: 560px) {
+  #brawl.simple-pad .bc-right {
+    width: 162px;
+    height: 146px;
+  }
+  #brawl.simple-pad #bBtnLight {
+    width: 76px;
+    height: 76px;
+    right: 4px;
+    bottom: 6px;
+  }
+  #brawl.simple-pad #bBtnSpec {
+    width: 62px;
+    height: 62px;
+    right: 88px;
+    bottom: 10px;
+  }
+  #brawl.simple-pad #bBtnUltra {
+    width: 58px;
+    height: 58px;
+    right: 12px;
+    bottom: 90px;
+  }
+  .bg-focus-btn { font-size: 8.5px; padding: 2px 6px; margin-left: auto; }
+  .bg-prompt-wrap { flex-wrap: wrap; gap: 4px 6px; }
+  .bg-prompt { order: 3; flex: 1 0 100%; font-size: 12px !important; line-height: 1.28 !important; white-space: normal !important; }
+  #brawl .brawl-rule-toast { top: 238px !important; }
+  #brawl .bh-center { min-width: 72px; }
+  #brawl #brawlPadModeBtn { display: none !important; }
+}
 .brf-hd-badge {
   position: absolute;
   top: 3px;

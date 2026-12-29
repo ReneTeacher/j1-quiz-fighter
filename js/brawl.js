@@ -648,13 +648,20 @@ QF.Brawl = (() => {
       tvP2Ai: Boolean(opts.tvP2Ai),
       tvLastSyncAt: 0,
       tvCode: opts.tvCode || '',
-      grammarLock
+      grammarLock,
+      simplePad: !isTwoPlayerMode(mode),
+      bulletTime: 0,
+      bulletTimeMax: 5.5,
+      bulletTimeCd: 0,
+      bulletTimeAutoTriggered: false,
+      curPromptShownAt: performance.now()
     };
 
     keyHeld = {};
     touchInput = { left: false, right: false, block: false, jump: false, stickX: 0 };
     clearAllPadInputs();
     state.curPrompt = buildBrawlPrompt();
+    state.curPromptShownAt = performance.now();
 
     hideAllOverlays();
     if (QF.UI && QF.UI.showScreen) QF.UI.showScreen('brawl');
@@ -664,7 +671,20 @@ QF.Brawl = (() => {
       brawlSec.classList.toggle('mode-board2p', mode === 'smartboard2p');
       brawlSec.classList.toggle('mode-tvpad', mode === 'tvpad2p');
       brawlSec.classList.toggle('grammar-locked', Boolean(state.grammarLock));
+      brawlSec.classList.toggle('simple-pad', Boolean(state.simplePad));
+      brawlSec.classList.remove('bullet-time');
     }
+    const gBarInit = document.getElementById('brawlGrammarBar');
+    if (gBarInit) gBarInit.classList.remove('bullet-time');
+    const focusBtn = document.getElementById('brawlFocusBtn');
+    if (focusBtn) focusBtn.style.display = isTwoPlayerMode(mode) ? 'none' : '';
+    const padModeBtn = document.getElementById('brawlPadModeBtn');
+    if (padModeBtn) {
+      padModeBtn.style.display = isTwoPlayerMode(mode) ? 'none' : '';
+      padModeBtn.textContent = state.simplePad ? 'PAD: SIMPLE' : 'PAD: PRO';
+    }
+    const lightLbl = document.querySelector('#bBtnLight small');
+    if (lightLbl) lightLbl.textContent = state.simplePad ? 'COMBO' : 'LIGHT';
     const tvBadge = document.getElementById('tvPadCodeBadge');
     if (tvBadge) tvBadge.style.display = mode === 'tvpad2p' ? '' : 'none';
     const kh = document.getElementById('brawlKeyHint');
@@ -1248,18 +1268,79 @@ QF.Brawl = (() => {
     }
   }
 
+  function activateBulletTime(auto = false) {
+    if (!state || state.paused || state.phase !== 'fight' || isTwoPlayerMode()) return false;
+    const p0 = state.fighters[0];
+    if (!p0 || state.bulletTime > 0 || state.bulletTimeCd > 0 || state.promptLock > 0 || p0.grammarLockout > 0) return false;
+    state.bulletTime = state.bulletTimeMax || 5.5;
+    if (auto) state.bulletTimeAutoTriggered = true;
+    const brawlSec = document.getElementById('brawl');
+    if (brawlSec) brawlSec.classList.add('bullet-time');
+    const gBar = document.getElementById('brawlGrammarBar');
+    if (gBar) gBar.classList.add('bullet-time');
+    spawnPopup(p0.x, p0.y + 230, '⏱️ SLOW-MO FOCUS!', '#38bdf8', 1.15);
+    if (QF.Audio && QF.Audio.dash) QF.Audio.dash();
+    return true;
+  }
+
+  function performAutoCombo(f) {
+    if (!state || state.phase !== 'fight' || !f) return;
+    const opp = state.fighters[1 - f.side];
+    const dist = opp ? Math.abs(opp.x - f.x) : 999;
+    if (f.y <= 14 && (f.state === 'idle' || f.state === 'walk') && dist > 140 && dist < 310) {
+      f.vx = f.facing * 420;
+    }
+    if (f.state === 'atk') {
+      if (f.atkKind === 'light2') { startAttack(f, 'heavy'); return; }
+      if (f.atkKind === 'heavy' && (!opp || dist < 210 || opp.y > 18)) { startAttack(f, 'special'); return; }
+    }
+    startAttack(f, 'light');
+  }
+
+  function toggleSimplePad() {
+    if (!state || isTwoPlayerMode()) return;
+    state.simplePad = !state.simplePad;
+    const brawlSec = document.getElementById('brawl');
+    if (brawlSec) brawlSec.classList.toggle('simple-pad', state.simplePad);
+    const padModeBtn = document.getElementById('brawlPadModeBtn');
+    if (padModeBtn) padModeBtn.textContent = state.simplePad ? 'PAD: SIMPLE' : 'PAD: PRO';
+    const lightLbl = document.querySelector('#bBtnLight small');
+    if (lightLbl) lightLbl.textContent = state.simplePad ? 'COMBO' : 'LIGHT';
+  }
+
   function triggerGrammarAnswer(side, choiceIdx) {
     if (!state || state.paused || state.phase !== 'fight' || state.promptLock > 0 || !state.curPrompt) return;
     const p = state.curPrompt;
     const f = state.fighters[side];
     const opp = state.fighters[1 - side];
     if (!f || f.grammarLockout > 0 || f.wrongChoiceIdx === Number(choiceIdx)) return;
+    const elapsedMs = performance.now() - (state.curPromptShownAt || 0);
+    const isRushGuess = elapsedMs < 800;
+    const wasBulletTime = side === 0 && state.bulletTime > 0;
     const isCorrect = Number(choiceIdx) === p.answer;
     if (side === 0) recordGrammarStat(isCorrect, p, choiceIdx);
     if (isCorrect) {
       f.wrongChoiceIdx = -1;
       f.grammarLockout = 0;
+      f.grammarWrongStreak = 0;
       if (opp) { opp.wrongChoiceIdx = -1; opp.grammarLockout = 0; }
+      if (wasBulletTime) {
+        state.bulletTime = 0;
+        state.bulletTimeCd = 4.5;
+        state.bulletTimeAutoTriggered = false;
+        document.getElementById('brawl')?.classList.remove('bullet-time');
+        document.getElementById('brawlGrammarBar')?.classList.remove('bullet-time');
+        f.ex = clamp(f.ex + 35, 0, 100);
+        if (opp && Math.abs(opp.x - f.x) < 280) {
+          opp.vx = (opp.x >= f.x ? 1 : -1) * 360;
+        }
+        if ((f.grammarStreak || 0) >= 2) {
+          f.hp = Math.min(f.maxHp, f.hp + 8);
+        }
+        state.hitStop = Math.max(state.hitStop, 0.08);
+        spawnRing(f.x, f.y + 95, '#38bdf8', 210);
+        spawnPopup(f.x, f.y + 245, '⚡ BULLET-TIME COUNTER! +35% EX', '#38bdf8', 1.18);
+      }
       // SPECIAL PRIORITY: Instant SF6 Counter-Parry if opponent is charging Crimson Drive Impact!
       if (opp && opp.state === 'atk' && opp.atkKind === 'drive_impact' && opp.stateTimer < opp.atkActiveStart) {
         opp.state = 'dizzy';
@@ -1298,6 +1379,13 @@ QF.Brawl = (() => {
       state.promptLock = 0.58;
     } else {
       f.grammarStreak = 0;
+      f.grammarWrongStreak = (f.grammarWrongStreak || 0) + 1;
+      if (wasBulletTime) {
+        state.bulletTime = 0;
+        state.bulletTimeCd = 6.0;
+        document.getElementById('brawl')?.classList.remove('bullet-time');
+        document.getElementById('brawlGrammarBar')?.classList.remove('bullet-time');
+      }
       f.ex = Math.max(0, f.ex - 15);
       f.guard = Math.max(0, f.guard - 150);
       if (f.guard <= 0 && !f.inBurnout) triggerBurnout(f);
@@ -1308,30 +1396,40 @@ QF.Brawl = (() => {
       f.hitFlash = 0.16;
       f.hitFlashColor = '#ef4444';
       if (QF.Audio && QF.Audio.wrong) QF.Audio.wrong();
+      const rushAddLock = isRushGuess ? 1.0 : 0;
       if (state.grammarLock) {
+        const ws = f.grammarWrongStreak;
+        const hpLoss = ws >= 3 ? 20 : (ws === 2 ? 14 : 8);
         f.grammarAmmo = Math.max(0, (f.grammarAmmo || 0) - 1);
-        f.hp = Math.max(1, f.hp - 8);
+        f.hp = Math.max(1, f.hp - hpLoss);
         f.wrongChoiceIdx = Number(choiceIdx);
         const human2p = isTwoPlayerMode() && !(state.mode === 'tvpad2p' && state.tvP2Ai);
+        const baseLock = ws >= 3 ? 4.2 : (ws === 2 ? 2.8 : (human2p ? 2.2 : 1.5));
+        f.grammarLockout = baseLock + rushAddLock;
+        const warnTag = isRushGuess ? '⚡ RUSH GUESS! ' : (ws >= 2 ? `⚠️ ${ws}× MISS! ` : '❌ WRONG! ');
         if (human2p) {
-          f.grammarLockout = 2.2;
           if (opp && opp.wrongChoiceIdx >= 0) {
             state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.85 };
             state.promptLock = 0.88;
             showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
           } else {
-            spawnPopup(f.x, f.y + 215, '❌ WRONG! -8 HP • 2.2s LOCK', '#f87171', 1.0);
+            spawnPopup(f.x, f.y + 215, `${warnTag}-${hpLoss} HP • ${f.grammarLockout.toFixed(1)}s`, '#f87171', 1.0);
             showRuleToast(`P${side + 1} MISSED! P${2 - side} STEAL CHANCE!`, 'bad');
           }
         } else {
-          f.grammarLockout = 1.5;
-          spawnPopup(f.x, f.y + 215, '❌ WRONG! -8 HP • 1.5s LOCK', '#f87171', 1.0);
+          spawnPopup(f.x, f.y + 215, `${warnTag}-${hpLoss} HP • ${f.grammarLockout.toFixed(1)}s`, '#f87171', 1.0);
           state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.65 };
           state.promptLock = 0.68;
           showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
         }
       } else {
-        spawnPopup(f.x, f.y + 215, 'KI BACKFIRE! -1.5 DRIVE', '#f87171', 1.0);
+        if (isRushGuess || f.grammarWrongStreak >= 2) {
+          f.hp = Math.max(1, f.hp - 8);
+          f.grammarLockout = 2.0 + rushAddLock;
+          spawnPopup(f.x, f.y + 215, isRushGuess ? '⚡ RUSH GUESS! -8 HP' : '⚠️ MASH PENALTY! -8 HP', '#f87171', 1.0);
+        } else {
+          spawnPopup(f.x, f.y + 215, 'KI BACKFIRE! -1.5 DRIVE', '#f87171', 1.0);
+        }
         showRuleToast(`FIX: "${p.choices[p.answer]}" — ${p.ruleHint}`, 'bad');
         state.promptFeedback = { idx: choiceIdx, ok: false, ans: p.answer, side, timer: 0.52 };
         state.promptLock = 0.55;
@@ -2970,9 +3068,12 @@ QF.Brawl = (() => {
     if (!already && (code === 'KeyA' || (!is2p && code === 'ArrowLeft'))) tryDoubleTap(p0, -1);
     if (!already && (code === 'KeyD' || (!is2p && code === 'ArrowRight'))) tryDoubleTap(p0, 1);
     if (!already && (code === 'KeyW' || (!is2p && code === 'ArrowUp'))) tryJump(p0);
-    if (!already && (code === 'ShiftLeft' || (!is2p && code === 'KeyQ'))) {
+    if (!already && code === 'ShiftLeft') {
       const dir = (keyHeld['KeyA'] || (!is2p && keyHeld['ArrowLeft'])) ? -1 : (keyHeld['KeyD'] || (!is2p && keyHeld['ArrowRight'])) ? 1 : p0.facing;
       startDash(p0, dir);
+    }
+    if (!already && !is2p && code === 'KeyQ') {
+      activateBulletTime(false);
     }
     if (!already && (code === 'KeyS' || (!is2p && code === 'ArrowDown'))) p0.parryWindow = 0.18;
 
@@ -3090,13 +3191,24 @@ QF.Brawl = (() => {
       const dir = touchInput.left ? -1 : touchInput.right ? 1 : p0.facing;
       startDash(p0, dir);
     });
-    bindTap('bBtnLight', () => state && startAttack(state.fighters[0], 'light'));
+    bindTap('bBtnLight', () => state && (state.simplePad ? performAutoCombo(state.fighters[0]) : startAttack(state.fighters[0], 'light')));
     bindTap('bBtnHeavy', () => state && startAttack(state.fighters[0], 'heavy'));
     bindTap('bBtnSpec',  () => state && startAttack(state.fighters[0], 'special'));
     bindTap('bBtnGrab',  () => state && startThrow(state.fighters[0]));
     bindTap('bBtnVanish',() => state && startVanish(0));
-    bindTap('bBtnUltra', () => state && tryStartUltra(0));
+    bindTap('bBtnUltra', () => {
+      if (!state) return;
+      const p0 = state.fighters[0];
+      if (state.simplePad && p0 && (p0.state === 'hitstun' || p0.state === 'launch') && p0.hitsTakenCombo >= 2) {
+        tryStartBurst(0);
+      } else {
+        tryStartUltra(0);
+      }
+    });
     bindTap('bBtnBurst', () => state && tryStartBurst(0));
+    bindTap('brawlFocusBtn', () => activateBulletTime(false));
+    const padModeEl = document.getElementById('brawlPadModeBtn');
+    if (padModeEl) padModeEl.addEventListener('click', () => toggleSimplePad());
 
     // Top controls
     const bindClick = (id, fn) => {
@@ -3264,7 +3376,20 @@ QF.Brawl = (() => {
       return;
     }
 
-    const sDt = dt * state.timeScale;
+    // Bullet-Time Focus Mode countdown (slows combat simulation to 0.22x!)
+    if (state.bulletTime > 0) {
+      state.bulletTime = Math.max(0, state.bulletTime - dt);
+      if (state.bulletTime <= 0) {
+        state.bulletTimeCd = Math.max(state.bulletTimeCd || 0, 4.0);
+        document.getElementById('brawl')?.classList.remove('bullet-time');
+        document.getElementById('brawlGrammarBar')?.classList.remove('bullet-time');
+      }
+    } else if (state.bulletTimeCd > 0) {
+      state.bulletTimeCd = Math.max(0, state.bulletTimeCd - dt);
+    }
+
+    const effectiveTimeScale = state.bulletTime > 0 ? 0.22 : state.timeScale;
+    const sDt = dt * effectiveTimeScale;
     updateVfx(dt);
 
     if (state.phase === 'intro') {
@@ -3317,7 +3442,17 @@ QF.Brawl = (() => {
         state.promptFeedback = null;
         state.fighters.forEach(ff => { ff.wrongChoiceIdx = -1; });
         state.curPrompt = buildBrawlPrompt();
+        state.curPromptShownAt = performance.now();
         syncGrammarDom();
+      }
+    }
+
+    // Auto-trigger Bullet-Time once when Mandatory Grammar ammo hits 0 in solo mode
+    if (state.grammarLock && !isTwoPlayerMode() && state.fighters[0]) {
+      const sp0 = state.fighters[0];
+      if ((sp0.grammarAmmo || 0) > 0) state.bulletTimeAutoTriggered = false;
+      else if (!state.bulletTimeAutoTriggered && state.bulletTime <= 0 && state.bulletTimeCd <= 0 && state.promptLock <= 0 && (sp0.grammarLockout || 0) <= 0) {
+        activateBulletTime(true);
       }
     }
 
@@ -3988,6 +4123,7 @@ QF.Brawl = (() => {
             correct: state.grammarCorrect,
             maxCombo: state.maxCombo,
             won,
+            isActionMode: true,
             bossCleared: Boolean(won && p1.isBoss),
             isBossRaid: Boolean(p1.isBoss),
             bossDamageDealt: p1.isBoss ? Math.round(p1.maxHp - p1.hp) : 0,
@@ -4004,7 +4140,7 @@ QF.Brawl = (() => {
               classNo: accObj.classNo || '',
               className: accObj.className || 'Junior 1A',
               streamClass: accObj.streamClass || 'J1 Class 1',
-              points: clamp(Math.round(state.totalScore * 0.12) + (won ? 80 : 25), 10, 450),
+              points: clamp(Math.round(state.totalScore * 0.28) + (won ? 280 : 90) + state.grammarCorrect * 35, 40, 1400),
               wins: won ? 1 : 0,
               correct: state.grammarCorrect,
               total: state.grammarTotal,
@@ -4022,7 +4158,7 @@ QF.Brawl = (() => {
     const ov = document.getElementById('brawlResultOv');
     if (ov) {
       if (isTwoPlayerMode()) {
-        document.getElementById('brResTitle').textContent = `🏆 PLAYER ${winSide + 1} (${state.fighters[winSide].name}) WINS!`;
+        document.getElementById('brResTitle').textContent = `🏆 PLAYER ${winnerSide + 1} (${state.fighters[winnerSide].name}) WINS!`;
         document.getElementById('brResSub').textContent = state.mode === 'smartboard2p' ? 'Best-of-3 Smartboard Duel Complete!' : 'Best-of-3 2-Player Duel Complete!';
       } else {
         document.getElementById('brResTitle').textContent = won
@@ -4406,6 +4542,22 @@ QF.Brawl = (() => {
       ctx.globalAlpha = state.flashAlpha;
       ctx.fillRect(0, 0, w, h);
       ctx.globalAlpha = 1;
+    }
+
+    if (state.bulletTime > 0) {
+      ctx.save();
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.25, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+      bg.addColorStop(0, 'rgba(14, 165, 233, 0.0)');
+      bg.addColorStop(1, 'rgba(14, 116, 144, 0.42)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(12, 74, 110, 0.88)';
+      ctx.fillRect(w * 0.5 - 150, h - 82, 300, 26);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '900 12px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`⏱️ GRAMMAR FOCUS — 0.22× SLOW-MO (${state.bulletTime.toFixed(1)}s)`, w * 0.5, h - 65);
+      ctx.restore();
     }
   }
 
@@ -4911,6 +5063,9 @@ QF.Brawl = (() => {
     cycleComboRoute,
     toggleComboGuide,
     startAttack,
+    performAutoCombo,
+    activateBulletTime,
+    toggleSimplePad,
     startThrow,
     startVanish,
     startDriveImpact,

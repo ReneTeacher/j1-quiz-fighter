@@ -287,7 +287,7 @@ QF.FIGHTERS = [
     seal: 'V',
     element: 'STATESMAN',
     archetype: 'defense',
-    hpMult: 1.25,
+    hpMult: 1.16,
     atkMult: 0.92,
     spdBonusMult: 0.85,
     chakraMult: 0.95,
@@ -295,7 +295,7 @@ QF.FIGHTERS = [
     lockoutMult: 1.0,
     passiveIcon: '✌️',
     passiveName: 'FINEST HOUR RESOLVE',
-    passiveDesc: 'Below 45% HP: take 20% less DMG & deal +5 extra DMG',
+    passiveDesc: 'Below 35% HP: take 15% less DMG & deal +3 extra DMG',
     title: 'Champion of Victory',
     color: '#dc2626',
     glow: '#fbbf24',
@@ -322,7 +322,7 @@ QF.FIGHTERS = [
       type: 'mecha',
       duration: 14,
       callout: 'FINEST HOUR — IRON FORTRESS ENGAGED!',
-      desc: '50% DMG Guard • Auto-Counter 6 • +8 Low-HP',
+      desc: '40% DMG Guard • Auto-Counter 5 (max 2×) • +5 Low-HP',
       color: '#b91c1c',
       glow: '#fbbf24',
       badge: '🛡️ ARMOR'
@@ -332,7 +332,7 @@ QF.FIGHTERS = [
     skillName: 'NEVER SURRENDER',
     skillIcon: '🛡️',
     skillShort: 'IRON COUNTER',
-    skillDesc: '75% Guard + 8 Counter DMG + Cleanses Sabotage',
+    skillDesc: '65% Guard + 6 Counter DMG + Cleanses Sabotage',
     skillType: 'shield_counter',
     superName: 'FINEST HOUR',
     superIcon: '✌️',
@@ -342,7 +342,7 @@ QF.FIGHTERS = [
     winQuote: 'Success is going from failure to failure with no loss of enthusiasm.',
     callouts: ['Never surrender!', 'V for Victory!', 'Stand fast!'],
     skillCallout: 'Iron resolve — cleanse the fog!',
-    stats: { hp: 100, atk: 84, spd: 72 }
+    stats: { hp: 94, atk: 84, spd: 72 }
   },
   {
     id: 'luther',
@@ -1454,7 +1454,8 @@ QF.PROGRESSION = {
     { id: 'correct_10',  icon: '✓',  name: 'Grammar Sharp',     desc: 'Answer 15 Grammar Qs Correctly',    target: 15, coins: 45, xp: 65 },
     { id: 'exam_sprint', icon: '⏱️', name: 'Test 2 Sprinter',   desc: 'Finish a Test 2 Exam Sprint',       target: 1,  coins: 55, xp: 85 },
     { id: 'combo_5',     icon: '🔥', name: 'Unstoppable Combo', desc: 'Reach a 5-Hit Answer Streak',       target: 5,  coins: 40, xp: 70 },
-    { id: 'boss_raid',   icon: '👹', name: 'Boss Challenger',   desc: 'Fight or Defeat a 3D Raid Boss',    target: 1,  coins: 45, xp: 80 }
+    { id: 'boss_raid',    icon: '👹', name: 'Boss Challenger',   desc: 'Fight or Defeat a 3D Raid Boss',    target: 1,  coins: 45, xp: 80 },
+    { id: 'action_brawl', icon: '🥊', name: 'Action Brawler',    desc: 'Finish 1 Street Brawl Match',       target: 1,  coins: 45, xp: 75 }
   ],
   SHOP_ITEMS: [
     { id: 'aura_none',    kind: 'aura',  price: 0,   icon: '✨', name: 'Standard Ring',  desc: 'Classic fighter chakra crest',      color: '#94a3b8' },

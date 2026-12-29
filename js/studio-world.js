@@ -342,6 +342,7 @@
   }
   function drawQuiz() {
     const q = quizState.qs[quizState.idx];
+    const qShownAt = performance.now();
     $('sbQBadge').textContent = quizState.isRunway ? '✨ Style Quiz' : '🧋 Grammar Treats';
     $('sbQProg').textContent = `${quizState.idx + 1} / ${quizState.qs.length}`;
     $('sbQStars').textContent = '⭐'.repeat(quizState.correct) + '☆'.repeat(quizState.qs.length - quizState.correct);
@@ -351,30 +352,38 @@
     $('sbQChoices').querySelectorAll('.sb-q-btn').forEach(btn => btn.addEventListener('click', () => {
       if (!quizState || quizState.lock) return;
       quizState.lock = true;
+      const elapsedMs = performance.now() - qShownAt;
       const pick = Number(btn.dataset.i);
       const ok = pick === Number(q.answer);
+      const rushedWrong = !ok && elapsedMs < 750;
       if (ok) { quizState.correct += 1; SFX('sparkle'); } else SFX('pop');
       $('sbQChoices').querySelectorAll('.sb-q-btn').forEach((b, i) => {
         if (i === Number(q.answer)) b.classList.add('ok');
         else if (i === pick && !ok) b.classList.add('bad');
       });
-      $('sbQFb').textContent = ok ? '✨ Perfect! +1 Treat!' : `Nice try! Answer: "${q.choices[q.answer]}"`;
+      $('sbQFb').textContent = ok
+        ? '✨ Perfect! +1 Treat!'
+        : (rushedWrong ? `👀 Read carefully before tapping! Correct: "${q.choices[q.answer]}"` : `Nice try! Answer: "${q.choices[q.answer]}"`);
       setTimeout(() => {
         if (!quizState) return;
         quizState.idx += 1; quizState.lock = false;
         if (quizState.idx >= quizState.qs.length) {
           const done = quizState; quizState = null; $('sbQuizModal').classList.remove('show');
+          const meetsMin = done.correct >= 2;
           if (done.isRunway) rwStars = done.correct;
           if (QF.Net && QF.Net.isLoggedIn && QF.Net.isLoggedIn()) {
             QF.Net.studioQuizComplete({ total: done.qs.length, correct: done.correct, isRunway: done.isRunway, runwayScore: done.isRunway ? calcRwScore(done.correct) : 0 });
           } else {
-            const l = loadLocal(); l.treats += Math.max(1, done.correct); l.ribbons += 1; saveLocal(l);
+            const l = loadLocal();
+            l.treats += done.correct;
+            if (meetsMin) l.ribbons += (done.correct >= 4 ? 2 : 1);
+            saveLocal(l);
           }
-          cheerPet(done.isRunway ? `${done.correct}/5 Stars! Walk!` : `+${Math.max(1, done.correct)} Treats!`);
-          if (done.isRunway) $('sbRwNote').textContent = `⭐ Charged ${done.correct}/5 Stars! Tap Walk the Runway!`;
+          cheerPet(!meetsMin ? 'Get 2/5+ to earn 🎀 & 🪙!' : (done.isRunway ? `${done.correct}/5 Stars! Walk!` : `+${done.correct} Treats!`));
+          if (done.isRunway) $('sbRwNote').textContent = !meetsMin ? 'Get 2/5+ to earn 🎀 & 🪙!' : `⭐ Charged ${done.correct}/5 Stars! Tap Walk the Runway!`;
           renderAll();
         } else drawQuiz();
-      }, 650);
+      }, rushedWrong ? 1800 : 650);
     }));
   }
 
