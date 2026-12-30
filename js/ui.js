@@ -702,11 +702,34 @@ QF.UI = (() => {
     P6A: 'Part 6A: Present vs. Continuous',
     P6B: 'Part 6B: Past vs. Continuous',
     P7: 'Part 7: Rearrange Words',
+    A: 'Test 1 Part A: Subj. & Obj. Pronouns',
+    B: 'Part B: Possessives / Error Correction',
+    C: 'Part C: Reflexives / Discourse Cloze',
+    D: 'Part D: Word Bank / Transformations',
+    E: 'Part E: Error Check / Irregular Verbs',
+    F: 'Test 1 Part F: Sentence Writing',
+    B1: 'Test 1 Bonus 1: Irregular Verbs Table',
+    B2: 'Test 1 Bonus 2: Verb Forms MC',
+    A1: 'Rev. Sec A1: U14 Subj. & Obj. Pronouns',
+    A2: 'Rev. Sec A2: U15 Possessives',
+    A3: 'Rev. Sec A3: U16 Reflexives & Reciprocals',
+    A4: 'Rev. Sec A4: Irregular Verbs MC',
+    MC: 'U14 Textbook Exercises',
+    ST: 'U14 Story C: Red Packets',
+    PA: 'U15 Possessive Adjectives',
+    PP: 'U15 Possessive Pronouns',
+    PN: 'U15 Noun Possessive (\'s)',
+    RF: 'U16 Reflexive Pronouns',
+    DL: 'U16 Dialogue D: Jonathan',
     U1: 'Unit 1: Simple Present',
     U2: 'Unit 2: Present Continuous',
     U3: 'Unit 3: Simple Past',
     U4: 'Unit 4: Past Continuous & When/While',
-    U5: 'Unit 5: Talking About the Future & Tenses'
+    U5: 'Unit 5: Talking About the Future & Tenses',
+    U14: 'Unit 14: Subject & Object Pronouns',
+    U15: 'Unit 15: Possessives',
+    U16: 'Unit 16: Reflexive Pronouns',
+    IV: 'Irregular Verbs Table (V1/V2/V3)'
   };
 
   function switchLbTab(tabName) {
@@ -2810,6 +2833,42 @@ QF.UI = (() => {
           'We are going to visit the Science Museum next Saturday. (Prior plan)'
         ],
         trap: 'Use WILL for instant decisions, promises, or "I think..." guesses. Use BE GOING TO for existing plans or visible clues happening right in front of you!'
+      },
+      U14: {
+        title: 'Unit 14 — Subject & Object Pronouns',
+        badge: 'TEST 1 • DOER VS. RECEIVER',
+        formula: 'Subject (before verb): I, you, he, she, it, we, they  •  Object (after verb / prep.): me, you, him, her, it, us, them',
+        signals: ['to / for / with / at / of', 'between you and me', 'each of them', 'Tom and I (subject)', 'Tom and me (object)'],
+        examples: [
+          'Tom and I are classmates. We play basketball after school. (Subject)',
+          'The boys are playing football. We are watching them. (Object of verb)',
+          'Between you and me, this secret is safe with us. (After preposition)'
+        ],
+        trap: 'Never use "me/him/her/us/them" as the subject ("Him and I went" ❌ → "He and I went" ✓). Always use object pronouns after prepositions ("between you and I" ❌ → "between you and me" ✓)!'
+      },
+      U15: {
+        title: 'Unit 15 — Possessives (Adjectives, Pronouns & \'s)',
+        badge: 'TEST 1 • WHO OWNS IT?',
+        formula: 'Possessive Adj. + NOUN (my/your/his/her/its/our/their)  •  Possessive Pronoun (mine/yours/his/hers/ours/theirs — NO noun)  •  Noun \'s (Tom\'s, children\'s, the girls\')',
+        signals: ['Whose...?', 'a friend of mine / hers', 'its (+ noun)', 'it\'s (= it is)', 'singular + \'s', 'plural -s + \''],
+        examples: [
+          'This is my umbrella; the blue one is mine. (Adj. + noun vs. stands alone)',
+          'The cat washed its paws. (NO apostrophe for possessive "its"!)',
+          'The children\'s toys are next to the girls\' changing room. (Irregular vs. -s plural)'
+        ],
+        trap: '"It\'s" ALWAYS means "it is" — possessive is "its". Don\'t write "a friend of me" (use "of mine/hers") or "the girls\'s" (use "the girls\'")!'
+      },
+      U16: {
+        title: 'Unit 16 — Reflexive & Reciprocal Pronouns',
+        badge: 'TEST 1 • SAME SUBJECT & OBJECT',
+        formula: 'Singular: myself, yourself, himself, herself, itself  •  Plural: ourselves, yourselves, themselves  •  Two people acting on each other: each other',
+        signals: ['by myself (= alone)', 'enjoy oneself', 'help yourself / yourselves', 'hurt / cut / teach oneself', 'each other (mutual)'],
+        examples: [
+          'Fred is teaching himself to play the guitar. (Same person)',
+          'My grandfather lives by himself now. ("by + reflexive" = alone)',
+          'The twins waved to each other across the room. (Reciprocal, not "themselves")'
+        ],
+        trap: '"ourself", "themself", "hisself", "theirself", and "itselves" are NOT English words! Use "Look at them!" (not "themselves") when pointing at someone else.'
       }
     };
     let activeCheatUnit = 'U1';

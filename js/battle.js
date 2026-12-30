@@ -151,10 +151,34 @@ QF.Battle = (() => {
   };
 
   function getGrammarRuleHint(q) {
-    if (!q) return 'Check time markers (yesterday, now, every day) and subject-verb agreement!';
+    if (!q) return 'Check time markers (yesterday, now, every day), pronouns, and subject-verb agreement!';
     if (q.id && GRAMMAR_RULE_BY_ID[q.id]) return GRAMMAR_RULE_BY_ID[q.id];
+    if (q.hintTag && String(q.hintTag).trim()) return String(q.hintTag).trim();
+    const qid = String(q.id || '');
     const part = String(q.part || '').trim().toUpperCase();
-    const isTest2 = String(q.id || '').startsWith('T2_');
+    const unit = String(q.unit || '').trim().toUpperCase();
+    const isTest2 = qid.startsWith('T2_');
+    const isTest1 = qid.startsWith('T1_');
+    const isT1Rev = qid.startsWith('T1R_');
+    if (isTest1) {
+      if (part === 'A') return 'Test 1 Part A (U14): Subject pronouns (I/he/she/we/they) go before verbs; object pronouns (me/him/her/us/them) follow verbs or prepositions.';
+      if (part === 'B') return 'Test 1 Part B (U15): Possessive adjectives (my/her/his/our/their) precede nouns; singular noun + \'s, plural -s + \'.';
+      if (part === 'C') return 'Test 1 Part C (U16): Use reflexive pronouns (-self/-selves) when subject and object are the same person, or after "by" (= alone).';
+      if (part === 'D') return 'Test 1 Part D (Word Bank): Match the role — subject, object, possessive adjective, possessive pronoun, noun \'s, or reflexive.';
+      if (part === 'E') return 'Test 1 Part E (Error Check): Spot whether the highlighted word should be subject, object, possessive, or reflexive (and remember its vs it\'s).';
+      if (part === 'F') return 'Test 1 Part F (Sentence Roles): Verify that the target pronoun sits in the exact grammatical slot (subject / object / possessive / reflexive).';
+      if (part === 'B1') return 'Bonus Irregular Verbs: Recall V1 (base) -> V2 (simple past) -> V3 (past participle), e.g., drink -> drank -> drunk.';
+      if (part === 'B2') return 'Bonus Verb Forms: Match past time markers ("yesterday", "last summer") to V2 and "already / twice" to present perfect (has/have + V3).';
+    }
+    if (isT1Rev) {
+      if (part === 'A1') return 'Unit 14 Review: Watch compound subjects (Tom and I), cleft subjects (It was she), and prepositions (between you and me).';
+      if (part === 'A2') return 'Unit 15 Review: Check independent possessives (mine/yours/hers), double genitives (of mine), and irregular plurals (children\'s, women\'s).';
+      if (part === 'A3') return 'Unit 16 Review: Reflexives match the subject; use "each other" for reciprocal actions between two people.';
+      if (part === 'A4' || part === 'E') return 'Irregular Verbs Review: Distinguish simple past (V2: broke, chose, drew) from past participle (V3: broken, chosen, drawn).';
+      if (part === 'B') return 'Error Correction: Check subject/object case, its vs it\'s, their vs there, your vs yours, and reflexive vs each other.';
+      if (part === 'C') return 'Discourse Cloze: Track who/what each pronoun refers back to across the passage before picking its form.';
+      if (part === 'D') return 'Transformation: Apply exact pronoun rules — reflexive, emphatic, double genitive (of mine), or possessive \'s.';
+    }
     if (isTest2) {
       if (part === 'P1') return 'Irregular Verbs: Check the simple past (V2) vs. base form carefully (e.g. blow -> blew, catch -> caught).';
       if (part === 'P2A') return 'Simple Present: Singular subjects (he/she/it) add -s/-es; after do/does/don\'t use the base verb.';
@@ -167,13 +191,16 @@ QF.Battle = (() => {
       if (part === 'P6B') return 'Past vs. Continuous: Completed event / "when" -> Simple Past; longer action in progress / "while" -> was/were + -ing.';
       if (part === 'P7') return 'Word Order: Adverbs of frequency go AFTER "to be" (am/is/are) and BEFORE main verbs; end time phrases go last.';
     }
+    if (unit === 'U14' || part === 'U14') return 'Unit 14: Subject pronouns (I/you/he/she/it/we/they) act; object pronouns (me/you/him/her/it/us/them) follow verbs & prepositions.';
+    if (unit === 'U15' || part === 'U15') return 'Unit 15: Possessive adjectives (my/her/their) come before a noun; possessive pronouns (mine/hers/theirs) stand alone.';
+    if (unit === 'U16' || part === 'U16') return 'Unit 16: Reflexive pronouns (-self/-selves) reflect back to the subject; "by + reflexive" means alone.';
+    if (unit === 'IV' || part === 'IV') return 'Irregular Verbs: Check V1 (base) -> V2 (simple past) -> V3 (past participle) carefully!';
     if (part === 'U1') return 'Unit 1: Singular subjects (he/she/it) take +s / is / does; use base form after do/does/don\'t.';
     if (part === 'U2') return 'Unit 2: Use am/is/are + -ing for actions happening right now; avoid -ing with state verbs (know, like).';
     if (part === 'U3') return 'Unit 3: Simple Past (-ed or irregular V2) for finished actions; always use base form after did / didn\'t.';
     if (part === 'U4') return 'Unit 4: Use was/were + -ing for longer background actions and when/while to connect clauses.';
     if (part === 'U5') return 'Unit 5: Use "will" for instant decisions/promises; use "am/is/are + going to" for prior plans or visible clues!';
-    if (q.hintTag) return String(q.hintTag);
-    return 'Read the time expression and subject carefully to pick the exact verb form!';
+    return 'Read the sentence clues carefully to pick the exact grammar form!';
   }
 
   function cleanMistakePrompt(q) {
@@ -284,8 +311,11 @@ QF.Battle = (() => {
 
   function buildExamSprintQuestions() {
     const topics = Array.isArray(QF.topics) ? QF.topics : [];
-    const t2 = topics.find(t => t.short === 'TEST2') || QF.getSelectedDeck(QF.STATE.settings);
-    const pool = (t2 && Array.isArray(t2.questions) && t2.questions.length) ? t2.questions.slice() : QF.getSelectedDeck(QF.STATE.settings).questions.slice();
+    const sel = QF.getSelectedDeck(QF.STATE.settings);
+    const fallback = topics.find(t => t.short === 'EXAM') || topics.find(t => t.short === 'TEST2');
+    const useSel = sel && Array.isArray(sel.questions) && sel.questions.length > 0;
+    const pool = useSel ? sel.questions.slice() : ((fallback && fallback.questions) ? fallback.questions.slice() : []);
+    const bucketField = useSel ? (sel.partField || 'part') : ((fallback && fallback.partField) || 'part');
     if (pool.length <= 15) {
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -295,11 +325,13 @@ QF.Battle = (() => {
     }
     const buckets = {};
     pool.forEach(q => {
-      const k = String(q.part || 'GEN').toUpperCase();
+      const k = String(q[bucketField] || q.part || q.unit || 'GEN').toUpperCase();
       if (!buckets[k]) buckets[k] = [];
       buckets[k].push(q);
     });
-    Object.values(buckets).forEach(arr => {
+    const bucketKeys = Object.keys(buckets);
+    bucketKeys.forEach(k => {
+      const arr = buckets[k];
       for (let i = arr.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
@@ -307,22 +339,24 @@ QF.Battle = (() => {
     });
     const picked = [];
     const usedIds = new Set();
-    const order = ['P1', 'P2A', 'P2B', 'P2C', 'P3', 'P4', 'P5', 'P6A', 'P6B', 'P7', 'P1', 'P5', 'P6A', 'P6B', 'P7'];
-    for (const partCode of order) {
-      if (picked.length >= 15) break;
-      const arr = buckets[partCode] || [];
-      const next = arr.find(q => !usedIds.has(q));
-      if (next) {
-        usedIds.add(next);
-        picked.push(next);
+    let round = 0;
+    while (picked.length < 15 && round < 15) {
+      let added = false;
+      for (const k of bucketKeys) {
+        if (picked.length >= 15) break;
+        const arr = buckets[k];
+        if (round < arr.length) {
+          const next = arr[round];
+          if (!usedIds.has(next)) {
+            usedIds.add(next);
+            picked.push(next);
+            added = true;
+          }
+        }
       }
+      if (!added) break;
+      round++;
     }
-    const leftovers = pool.filter(q => !usedIds.has(q));
-    for (let i = leftovers.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [leftovers[i], leftovers[j]] = [leftovers[j], leftovers[i]];
-    }
-    while (picked.length < 15 && leftovers.length) picked.push(leftovers.shift());
     for (let i = picked.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [picked[i], picked[j]] = [picked[j], picked[i]];
@@ -4085,6 +4119,16 @@ QF.Battle = (() => {
   function startExamSprint() {
     const qs = buildExamSprintQuestions();
     if (!qs.length) return false;
+    const sel = QF.getSelectedDeck(QF.STATE.settings);
+    const labelMap = {
+      EXAM: '2627 Final Exam Sprint',
+      TEST1: 'Test 1 Exam Sprint',
+      T1REV: 'Test 1 Revision Sprint',
+      TEST2: 'Test 2 Exam Sprint',
+      U14_16: 'U14–U16 Pronouns Sprint',
+      ALL: 'All Units Exam Sprint'
+    };
+    const baseLabel = (sel && labelMap[sel.short]) || `${(sel && sel.short) || 'J1'} Exam Sprint`;
     QF.STATE.settings.bossMode = false;
     QF.STATE.settings.playMode = 'solo';
     if (QF.UI && QF.UI.syncViewportMode) QF.UI.syncViewportMode();
@@ -4092,7 +4136,7 @@ QF.Battle = (() => {
     startMatch({
       isExamSprint: true,
       customQuestions: qs,
-      topicLabel: `Test 2 Exam Sprint (${qs.length} Qs)`
+      topicLabel: `${baseLabel} (${qs.length} Qs)`
     });
     return true;
   }
